@@ -1,18 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { create } from 'zustand'
 import { Loader2, LogOut } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLogout } from './queries'
+import { useSignOutDialog } from './signOutStore'
 
 const FONT = "'Geist', Helvetica, Arial, sans-serif"
-
-/** One confirmation for the whole app; any "Keluar" button opens it. */
-export const useSignOutDialog = create<{ open: boolean; show: () => void; hide: () => void }>()((set) => ({
-  open: false,
-  show: () => set({ open: true }),
-  hide: () => set({ open: false }),
-}))
 
 /**
  * Confirmation before signing out. Small and quick: Enter confirms (focus

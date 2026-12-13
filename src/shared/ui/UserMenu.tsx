@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LogOut, User } from 'lucide-react'
 import { useAuthStore } from '@/features/auth/store'
-import { useSignOutDialog } from '@/features/auth/SignOut'
+import { useSignOutDialog } from '@/features/auth/signOutStore'
 import type { UserDetail } from '@/shared/api/types'
 
 const FONT = "'Geist', Helvetica, Arial, sans-serif"

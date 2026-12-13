@@ -8,7 +8,8 @@ import { server } from './mocks/server'
 import { Sidebar } from '@/shared/ui/Sidebar'
 import { UserMenu } from '@/shared/ui/UserMenu'
 import { useAuthStore } from '@/features/auth/store'
-import { SignOutDialog, useSignOutDialog } from '@/features/auth/SignOut'
+import { SignOutDialog } from '@/features/auth/SignOut'
+import { useSignOutDialog } from '@/features/auth/signOutStore'
 
 // The sidebar's menu comes from the API; a fixed menu keeps this test offline.
 const toastSuccess = vi.fn()
