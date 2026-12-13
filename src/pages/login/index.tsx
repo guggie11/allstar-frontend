@@ -245,7 +245,6 @@ export function LoginPage() {
                 color: '#374151',
                 width: '100%',
                 cursor: 'pointer',
-                marginBottom: 8,
               }}
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = '#F9FAFB' }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'white' }}
