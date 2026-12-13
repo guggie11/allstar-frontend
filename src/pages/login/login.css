@@ -9,7 +9,8 @@ html:has(.lg) {
   color: inherit;
 }
 .lg a:focus-visible,
-.lg button:focus-visible {
+.lg button:focus-visible,
+.lg .lg-input:focus-visible {
   outline: 2px solid var(--paper);
   outline-offset: 2px;
   box-shadow: 0 0 0 4px var(--ink);
@@ -100,7 +101,7 @@ html:has(.lg) {
   height: 64px;
   width: auto;
 }
-.lg-back {
+.lg .lg-back {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -109,7 +110,7 @@ html:has(.lg) {
   font-weight: 600;
   letter-spacing: 0.12em;
   text-decoration: none;
-  color: var(--paper) !important;
+  color: var(--paper);
 }
 .lg-back svg {
   transition: transform 0.18s ease;
@@ -227,9 +228,7 @@ html:has(.lg) {
   border-color: var(--grey-500);
 }
 .lg-input:focus {
-  outline: none;
   border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
 }
 .lg-input[aria-invalid='true'] {
   border-color: var(--accent);
@@ -261,8 +260,8 @@ html:has(.lg) {
   text-decoration-color: var(--rule);
   transition: text-decoration-color 0.18s ease;
 }
-.lg-link:hover {
-  color: var(--red-dark) !important;
+.lg .lg-link:hover {
+  color: var(--red-dark);
   text-decoration-color: currentColor;
 }
 
