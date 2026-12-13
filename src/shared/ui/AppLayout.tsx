@@ -2,10 +2,10 @@ import { useLocation } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { Sidebar } from './Sidebar'
 import { NotificationBell } from './NotificationBell'
-import { useAuthStore } from '@/features/auth/store'
+import { UserMenu } from './UserMenu'
+import { SignOutDialog } from '@/features/auth/SignOut'
 import { useThemeStore } from '@/shared/config/theme'
 import { ADMIN_TABS, adminTitleFor } from '@/pages/administration/tabs'
-import type { UserDetail } from '@/shared/api/types'
 
 interface AppLayoutProps {
   children: React.ReactNode
@@ -34,14 +34,8 @@ function getPageTitle(pathname: string, search: string): string {
 
 export function AppLayout({ children }: AppLayoutProps) {
   const location = useLocation()
-  const user = useAuthStore((s) => s.user)
   const { appName } = useThemeStore()
   const title = getPageTitle(location.pathname, location.search)
-  const userDetail = user as unknown as UserDetail | null
-
-  const initials = user?.name
-    ? user.name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2)
-    : '?'
 
   return (
     <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: '#e9eaea' }}>
@@ -149,29 +143,7 @@ export function AppLayout({ children }: AppLayoutProps) {
               <NotificationBell />
             </div>
 
-            {/* Avatar */}
-            <div
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: '50%',
-                background: '#dcdddd',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#4a4c4e',
-                fontSize: 13,
-                fontWeight: 600,
-                cursor: 'pointer',
-                overflow: 'hidden',
-                flexShrink: 0,
-              }}
-              title={user?.name ?? 'Profile'}
-            >
-              {userDetail?.avatar
-                ? <img src={userDetail.avatar} style={{ width: 38, height: 38, objectFit: 'cover', borderRadius: '50%' }} alt="" />
-                : initials}
-            </div>
+            <UserMenu />
           </div>
         </header>
 
@@ -188,6 +160,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           </div>
         </main>
       </div>
+      <SignOutDialog />
     </div>
   )
 }

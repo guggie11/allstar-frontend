@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/shared/api/client'
 import { useAuthStore } from './store'
 import { toAuthUser } from './usePermission'
@@ -27,15 +27,21 @@ export function useLogin() {
 }
 
 // POST /auth/logout
+// The browser session ends even if the server call fails (offline, expired
+// token): leaving a user "half signed in" is worse than a stale server token,
+// which expires on its own. Cached queries go too, so the next person on this
+// device never sees the previous user's data.
 export function useLogout() {
   const clearAuth = useAuthStore((s) => s.clearAuth)
+  const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: async () => {
       await apiClient.post('/auth/logout')
     },
-    onSuccess: () => {
+    onSettled: () => {
       clearAuth()
+      queryClient.clear()
     },
   })
 }
