@@ -1,0 +1,412 @@
+/* Halaman login ALLSTAR, memakai design system landing (brand.css).
+ * Semua kelas berawalan .lg agar tidak bocor ke aplikasi. */
+
+html:has(.lg) {
+  background: #ebe8e2;
+}
+
+.lg a {
+  color: inherit;
+}
+.lg a:focus-visible,
+.lg button:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--ink);
+}
+
+.lg-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+}
+
+/* ---------- tipografi bersama ---------- */
+.lg-label {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+.lg-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex: none;
+  background: var(--accent);
+}
+.lg-accent {
+  color: var(--accent);
+}
+
+/* ---------- panel foto ---------- */
+.lg-panel {
+  position: relative;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 640px;
+}
+.lg-panel__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 55% 40%;
+  filter: grayscale(1) contrast(1.1);
+}
+.lg-panel__shade {
+  position: absolute;
+  inset: 0;
+  background: rgba(14, 14, 14, 0.55);
+  pointer-events: none;
+}
+.lg-panel__word {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 120px;
+  text-align: center;
+  font-family: var(--display);
+  font-size: clamp(120px, 14vw, 220px);
+  line-height: 0.85;
+  color: rgba(235, 232, 226, 0.14);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.lg-panel__top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 40px;
+  border-bottom: 1px solid var(--line-dark);
+}
+.lg-panel__logo {
+  display: inline-flex;
+}
+.lg-panel__logo img {
+  display: block;
+  height: 64px;
+  width: auto;
+}
+.lg-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-decoration: none;
+  color: var(--paper) !important;
+}
+.lg-back svg {
+  transition: transform 0.18s ease;
+}
+.lg-back:hover svg {
+  transform: translateX(-3px);
+}
+.lg-panel__copy {
+  position: relative;
+  z-index: 2;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.lg-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+.lg-panel__title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(56px, 6.6vw, 96px);
+  line-height: 0.9;
+  color: var(--white);
+}
+.lg-panel__lead {
+  margin: 0;
+  max-width: 28em;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* ---------- formulir ---------- */
+.lg-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+}
+.lg-card {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+}
+.lg-head {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.lg-head__title {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.lg-rule {
+  width: 48px;
+  border-top: 1px solid currentColor;
+}
+.lg-title {
+  margin: 24px 0 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 88px;
+  line-height: 0.9;
+}
+.lg-sub {
+  margin: 16px 0 32px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--grey-700);
+}
+.lg-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.lg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lg-field__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.lg-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: var(--white);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.lg-input::placeholder {
+  color: var(--grey-500);
+}
+.lg-input:hover {
+  border-color: var(--grey-500);
+}
+.lg-input:focus {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.lg-input[aria-invalid='true'] {
+  border-color: var(--accent);
+}
+.lg-error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--red-dark);
+}
+.lg-alert {
+  padding: 12px 16px;
+  border-left: 3px solid var(--accent);
+  background: var(--white);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--red-dark);
+}
+.lg-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -14px 0;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--rule);
+  transition: text-decoration-color 0.18s ease;
+}
+.lg-link:hover {
+  color: var(--red-dark) !important;
+  text-decoration-color: currentColor;
+}
+
+/* ---------- tombol (sama dengan .lp-btn landing) ---------- */
+.lg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  font-family: var(--sans);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  transition:
+    transform 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+.lg-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
+}
+.lg-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.lg-btn svg {
+  transition: transform 0.18s ease;
+}
+.lg-btn:hover:not(:disabled) svg:last-child {
+  transform: translateX(3px);
+}
+.lg-btn--accent {
+  margin-top: 4px;
+  background: var(--accent);
+  color: var(--white);
+}
+.lg-btn--accent:hover:not(:disabled) {
+  background: var(--red-dark);
+}
+.lg-btn--outline {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.lg-btn--outline:hover {
+  background: var(--ink);
+  color: var(--white);
+}
+.lg-btn--outline:hover svg:last-child,
+.lg-btn--outline svg {
+  transform: none;
+}
+.lg-or {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 24px 0;
+  color: var(--grey-500);
+}
+.lg-or span[aria-hidden] {
+  flex: 1;
+  border-top: 1px solid var(--rule);
+}
+.lg-note {
+  margin: 24px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--grey-700);
+}
+
+/* ---------- gerak masuk (sekali saat dimuat) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .lg-enter {
+    animation: lg-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .lg-enter--2 {
+    animation-delay: 0.08s;
+  }
+  @keyframes lg-rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg *,
+  .lg *::before,
+  .lg *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ---------- responsif ---------- */
+@media (max-width: 899px) {
+  .lg-page {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+    gap: 12px;
+  }
+  .lg-panel {
+    min-height: 0;
+  }
+  .lg-panel__top {
+    padding: 16px 20px;
+  }
+  .lg-panel__logo img {
+    height: 52px;
+  }
+  .lg-panel__word {
+    top: 72px;
+  }
+  .lg-panel__copy {
+    padding: 48px 20px 24px;
+    gap: 16px;
+  }
+  .lg-panel__title {
+    font-size: 56px;
+  }
+  .lg-panel__title br:nth-of-type(2) {
+    display: none;
+  }
+  .lg-panel__lead {
+    display: none;
+  }
+  .lg-main {
+    padding: 24px 8px 32px;
+  }
+  .lg-title {
+    font-size: 72px;
+  }
+}

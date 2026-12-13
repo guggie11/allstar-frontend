@@ -3,11 +3,11 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link, useNavigate } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
-import { motion } from 'framer-motion'
-import { useLogin } from '@/features/auth/queries'
-import { useThemeStore } from '@/shared/config/theme'
-import type { ApiErrorBody } from '@/shared/api/types'
 import axios from 'axios'
+import { useLogin } from '@/features/auth/queries'
+import type { ApiErrorBody } from '@/shared/api/types'
+import '@/shared/styles/brand.css'
+import './login.css'
 
 const schema = z.object({
   email: z.string().email('Email tidak valid'),
@@ -16,10 +16,80 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>
 
+function ArrowRight() {
+  return (
+    <svg aria-hidden="true" width="18" height="10" viewBox="0 0 18 10" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <path d="M0 5h16M12 1l4 4-4 4" />
+    </svg>
+  )
+}
+
+function ArrowLeft() {
+  return (
+    <svg aria-hidden="true" width="18" height="10" viewBox="0 0 18 10" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <path d="M18 5H2M6 1L2 5l4 4" />
+    </svg>
+  )
+}
+
+function GoogleMark() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none">
+      <path d="M17.64 9.205c0-.639-.057-1.252-.164-1.841H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615Z" fill="#4285F4" />
+      <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18Z" fill="#34A853" />
+      <path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332Z" fill="#FBBC05" />
+      <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58Z" fill="#EA4335" />
+    </svg>
+  )
+}
+
+/** Panel foto kiri: identitas klub, sama dengan hero landing. */
+function BrandPanel() {
+  return (
+    <div className="lg-panel">
+      <img
+        className="lg-panel__photo"
+        src="/landing/hero-skater-800.webp"
+        srcSet="/landing/hero-skater-800.webp 800w, /landing/hero-skater-1200.webp 1200w"
+        sizes="(max-width: 899px) 100vw, 50vw"
+        alt=""
+        width={800}
+        height={533}
+        fetchPriority="high"
+      />
+      <div className="lg-panel__shade" aria-hidden="true" />
+      <div className="lg-panel__word" aria-hidden="true">
+        INLINE
+      </div>
+      <div className="lg-panel__top">
+        <Link to="/" className="lg-panel__logo" aria-label="Allstar Inline Skate, ke beranda">
+          <img src="/landing/logo-160.webp" srcSet="/landing/logo-160.webp 160w, /landing/logo-320.webp 320w" sizes="70px" alt="" width={69} height={64} />
+        </Link>
+        <Link to="/" className="lg-back">
+          <ArrowLeft /> BERANDA
+        </Link>
+      </div>
+      <div className="lg-panel__copy lg-enter">
+        <div className="lg-eyebrow">
+          <span className="lg-dot" aria-hidden="true" />
+          AKADEMI INLINE SKATE
+        </div>
+        <p className="lg-panel__title">
+          SIAP
+          <br />
+          MELUNCUR{' '}
+          <br />
+          <span className="lg-accent">LAGI?</span>
+        </p>
+        <p className="lg-panel__lead">Masuk untuk melihat jadwal sesi, kehadiran, dan progres latihanmu bersama pelatih Allstar.</p>
+      </div>
+    </div>
+  )
+}
+
 export function LoginPage() {
   const navigate = useNavigate()
   const login = useLogin()
-  const { appName, appSubtitle, logoUrl, primaryColor } = useThemeStore()
 
   const {
     register,
@@ -44,233 +114,100 @@ export function LoginPage() {
   }
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', fontFamily: "'Geist', Helvetica, Arial, sans-serif" }}>
-      {/* Left branding panel */}
-      <div
-        style={{
-          flex: '0 0 45%',
-          background: primaryColor,
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          padding: '48px 56px',
-          color: 'white',
-        }}
-        className="hidden md:flex"
-      >
-        {/* Logo */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 48 }}>
-          {logoUrl ? (
-            <img src={logoUrl} alt={appName} style={{ width: 44, height: 44, objectFit: 'contain', borderRadius: 8 }} />
-          ) : (
-            <div
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: '50%',
-                border: '2px solid rgba(255,255,255,0.6)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <div style={{ width: 14, height: 14, borderRadius: '50%', background: 'rgba(255,255,255,0.9)' }} />
+    <div className="lg">
+      <div className="lg-page">
+        <BrandPanel />
+        <main className="lg-main">
+          <div className="lg-card lg-enter lg-enter--2">
+            <div className="lg-head">
+              <span className="lg-label">01</span>
+              <span className="lg-head__title">AREA ANGGOTA</span>
+              <span className="lg-rule" aria-hidden="true" />
             </div>
-          )}
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 18, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-              {appName.toUpperCase()}
-            </div>
-            <div style={{ fontSize: 10, opacity: 0.7, textTransform: 'uppercase', letterSpacing: '0.12em' }}>
-              {appSubtitle}
-            </div>
-          </div>
-        </div>
+            <h1 className="lg-title">MASUK</h1>
+            <p className="lg-sub">Pakai email yang didaftarkan pengurus klub.</p>
 
-        {/* Tagline */}
-        <h1 style={{ fontSize: 36, fontWeight: 700, lineHeight: 1.2, marginBottom: 16 }}>
-          Build faster.<br />Ship smarter.
-        </h1>
-        <p style={{ fontSize: 16, opacity: 0.85, lineHeight: 1.7, maxWidth: 380 }}>
-          ALLSTAR keeps members, coaches, and parents of the inline skate
-          club in one place.
-        </p>
-
-        {/* Feature bullets */}
-        <div style={{ marginTop: 40, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {['Role-based access control', 'Audit logging & monitoring', 'Dynamic menu system', 'User management'].map((f) => (
-            <div key={f} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}>
-              <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'rgba(255,255,255,0.6)' }} />
-              {f}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Right form panel */}
-      <div
-        style={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: '#e9eaea',
-          padding: '32px 24px',
-        }}
-      >
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: 'easeOut' }}
-          style={{
-            width: '100%',
-            maxWidth: 400,
-            background: 'white',
-            borderRadius: 16,
-            border: '1px solid #dcdddd',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
-            padding: '36px 36px',
-          }}
-        >
-          {/* Mobile logo */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 28 }}>
-            {logoUrl ? (
-              <img src={logoUrl} alt={appName} style={{ width: 32, height: 32, objectFit: 'contain', borderRadius: 4 }} />
-            ) : (
-              <div style={{ width: 32, height: 32, borderRadius: '50%', border: '1.5px solid #1b1c1e', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#d8452a' }} />
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="lg-form">
+              <div className="lg-field">
+                <label htmlFor="login-email" className="lg-label">
+                  EMAIL
+                </label>
+                <input
+                  {...register('email')}
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  className="lg-input"
+                  placeholder="you@example.com"
+                  aria-invalid={errors.email ? true : undefined}
+                  aria-describedby={errors.email ? 'login-email-error' : undefined}
+                />
+                {errors.email && (
+                  <p id="login-email-error" className="lg-error">
+                    {errors.email.message}
+                  </p>
+                )}
               </div>
-            )}
-            <span style={{ fontWeight: 700, fontSize: 14, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{appName.toUpperCase()}</span>
-          </div>
 
-          <h2 style={{ fontSize: 22, fontWeight: 600, color: '#1b1c1e', marginBottom: 6, letterSpacing: '-0.02em' }}>
-            Masuk ke {appName}
-          </h2>
-          <p style={{ fontSize: 13, color: '#6c6e70', marginBottom: 28 }}>
-            Selamat datang kembali!
-          </p>
-
-          <form onSubmit={handleSubmit(onSubmit)} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 14, fontWeight: 500, color: '#374151', marginBottom: 6 }}>
-                Email
-              </label>
-              <input
-                {...register('email')}
-                type="email"
-                autoComplete="email"
-                className="form-input"
-                placeholder="you@example.com"
-              />
-              {errors.email && (
-                <p style={{ marginTop: 4, fontSize: 12, color: '#EF4444' }}>{errors.email.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 14, fontWeight: 500, color: '#374151', marginBottom: 6 }}>
-                Password
-              </label>
-              <input
-                {...register('password')}
-                type="password"
-                autoComplete="current-password"
-                className="form-input"
-                placeholder="••••••••"
-              />
-              {errors.password && (
-                <p style={{ marginTop: 4, fontSize: 12, color: '#EF4444' }}>{errors.password.message}</p>
-              )}
-            </div>
-
-            {errors.root && (
-              <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 6, padding: '10px 14px', fontSize: 13, color: '#DC2626' }}>
-                {errors.root.message}
+              <div className="lg-field">
+                <div className="lg-field__row">
+                  <label htmlFor="login-password" className="lg-label">
+                    PASSWORD
+                  </label>
+                  <Link to="/forgot-password" className="lg-link">
+                    Lupa password?
+                  </Link>
+                </div>
+                <input
+                  {...register('password')}
+                  id="login-password"
+                  type="password"
+                  autoComplete="current-password"
+                  className="lg-input"
+                  placeholder="••••••••"
+                  aria-invalid={errors.password ? true : undefined}
+                  aria-describedby={errors.password ? 'login-password-error' : undefined}
+                />
+                {errors.password && (
+                  <p id="login-password-error" className="lg-error">
+                    {errors.password.message}
+                  </p>
+                )}
               </div>
-            )}
 
-            <button
-              type="submit"
-              disabled={login.isPending}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                width: '100%',
-                padding: '10px 16px',
-                background: 'var(--color-primary)',
-                color: 'white',
-                fontWeight: 600,
-                fontSize: 14,
-                border: 'none',
-                borderRadius: 12,
-                cursor: login.isPending ? 'not-allowed' : 'pointer',
-                opacity: login.isPending ? 0.7 : 1,
-                transition: 'background 150ms',
-                marginTop: 4,
-              }}
-              onMouseEnter={(e) => { if (!login.isPending) (e.currentTarget as HTMLElement).style.background = 'var(--color-primary-hover)' }}
-              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = '#d8452a' }}
-            >
-              {login.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-              Masuk
-            </button>
-          </form>
+              {errors.root && (
+                <div className="lg-alert" role="alert">
+                  {errors.root.message}
+                </div>
+              )}
 
-          {/* Social login separator */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0' }}>
-            <hr style={{ flex: 1, border: 'none', borderTop: '1px solid #E5E7EB' }} />
-            <span style={{ fontSize: 12, color: '#9CA3AF', whiteSpace: 'nowrap' }}>or continue with</span>
-            <hr style={{ flex: 1, border: 'none', borderTop: '1px solid #E5E7EB' }} />
-          </div>
+              <button type="submit" disabled={login.isPending} className="lg-btn lg-btn--accent">
+                {login.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                MASUK
+                {!login.isPending && <ArrowRight />}
+              </button>
+            </form>
 
-          {/* Social login buttons */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-            {/* Google */}
+            <div className="lg-or">
+              <span aria-hidden="true" />
+              <span className="lg-label">ATAU</span>
+              <span aria-hidden="true" />
+            </div>
+
             <button
               type="button"
-              onClick={() => { window.location.href = '/api/v1/auth/oauth/google' }}
-              style={{
-                background: 'white',
-                border: '1px solid #E5E7EB',
-                borderRadius: 6,
-                padding: '10px 16px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                fontSize: 14,
-                fontWeight: 500,
-                color: '#374151',
-                width: '100%',
-                cursor: 'pointer',
+              className="lg-btn lg-btn--outline"
+              onClick={() => {
+                window.location.href = '/api/v1/auth/oauth/google'
               }}
-              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.background = '#F9FAFB' }}
-              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = 'white' }}
             >
-              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M17.64 9.205c0-.639-.057-1.252-.164-1.841H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615Z" fill="#4285F4"/>
-                <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18Z" fill="#34A853"/>
-                <path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332Z" fill="#FBBC05"/>
-                <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58Z" fill="#EA4335"/>
-              </svg>
-              Continue with Google
+              <GoogleMark />
+              LANJUT DENGAN GOOGLE
             </button>
-          </div>
 
-          <div style={{ marginTop: 20, textAlign: 'center', fontSize: 13, color: '#6B7280' }}>
-            <Link
-              to="/forgot-password"
-              style={{ color: 'var(--color-primary)', textDecoration: 'none', fontWeight: 500 }}
-              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.textDecoration = 'underline' }}
-              onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.textDecoration = 'none' }}
-            >
-              Lupa password?
-            </Link>
+            <p className="lg-note">Belum punya akun? Akun anggota dibuatkan oleh pengurus klub.</p>
           </div>
-
-        </motion.div>
+        </main>
       </div>
     </div>
   )

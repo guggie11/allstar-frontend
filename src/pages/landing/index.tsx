@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useThemeStore } from '@/shared/config/theme'
+import '@/shared/styles/brand.css'
 import './landing.css'
 import { Hero, MobileMenu } from './hero'
 import { Footer, Join, Pricing } from './pricing'

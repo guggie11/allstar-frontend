@@ -76,4 +76,39 @@ describe('LoginPage', () => {
       expect(loginCalled).toBe(true)
     })
   })
+
+  it('labels each field so screen readers and taps reach the input', () => {
+    renderLogin()
+    expect(screen.getByLabelText('EMAIL')).toHaveAttribute('type', 'email')
+    expect(screen.getByLabelText('PASSWORD')).toHaveAttribute('type', 'password')
+  })
+
+  it('links back to the public landing page', () => {
+    renderLogin()
+    expect(screen.getByRole('link', { name: 'BERANDA' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: /ke beranda/i })).toHaveAttribute('href', '/')
+  })
+
+  it('shows the server message and marks the field invalid', async () => {
+    server.use(
+      http.post('http://localhost:8000/api/v1/auth/login', () =>
+        HttpResponse.json({ error: { code: 'AUTH_INVALID', message: 'Email atau password salah' } }, { status: 401 }),
+      ),
+    )
+    renderLogin()
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('EMAIL'), 'test@test.com')
+    await user.type(screen.getByLabelText('PASSWORD'), 'salah')
+    await user.click(screen.getByRole('button', { name: /masuk/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Email atau password salah')
+  })
+
+  it('marks an invalid email field for assistive tech', async () => {
+    renderLogin()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /masuk/i }))
+    const email = screen.getByLabelText('EMAIL')
+    await waitFor(() => expect(email).toHaveAttribute('aria-invalid', 'true'))
+    expect(email).toHaveAccessibleDescription(/email tidak valid/i)
+  })
 })

@@ -1,0 +1,39 @@
+/* Design system ALLSTAR untuk halaman publik (landing, login).
+ * Font di-host sendiri (Anton, Archivo; OFL) dan token warna dari desain landing.
+ * Halaman memasang token lewat kelas pembungkusnya (.lp, .lg). */
+
+@font-face {
+  font-family: 'Anton';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/anton-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 400 800;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url('/fonts/archivo-latin-var.woff2') format('woff2');
+}
+
+.lp,
+.lg {
+  --paper: #ebe8e2;
+  --paper-200: #dedad3;
+  --rule: #c9c4bb;
+  --grey-500: #86827a;
+  --grey-700: #55524c;
+  --ink: #0e0e0e;
+  --white: #ffffff;
+  --accent: #d4221a;
+  --red-dark: #a3141a;
+  --line-dark: rgba(235, 232, 226, 0.25);
+  --display: Anton, 'Arial Narrow', Impact, sans-serif;
+  --sans: Archivo, 'Helvetica Neue', Arial, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
