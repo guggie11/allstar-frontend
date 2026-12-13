@@ -54,13 +54,8 @@ export const router = createBrowserRouter([
       return { Component: LoginPage }
     },
   },
-  {
-    path: '/register',
-    lazy: async () => {
-      const { RegisterPage } = await import('../pages/register')
-      return { Component: RegisterPage }
-    },
-  },
+  // Akun dibuat pengurus klub; tautan lama ke halaman daftar dibawa ke login.
+  { path: '/register', element: <Navigate to="/login" replace /> },
   {
     path: '/forgot-password',
     lazy: async () => {
