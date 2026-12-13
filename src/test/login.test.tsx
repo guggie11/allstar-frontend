@@ -21,6 +21,19 @@ function renderLogin() {
 }
 
 describe('LoginPage', () => {
+  it('offers Google sign-in but not Microsoft or Telkom SSO', () => {
+    renderLogin()
+    expect(screen.getByRole('button', { name: /google/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /microsoft/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /telkom/i })).not.toBeInTheDocument()
+  })
+
+  it('has no self sign-up link (accounts are created by club staff)', () => {
+    renderLogin()
+    expect(screen.queryByText(/sign up/i)).not.toBeInTheDocument()
+    expect(document.querySelector('a[href="/register"]')).toBeNull()
+  })
+
   it('renders login form', () => {
     renderLogin()
     expect(screen.getByPlaceholderText('you@example.com')).toBeInTheDocument()
