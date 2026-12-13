@@ -29,7 +29,7 @@ function getPageTitle(pathname: string, search: string): string {
   for (const [path, title] of Object.entries(map)) {
     if (pathname.startsWith(path)) return title
   }
-  return 'Appbase'
+  return 'ALLSTAR'
 }
 
 export function AppLayout({ children }: AppLayoutProps) {

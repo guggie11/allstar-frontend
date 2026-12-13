@@ -92,8 +92,8 @@ export function LoginPage() {
           Build faster.<br />Ship smarter.
         </h1>
         <p style={{ fontSize: 16, opacity: 0.85, lineHeight: 1.7, maxWidth: 380 }}>
-          Appbase gives you a production-ready foundation with authentication,
-          roles, permissions, and audit logging — all in one template.
+          ALLSTAR keeps members, coaches, and parents of the inline skate
+          club in one place.
         </p>
 
         {/* Feature bullets */}
