@@ -10,11 +10,13 @@ import {
   ClipboardList,
   Settings,
   User,
+  LogOut,
 } from 'lucide-react'
 import * as LucideIcons from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useMyMenu } from '@/features/menus/queries'
 import { useAuthStore } from '@/features/auth/store'
+import { useSignOutDialog } from '@/features/auth/signOutStore'
 import { useThemeStore } from '@/shared/config/theme'
 import { isAdminPathActive } from '@/pages/administration/tabs'
 import type { MenuTree, UserDetail } from '@/shared/api/types'
@@ -297,6 +299,7 @@ export function Sidebar() {
     }
   })
 
+  const showSignOut = useSignOutDialog((s) => s.show)
   const { data: menuTree, isLoading } = useMyMenu()
   const { pathname } = useLocation()
   const user = useAuthStore((s) => s.user)
@@ -542,7 +545,17 @@ export function Sidebar() {
       </nav>
 
       {/* ── Bottom: user row ── */}
-      <div style={{ marginTop: 'auto', flexShrink: 0 }} data-testid="sidebar-user">
+      <div
+        style={{
+          marginTop: 'auto',
+          flexShrink: 0,
+          display: 'flex',
+          flexDirection: collapsed ? 'column' : 'row',
+          alignItems: 'center',
+          gap: collapsed ? 8 : 4,
+        }}
+        data-testid="sidebar-user"
+      >
         <Link
           to="/profile"
           aria-label={user ? `Profile — ${user.name}` : 'Profile'}
@@ -552,8 +565,10 @@ export function Sidebar() {
             display: 'flex',
             alignItems: 'center',
             gap: 10,
+            flex: collapsed ? 'none' : 1,
+            minWidth: 0,
             padding: collapsed ? '6px 0' : '6px 10px',
-            margin: collapsed ? 0 : '0 4px',
+            margin: collapsed ? 0 : '0 0 0 4px',
             justifyContent: collapsed ? 'center' : 'flex-start',
             textDecoration: 'none',
             borderRadius: 14,
@@ -627,19 +642,41 @@ export function Sidebar() {
             </div>
           )}
 
-          {/* Affordance: without this the card reads as a static info block. */}
-          {!collapsed && (
-            <ChevronRight
-              size={15}
-              aria-hidden
-              style={{
-                marginLeft: 'auto',
-                flexShrink: 0,
-                color: isProfile ? 'var(--color-primary)' : '#a3a5a7',
-              }}
-            />
-          )}
         </Link>
+
+        <button
+          type="button"
+          onClick={showSignOut}
+          aria-label="Keluar"
+          aria-haspopup="dialog"
+          title="Keluar"
+          style={{
+            width: 36,
+            height: 36,
+            flexShrink: 0,
+            marginRight: collapsed ? 0 : 4,
+            borderRadius: 10,
+            border: '1px solid #dcdddd',
+            background: '#ffffff',
+            color: '#6c6e70',
+            display: 'grid',
+            placeItems: 'center',
+            cursor: 'pointer',
+            transition: 'color 150ms, border-color 150ms, background 150ms',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.color = 'var(--color-primary-hover)'
+            e.currentTarget.style.borderColor = 'var(--color-primary)'
+            e.currentTarget.style.background = 'var(--color-primary-light)'
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.color = '#6c6e70'
+            e.currentTarget.style.borderColor = '#dcdddd'
+            e.currentTarget.style.background = '#ffffff'
+          }}
+        >
+          <LogOut size={15} aria-hidden />
+        </button>
       </div>
     </aside>
   )
