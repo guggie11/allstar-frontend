@@ -45,7 +45,10 @@ function WithLayout({ children }: { children: React.ReactNode }) {
 export const router = createBrowserRouter([
   {
     path: '/',
-    element: <Navigate to="/dashboard" replace />,
+    lazy: async () => {
+      const { LandingPage } = await import('../pages/landing')
+      return { Component: LandingPage }
+    },
   },
   {
     path: '/login',
