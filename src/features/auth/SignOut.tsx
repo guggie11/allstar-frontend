@@ -1,17 +1,27 @@
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { create } from 'zustand'
 import { Loader2, LogOut } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLogout } from './queries'
 
 const FONT = "'Geist', Helvetica, Arial, sans-serif"
 
+/** One confirmation for the whole app; any "Keluar" button opens it. */
+export const useSignOutDialog = create<{ open: boolean; show: () => void; hide: () => void }>()((set) => ({
+  open: false,
+  show: () => set({ open: true }),
+  hide: () => set({ open: false }),
+}))
+
 /**
  * Confirmation before signing out. Small and quick: Enter confirms (focus
  * starts on "Keluar"), Esc / Batal / a click outside cancels, and focus goes
  * back to the button that opened it.
  */
-export function SignOutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function SignOutDialog() {
+  const open = useSignOutDialog((s) => s.open)
+  const onClose = useSignOutDialog((s) => s.hide)
   const navigate = useNavigate()
   const logout = useLogout()
   const confirmRef = useRef<HTMLButtonElement>(null)
@@ -33,7 +43,9 @@ export function SignOutDialog({ open, onClose }: { open: boolean; onClose: () =>
       }
       // Keep Tab inside the two buttons while the dialog is open.
       if (e.key === 'Tab' && dialogRef.current) {
-        const buttons = [...dialogRef.current.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+        const buttons = [
+          ...dialogRef.current.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), [tabindex]:not([tabindex="-1"])'),
+        ]
         if (buttons.length === 0) return
         const first = buttons[0]
         const last = buttons[buttons.length - 1]
@@ -47,8 +59,11 @@ export function SignOutDialog({ open, onClose }: { open: boolean; onClose: () =>
       }
     }
     document.addEventListener('keydown', onKey)
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     return () => {
       document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = previousOverflow
       if (opener && document.contains(opener)) opener.focus()
     }
   }, [open, onClose])
@@ -56,14 +71,21 @@ export function SignOutDialog({ open, onClose }: { open: boolean; onClose: () =>
   if (!open) return null
 
   async function confirm() {
+    let serverOk = true
     try {
       await logout.mutateAsync()
     } catch {
-      // Server unreachable or token already expired: useLogout still clears
+      // Server unreachable or session already expired: useLogout still clears
       // the browser session in onSettled, so carry on to the login page.
+      serverOk = false
     }
+    onClose()
     void navigate('/login', { replace: true })
-    toast.success('Kamu sudah keluar. Sampai jumpa di latihan berikutnya!')
+    toast.success(
+      serverOk
+        ? 'Kamu sudah keluar. Sampai jumpa di latihan berikutnya!'
+        : 'Kamu sudah keluar dari perangkat ini.',
+    )
   }
 
   return (

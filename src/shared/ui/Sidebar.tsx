@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
   ChevronRight,
@@ -16,7 +16,7 @@ import * as LucideIcons from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useMyMenu } from '@/features/menus/queries'
 import { useAuthStore } from '@/features/auth/store'
-import { SignOutDialog } from '@/features/auth/SignOut'
+import { useSignOutDialog } from '@/features/auth/SignOut'
 import { useThemeStore } from '@/shared/config/theme'
 import { isAdminPathActive } from '@/pages/administration/tabs'
 import type { MenuTree, UserDetail } from '@/shared/api/types'
@@ -299,8 +299,7 @@ export function Sidebar() {
     }
   })
 
-  const [signOutOpen, setSignOutOpen] = useState(false)
-  const closeSignOut = useCallback(() => setSignOutOpen(false), [])
+  const showSignOut = useSignOutDialog((s) => s.show)
   const { data: menuTree, isLoading } = useMyMenu()
   const { pathname } = useLocation()
   const user = useAuthStore((s) => s.user)
@@ -647,7 +646,7 @@ export function Sidebar() {
 
         <button
           type="button"
-          onClick={() => setSignOutOpen(true)}
+          onClick={showSignOut}
           aria-label="Keluar"
           aria-haspopup="dialog"
           title="Keluar"
@@ -679,7 +678,6 @@ export function Sidebar() {
           <LogOut size={15} aria-hidden />
         </button>
       </div>
-      <SignOutDialog open={signOutOpen} onClose={closeSignOut} />
     </aside>
   )
 }

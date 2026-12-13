@@ -3,6 +3,7 @@ import { Search } from 'lucide-react'
 import { Sidebar } from './Sidebar'
 import { NotificationBell } from './NotificationBell'
 import { UserMenu } from './UserMenu'
+import { SignOutDialog } from '@/features/auth/SignOut'
 import { useThemeStore } from '@/shared/config/theme'
 import { ADMIN_TABS, adminTitleFor } from '@/pages/administration/tabs'
 
@@ -159,6 +160,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           </div>
         </main>
       </div>
+      <SignOutDialog />
     </div>
   )
 }

@@ -57,7 +57,9 @@ function processQueue(error: unknown, token: string | null = null) {
 }
 
 // Skip refresh interceptor for these paths
-const SKIP_REFRESH_PATHS = ['/auth/refresh', '/auth/login']
+// Logout must not try to revive an expired session: it would race the sign-out
+// flow with a hard redirect to /login.
+const SKIP_REFRESH_PATHS = ['/auth/refresh', '/auth/login', '/auth/logout']
 
 // Response interceptor — 401 → refresh token
 apiClient.interceptors.response.use(

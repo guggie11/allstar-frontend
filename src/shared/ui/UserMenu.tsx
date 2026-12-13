@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { LogOut, User } from 'lucide-react'
 import { useAuthStore } from '@/features/auth/store'
-import { SignOutDialog } from '@/features/auth/SignOut'
+import { useSignOutDialog } from '@/features/auth/SignOut'
 import type { UserDetail } from '@/shared/api/types'
 
 const FONT = "'Geist', Helvetica, Arial, sans-serif"
@@ -13,8 +13,7 @@ export function UserMenu() {
   const userDetail = user as unknown as UserDetail | null
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  const [signOutOpen, setSignOutOpen] = useState(false)
-  const closeSignOut = useCallback(() => setSignOutOpen(false), [])
+  const showSignOut = useSignOutDialog((s) => s.show)
   const wrapRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const itemsRef = useRef<HTMLButtonElement[]>([])
@@ -166,7 +165,7 @@ export function UserMenu() {
             onClick={() => {
               setOpen(false)
               buttonRef.current?.focus()
-              setSignOutOpen(true)
+              showSignOut()
             }}
           >
             <LogOut size={16} aria-hidden />
@@ -175,7 +174,6 @@ export function UserMenu() {
         </div>
       )}
 
-      <SignOutDialog open={signOutOpen} onClose={closeSignOut} />
     </div>
   )
 }
