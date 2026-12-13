@@ -18,7 +18,13 @@ function Greeting() {
   const mixLabel = 'Komposisi latihan bulan ini: ' + composition.map((c) => `${c.label.toLowerCase()} ${c.value} persen`).join(', ')
   return (
     <>
-      <span className="ad-date ad-mono">{today}</span>
+      <div className="ad-top">
+        <span className="ad-date ad-mono">{today}</span>
+        {/* Hapus penanda ini begitu kartu-kartu tersambung ke data asli. */}
+        <span className="ad-sample ad-mono" role="note">
+          DATA CONTOH · BELUM TERSAMBUNG
+        </span>
+      </div>
       <section className="ad-hello" aria-label="Ringkasan">
         <div className="ad-hello__main">
           <h1>{firstName ? `Selamat datang, ${firstName}` : 'Selamat datang'}</h1>

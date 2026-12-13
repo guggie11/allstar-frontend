@@ -50,7 +50,7 @@ export function TrainingHours() {
     <section className="ad-card" aria-labelledby="ad-hours">
       <div className="ad-card__head">
         <h2 id="ad-hours">Jam latihan</h2>
-        <button type="button" className="ad-round ad-round--sm" aria-label="Lihat detail jam latihan (segera tersedia)" title="Segera tersedia">
+        <button type="button" className="ad-round ad-round--sm" aria-label="Lihat detail jam latihan (segera tersedia)" title="Segera tersedia" disabled>
           ↗
         </button>
       </div>

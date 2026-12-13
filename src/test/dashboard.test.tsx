@@ -18,6 +18,16 @@ describe('athlete dashboard', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Selamat datang, Medina')
   })
 
+  it('tells the user the numbers are sample data', () => {
+    renderDashboard()
+    expect(screen.getByRole('note')).toHaveTextContent(/data contoh/i)
+  })
+
+  it('does not offer actions that do nothing yet', () => {
+    renderDashboard()
+    expect(screen.getByRole('button', { name: /lihat detail jam latihan/i })).toBeDisabled()
+  })
+
   it('shows every card from the design', () => {
     renderDashboard()
     for (const name of ['Jam latihan', 'Latihan hari ini', 'Menuju Level 5', 'Tugas latihan', 'Jadwal · Desember 2026']) {

@@ -33,6 +33,28 @@
   outline: 2px solid var(--ad-accent);
   outline-offset: 2px;
 }
+.ad-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.ad-sample {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #fbf3dd;
+  color: #7a5c12;
+}
+.ad-round:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.ad-round:disabled:hover {
+  border-color: var(--ad-line);
+}
 .ad-date {
   font-size: 11px;
   letter-spacing: 0.1em;
