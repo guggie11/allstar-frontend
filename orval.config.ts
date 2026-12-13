@@ -1,9 +1,9 @@
 import { defineConfig } from 'orval'
 
 export default defineConfig({
-  appbase: {
+  allstar: {
     input: {
-      target: '../appbase-backend/openapi.json',
+      target: '../allstar-backend/openapi.json',
     },
     output: {
       mode: 'tags-split',

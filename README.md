@@ -1,11 +1,13 @@
-# appbase-frontend
+# allstar-frontend
 
-[![CI Frontend](https://github.com/guggie11/appbase-frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/guggie11/appbase-frontend/actions/workflows/ci.yml)
+[![CI Frontend](https://github.com/guggie11/allstar-frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/guggie11/allstar-frontend/actions/workflows/ci.yml)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6.svg)](https://typescriptlang.org)
 [![React](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../LICENSE)
 
-The React frontend for [Appbase](https://github.com/guggie11/appbase-infrastructure) — a production-ready boilerplate for internal admin applications.
+The React frontend for [ALLSTAR](https://github.com/guggie11/allstar-infrastructure) — the inline skate club app.
+
+> Based on [Appbase](https://github.com/guggie11/appbase-infrastructure) v1.4.2 (tag `v1.4.2-base`).
 
 Built with React 19, TypeScript 6, and Feature-Sliced Design (FSD). Fully typed API client generated from OpenAPI. Ships with unit tests (Vitest) and E2E tests (Playwright).
 
@@ -39,8 +41,8 @@ Built with React 19, TypeScript 6, and Feature-Sliced Design (FSD). Fully typed 
 **Prerequisites:** Node.js 20+, pnpm 9+
 
 ```bash
-git clone https://github.com/guggie11/appbase-frontend.git
-cd appbase-frontend
+git clone https://github.com/guggie11/allstar-frontend.git
+cd allstar-frontend
 
 # Install dependencies
 pnpm install
@@ -55,7 +57,7 @@ pnpm dev
 
 App runs at **http://localhost:5173**
 
-> The backend must be running (or mocked) for API calls to work. See [appbase-infrastructure](https://github.com/guggie11/appbase-infrastructure) for the full local stack.
+> The backend must be running (or mocked) for API calls to work. See [allstar-infrastructure](https://github.com/guggie11/allstar-infrastructure) for the full local stack.
 
 ---
 
@@ -139,7 +141,7 @@ src/
 
 ## Design System — Archie
 
-Appbase ships with **Archie**, a minimal design system built on TailwindCSS 4.
+ALLSTAR ships with **Archie**, a minimal design system built on TailwindCSS 4.
 
 | Token | Value | Usage |
 |-------|-------|-------|
@@ -157,7 +159,7 @@ Design tokens are defined in `tailwind.config.ts` and applied via utility classe
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `VITE_API_URL` | `http://localhost:8000` | Backend API base URL |
-| `VITE_APP_NAME` | `Appbase` | App title in browser tab |
+| `VITE_APP_NAME` | `ALLSTAR` | App title in browser tab |
 
 Create `.env.local` for local overrides (not committed to git):
 
@@ -245,7 +247,7 @@ pnpm build
 pnpm preview
 ```
 
-Output: `dist/` — served by Nginx in production Docker via [appbase-infrastructure](https://github.com/guggie11/appbase-infrastructure).
+Output: `dist/` — served by Nginx in production Docker via [allstar-infrastructure](https://github.com/guggie11/allstar-infrastructure).
 
 ---
 

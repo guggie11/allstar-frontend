@@ -151,8 +151,8 @@ function ValueCell({ setting }: { setting: Setting }) {
 // ── Appearance Section ─────────────────────────────────────────────────────
 
 const DEFAULT_VALUES = {
-  appName: 'Appbase',
-  appSubtitle: 'App Template',
+  appName: 'ALLSTAR',
+  appSubtitle: 'Inline Skate Club',
   primaryColor: 'var(--color-primary)',
   logoUrl: '',
   faviconUrl: '',
@@ -262,7 +262,7 @@ function AppearanceSection() {
             style={inputStyle}
             onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary)'; e.target.style.boxShadow = '0 0 0 3px rgba(216,69,42,0.1)' }}
             onBlur={(e) => { e.target.style.borderColor = '#E5E7EB'; e.target.style.boxShadow = 'none' }}
-            placeholder="Appbase"
+            placeholder="ALLSTAR"
           />
         </div>
 
@@ -278,7 +278,7 @@ function AppearanceSection() {
             style={inputStyle}
             onFocus={(e) => { e.target.style.borderColor = 'var(--color-primary)'; e.target.style.boxShadow = '0 0 0 3px rgba(216,69,42,0.1)' }}
             onBlur={(e) => { e.target.style.borderColor = '#E5E7EB'; e.target.style.boxShadow = 'none' }}
-            placeholder="App Template"
+            placeholder="Inline Skate Club"
           />
         </div>
 

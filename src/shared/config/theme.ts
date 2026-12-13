@@ -14,8 +14,8 @@ interface ThemeState {
 }
 
 export const useThemeStore = create<ThemeState>((set, get) => ({
-  appName: 'Appbase',
-  appSubtitle: 'App Template',
+  appName: 'ALLSTAR',
+  appSubtitle: 'Inline Skate Club',
   primaryColor: '#d8452a',
   logoUrl: '',
   faviconUrl: '',
@@ -29,8 +29,8 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
       const map = Object.fromEntries(settings.map((s) => [s.key, s.value]))
 
       const state = {
-        appName: map.app_name || 'Appbase',
-        appSubtitle: map.app_subtitle || 'App Template',
+        appName: map.app_name || 'ALLSTAR',
+        appSubtitle: map.app_subtitle || 'Inline Skate Club',
         primaryColor: map.primary_color || '#d8452a',
         logoUrl: map.logo_url || '',
         faviconUrl: map.favicon_url || '',

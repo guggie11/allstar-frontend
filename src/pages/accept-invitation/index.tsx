@@ -113,10 +113,10 @@ export function AcceptInvitationPage() {
           </div>
           <div>
             <div style={{ fontWeight: 700, fontSize: 18, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-              APPBASE
+              ALLSTAR
             </div>
             <div style={{ fontSize: 10, opacity: 0.7, textTransform: 'uppercase', letterSpacing: '0.12em' }}>
-              App Template
+              Inline Skate Club
             </div>
           </div>
         </div>
@@ -126,7 +126,7 @@ export function AcceptInvitationPage() {
           Set Your Password
         </h1>
         <p style={{ fontSize: 16, opacity: 0.85, lineHeight: 1.6 }}>
-          You've been invited to join Appbase
+          You've been invited to join ALLSTAR
         </p>
 
         {/* Feature bullets */}
@@ -238,7 +238,7 @@ export function AcceptInvitationPage() {
                   A
                 </div>
                 <span style={{ fontWeight: 700, fontSize: 14, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  APPBASE
+                  ALLSTAR
                 </span>
               </div>
 
