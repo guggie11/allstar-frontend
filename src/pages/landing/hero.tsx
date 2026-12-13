@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { contact, contactHref, headCoach, navLinks, stats } from './content'
 import { ArrowRight, ArrowUpRight, CloseIcon, MenuIcon, PlayIcon } from './parts'
 
-function MobileMenu({ onClose }: { onClose: () => void }) {
+export function MobileMenu({ onClose }: { onClose: (returnFocus: boolean) => void }) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose(true)
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     return () => {
@@ -17,13 +17,13 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
     <div className="lp-menu" id="lp-menu" role="dialog" aria-modal="true" aria-label="Menu">
       <div className="lp-menu__top">
         <img src="/landing/logo-160.webp" alt="" width={56} height={52} />
-        <button type="button" className="lp-menu-btn lp-menu-btn--close" aria-label="Tutup menu" onClick={onClose} autoFocus>
+        <button type="button" className="lp-menu-btn lp-menu-btn--close" aria-label="Tutup menu" onClick={() => onClose(true)} autoFocus>
           <CloseIcon />
         </button>
       </div>
       <nav aria-label="Navigasi utama">
         {navLinks.map((l) => (
-          <a key={l.href} href={l.href} onClick={onClose}>
+          <a key={l.href} href={l.href} onClick={() => onClose(false)}>
             {l.label}
           </a>
         ))}
@@ -35,12 +35,17 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
   )
 }
 
-function Header() {
-  const [open, setOpen] = useState(false)
+interface MenuProps {
+  menuOpen: boolean
+  onOpenMenu: () => void
+  menuButtonRef: RefObject<HTMLButtonElement | null>
+}
+
+export function Header({ menuOpen, onOpenMenu, menuButtonRef }: MenuProps) {
   return (
     <header className="lp-header lp-enter">
       <a href="#beranda" className="lp-header__logo" aria-label="Allstar Inline Skate, ke beranda">
-        <img src="/landing/logo-160.webp" srcSet="/landing/logo-160.webp 160w, /landing/logo-320.webp 320w" sizes="70px" alt="Allstar Inline Skate" width={69} height={64} />
+        <img src="/landing/logo-160.webp" srcSet="/landing/logo-160.webp 160w, /landing/logo-320.webp 320w" sizes="70px" alt="" width={69} height={64} />
       </a>
       <nav className="lp-nav" aria-label="Navigasi utama">
         {navLinks.map((l, i) => (
@@ -52,10 +57,17 @@ function Header() {
       <Link to="/login" className="lp-btn lp-btn--ghost lp-header__login">
         MASUK
       </Link>
-      <button type="button" className="lp-menu-btn" aria-label="Buka menu" aria-expanded={open} aria-controls="lp-menu" onClick={() => setOpen(true)}>
+      <button
+        ref={menuButtonRef}
+        type="button"
+        className="lp-menu-btn"
+        aria-label="Buka menu"
+        aria-expanded={menuOpen}
+        aria-controls="lp-menu"
+        onClick={onOpenMenu}
+      >
         <MenuIcon />
       </button>
-      {open && <MobileMenu onClose={() => setOpen(false)} />}
     </header>
   )
 }
@@ -138,9 +150,10 @@ function HeroSide() {
   )
 }
 
-export function Hero() {
+/** Header berdiri sendiri (landmark banner); hero foto + isi ada di bawahnya. */
+export function Hero(props: MenuProps) {
   return (
-    <section id="beranda" className="lp-hero" aria-label="Beranda">
+    <div id="beranda" className="lp-hero">
       <img
         className="lp-hero__photo"
         src="/landing/hero-skater-1200.webp"
@@ -155,11 +168,11 @@ export function Hero() {
       <div className="lp-hero__word" aria-hidden="true">
         INLINE
       </div>
-      <Header />
-      <div className="lp-hero__body">
+      <Header {...props} />
+      <section className="lp-hero__body" aria-label="Beranda">
         <HeroMain />
         <HeroSide />
-      </div>
-    </section>
+      </section>
+    </div>
   )
 }

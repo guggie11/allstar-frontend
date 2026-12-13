@@ -56,10 +56,10 @@ export function About() {
   )
 }
 
-function PhotoTile({ src, srcSet, alt, tag, accent, position }: { src: string; srcSet: string; alt: string; tag: string; accent?: boolean; position: string }) {
+function PhotoTile({ src, srcSet, alt, tag, accent, position, width, height }: { src: string; srcSet: string; alt: string; tag: string; accent?: boolean; position: string; width: number; height: number }) {
   return (
     <div className="lp-photo-tile">
-      <img src={src} srcSet={srcSet} sizes="(max-width: 767px) 92vw, 440px" alt={alt} style={{ objectPosition: position }} loading="lazy" />
+      <img src={src} srcSet={srcSet} sizes="(max-width: 767px) 92vw, 440px" alt={alt} width={width} height={height} style={{ objectPosition: position }} loading="lazy" />
       <span className={`lp-photo-tile__tag lp-label ${accent ? 'lp-tag--accent' : 'lp-tag--paper'}`}>{tag}</span>
     </div>
   )
@@ -86,6 +86,8 @@ export function Progress() {
           alt="Tiga anak berlatih inline skate dengan helm dan pelindung"
           tag="KELAS ANAK"
           position="50% 35%"
+          width={735}
+          height={727}
         />
         <PhotoTile
           src="/landing/level-lanjut-1200.webp"
@@ -93,6 +95,8 @@ export function Progress() {
           alt="Skater melakukan tikungan rendah di jalan kota saat senja"
           tag="LEVEL LANJUT"
           position="40% 50%"
+          width={1200}
+          height={799}
           accent
         />
       </div>
@@ -151,7 +155,7 @@ export function Testimonials() {
         ))}
         <a id="video" href={contact.instagram} target="_blank" rel="noopener noreferrer" className="lp-video-tile" aria-label="Tonton video murid di Instagram">
           <div className="lp-frame">
-            <img src="/landing/level-lanjut-640.webp" alt="" loading="lazy" style={{ objectPosition: '40% 50%' }} />
+            <img src="/landing/level-lanjut-640.webp" alt="" width={640} height={426} loading="lazy" style={{ objectPosition: '40% 50%' }} />
           </div>
           <div className="lp-video-tile__over">
             <span className="lp-play" aria-hidden="true">

@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { LandingPage } from '@/pages/landing'
+import { useThemeStore } from '@/shared/config/theme'
 
 function renderLanding() {
   return render(
@@ -58,16 +59,47 @@ describe('LandingPage', () => {
     expect(screen.getByRole('link', { name: 'MASUK' })).toHaveAttribute('href', '/login')
   })
 
-  it('opens the full-screen menu and closes it with Escape', async () => {
-    renderLanding()
+  it('traps focus in the menu, locks scrolling, and restores both on Escape', async () => {
+    const { container } = renderLanding()
     const user = userEvent.setup()
     const open = screen.getByRole('button', { name: 'Buka menu' })
+    const page = container.querySelector('.lp-page')!
     expect(open).toHaveAttribute('aria-expanded', 'false')
+
     await user.click(open)
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeInTheDocument()
     expect(open).toHaveAttribute('aria-expanded', 'true')
+    expect(page).toHaveAttribute('inert')
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(screen.getByRole('button', { name: 'Tutup menu' })).toHaveFocus()
+
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull()
+    expect(page).not.toHaveAttribute('inert')
+    expect(document.body.style.overflow).toBe('')
+    expect(open).toHaveFocus()
+  })
+
+  it('opens every external link in a new tab without leaking the opener', () => {
+    const { container } = renderLanding()
+    const external = [...container.querySelectorAll('a[href^="http"]')]
+    expect(external.length).toBeGreaterThan(0)
+    for (const a of external) {
+      expect(a).toHaveAttribute('target', '_blank')
+      expect(a.getAttribute('rel')).toContain('noopener')
+    }
+  })
+
+  it('keeps the header as a page banner, outside any section', () => {
+    renderLanding()
+    expect(screen.getByRole('banner')).toContainElement(screen.getByRole('button', { name: 'Buka menu' }))
+  })
+
+  it('sets the landing title and hands it back to the app name on leave', () => {
+    const { unmount } = renderLanding()
+    expect(document.title).toMatch(/^ALLSTAR Akademi Inline Skate/)
+    unmount()
+    expect(document.title).toBe(useThemeStore.getState().appName)
   })
 })
 
