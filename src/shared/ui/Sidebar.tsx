@@ -97,6 +97,8 @@ function NavItem({ item, collapsed, depth = 0 }: NavItemProps) {
     // Children already sit inside an indented rail container, so they reuse
     // the same inset instead of stacking a second indent on top of it.
     padding: collapsed ? '12px 0' : '12px 14px',
+    // 44px minimum touch target (the drawer is used on phones and iPads).
+    minHeight: 44,
     borderRadius: 14,
     fontSize: 14,
     fontWeight: 400,

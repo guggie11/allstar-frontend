@@ -1,5 +1,6 @@
 /* AppLayout: sidebar rail on desktop (>= 1024px), off-canvas drawer below.
- * Values match the previous inline styles (Archie v4). */
+ * Values match the previous inline styles (Archie v4), except the breadcrumb:
+ * it may now shrink and truncate its page title so the top bar fits phones. */
 
 .al {
   display: flex;
