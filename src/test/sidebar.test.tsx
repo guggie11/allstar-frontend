@@ -40,12 +40,12 @@ vi.mock('@/shared/config/theme', () => ({
   useThemeStore: () => ({ appName: 'Appbase', appSubtitle: 'App Template', logoUrl: '' }),
 }))
 
-function renderSidebar(route = '/dashboard') {
+function renderSidebar(route = '/dashboard', props: React.ComponentProps<typeof Sidebar> = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[route]}>
-        <Sidebar />
+        <Sidebar {...props} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -202,5 +202,35 @@ describe('Sidebar primary action', () => {
     renderSidebar()
     const region = screen.getByTestId('sidebar-user')
     expect(within(region).getByText('Ada Lovelace')).toBeInTheDocument()
+  })
+})
+
+describe('Sidebar as a drawer (phones and tablets)', () => {
+  it('is always expanded and offers a close button instead of collapse', async () => {
+    // The desktop rail was left collapsed; the drawer must still open expanded.
+    vi.stubGlobal('localStorage', { getItem: () => 'true', setItem: vi.fn(), clear: vi.fn() })
+    const onClose = vi.fn()
+    renderSidebar('/dashboard', { variant: 'drawer', onClose })
+    expect(screen.queryByRole('button', { name: /collapse sidebar/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /expand sidebar/i })).toBeNull()
+    expect(screen.getByText('Navigation')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tutup menu' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+
+  it('ignores Ctrl+B, which only toggles the desktop rail', async () => {
+    renderSidebar('/dashboard', { variant: 'drawer', onClose: vi.fn() })
+    await userEvent.keyboard('{Control>}b{/Control}')
+    expect(screen.getByText('Navigation')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /expand sidebar/i })).toBeNull()
+  })
+
+  it('gives every menu link a 44px touch target', () => {
+    renderSidebar('/dashboard', { variant: 'drawer', onClose: vi.fn() })
+    for (const link of screen.getAllByRole('link').filter((a) => a.closest('nav'))) {
+      expect(link.style.minHeight).toBe('44px')
+    }
   })
 })

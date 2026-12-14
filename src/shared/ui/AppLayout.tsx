@@ -1,14 +1,31 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Search } from 'lucide-react'
+import { Menu, Search } from 'lucide-react'
 import { Sidebar } from './Sidebar'
 import { NotificationBell } from './NotificationBell'
 import { UserMenu } from './UserMenu'
 import { SignOutDialog } from '@/features/auth/SignOut'
 import { useThemeStore } from '@/shared/config/theme'
 import { ADMIN_TABS, adminTitleFor } from '@/pages/administration/tabs'
+import './app-layout.css'
 
 interface AppLayoutProps {
   children: React.ReactNode
+}
+
+/** Below this width (phones, iPad portrait) the sidebar becomes a drawer. */
+const DRAWER_QUERY = '(max-width: 1023px)'
+
+function useIsDrawer(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia(DRAWER_QUERY)
+      mq.addEventListener('change', cb)
+      return () => mq.removeEventListener('change', cb)
+    },
+    () => window.matchMedia(DRAWER_QUERY).matches,
+    () => false,
+  )
 }
 
 function getPageTitle(pathname: string, search: string): string {
@@ -32,132 +49,135 @@ function getPageTitle(pathname: string, search: string): string {
   return 'ALLSTAR'
 }
 
+/** Off-canvas sidebar for phones and tablets: Esc, the backdrop or a nav tap closes it. */
+function SidebarDrawer({
+  open,
+  onClose,
+  returnFocusTo,
+}: {
+  open: boolean
+  onClose: () => void
+  returnFocusTo: React.RefObject<HTMLButtonElement | null>
+}) {
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const opener = returnFocusTo.current
+    panelRef.current?.querySelector<HTMLElement>('button, a[href]')?.focus()
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = previousOverflow
+      // Safari does not focus a tapped button, so return to the menu button explicitly.
+      if (opener && document.contains(opener)) opener.focus()
+    }
+  }, [open, onClose, returnFocusTo])
+
+  return (
+    <div className="al-drawer" data-open={open || undefined}>
+      <div className="al-drawer__backdrop" onClick={onClose} aria-hidden="true" />
+      <div
+        ref={panelRef}
+        id="app-drawer"
+        className="al-drawer__panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menu navigasi"
+        inert={!open}
+      >
+        <Sidebar variant="drawer" onClose={onClose} />
+      </div>
+    </div>
+  )
+}
+
 export function AppLayout({ children }: AppLayoutProps) {
   const location = useLocation()
   const { appName } = useThemeStore()
   const title = getPageTitle(location.pathname, location.search)
+  const isDrawer = useIsDrawer()
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const closeDrawer = useRef(() => setDrawerOpen(false)).current
+
+  // Navigating (a menu tap) closes the drawer; so does growing to desktop width.
+  // Adjusting state during render is React's documented pattern for this.
+  const [seenPath, setSeenPath] = useState(location.pathname + location.search)
+  const pathKey = location.pathname + location.search
+  if (seenPath !== pathKey) {
+    setSeenPath(pathKey)
+    setDrawerOpen(false)
+  }
+  if (!isDrawer && drawerOpen) setDrawerOpen(false)
 
   return (
-    <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: '#e9eaea' }}>
-      {/* Sidebar */}
-      <div style={{ flexShrink: 0 }}>
-        <Sidebar />
-      </div>
+    <div className="al">
+      {isDrawer ? (
+        <SidebarDrawer open={drawerOpen} onClose={closeDrawer} returnFocusTo={menuButtonRef} />
+      ) : (
+        <div className="al-rail">
+          <Sidebar />
+        </div>
+      )}
 
       {/* Main area */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
+      {/* While the drawer is open the page behind it is inert: Tab stays in the menu. */}
+      <div className="al-main" inert={drawerOpen}>
         {/* Topbar */}
-        <header
-          style={{
-            background: '#e9eaea',
-            borderBottom: '1px solid #dcdddd',
-            display: 'flex',
-            alignItems: 'center',
-            padding: '20px 28px',
-            gap: 20,
-            flexShrink: 0,
-            position: 'sticky',
-            top: 0,
-            zIndex: 2,
-          }}
-        >
+        <header className="al-top">
+          {isDrawer && (
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="al-icon-btn"
+              aria-label="Buka menu"
+              aria-expanded={drawerOpen}
+              aria-controls="app-drawer"
+              onClick={() => setDrawerOpen(true)}
+            >
+              <Menu size={20} aria-hidden />
+            </button>
+          )}
+
           {/* Breadcrumb / title */}
-          <div style={{ flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 13, color: '#8a8c8e', fontFamily: "'Geist', Helvetica, Arial, sans-serif" }}>
-              {appName}
+          <div className="al-crumb">
+            <span className="al-crumb__app">{appName}</span>
+            <span className="al-crumb__sep" aria-hidden="true">
+              /
             </span>
-            <span style={{ fontSize: 13, color: '#8a8c8e' }}>/</span>
-            <span style={{ fontSize: 13, color: '#1b1c1e', fontWeight: 500, fontFamily: "'Geist', Helvetica, Arial, sans-serif" }}>
-              {title}
-            </span>
+            <span className="al-crumb__title">{title}</span>
           </div>
 
-          {/* Search bar — centered */}
-          <div style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
-            <div
-              style={{
-                width: '100%',
-                maxWidth: 520,
-                background: '#fff',
-                border: '1px solid #e2e3e3',
-                borderRadius: 14,
-                padding: '11px 16px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-              }}
-            >
-              <Search size={14} style={{ color: '#a3a5a7', flexShrink: 0 }} />
-              <input
-                placeholder="Search..."
-                style={{
-                  flex: 1,
-                  border: 'none',
-                  outline: 'none',
-                  fontSize: 11,
-                  fontFamily: "'Geist Mono', monospace",
-                  color: '#1b1c1e',
-                  background: 'transparent',
-                }}
-                onFocus={(e) => {
-                  const parent = (e.target as HTMLInputElement).closest('div') as HTMLElement
-                  if (parent) parent.style.borderColor = 'var(--color-primary)'
-                }}
-                onBlur={(e) => {
-                  const parent = (e.target as HTMLInputElement).closest('div') as HTMLElement
-                  if (parent) parent.style.borderColor = '#e2e3e3'
-                }}
-              />
-              <span
-                style={{
-                  fontFamily: "'Geist Mono', monospace",
-                  fontSize: 11,
-                  color: '#a3a5a7',
-                  marginLeft: 'auto',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                }}
-              >
+          {/* Search bar — centered (hidden on phones) */}
+          <div className="al-search-wrap">
+            <label className="al-search">
+              <Search size={14} aria-hidden style={{ color: '#a3a5a7', flexShrink: 0 }} />
+              <span className="al-sr">Cari</span>
+              <input placeholder="Search..." />
+              <span className="al-search__kbd" aria-hidden="true">
                 ⌘K
               </span>
-            </div>
+            </label>
           </div>
 
           {/* Right actions */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 'auto', flexShrink: 0 }}>
-            {/* Notification bell */}
-            <div
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: '50%',
-                background: '#fff',
-                border: '1px solid #e2e3e3',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-                flexShrink: 0,
-              }}
-            >
+          <div className="al-actions">
+            <div className="al-bell">
               <NotificationBell />
             </div>
-
             <UserMenu />
           </div>
         </header>
 
         {/* Content */}
-        <main
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '32px 28px',
-          }}
-        >
-          <div style={{ maxWidth: 1400, margin: '0 auto' }}>
-            {children}
-          </div>
+        <main className="al-content">
+          <div className="al-content__inner">{children}</div>
         </main>
       </div>
       <SignOutDialog />

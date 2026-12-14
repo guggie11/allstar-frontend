@@ -43,6 +43,16 @@ function Greeting() {
                 </div>
               ))}
             </div>
+            {/* On phones the bars are too narrow for their labels: show a legend instead. */}
+            <ul className="ad-mix__legend" aria-hidden="true">
+              {composition.map((c) => (
+                <li key={c.label}>
+                  <i className={`ad-mix__swatch ad-mix__bar--${c.tone}`} />
+                  {c.label}
+                  <b className="ad-mono">{c.value}%</b>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
         <dl className="ad-summary">
