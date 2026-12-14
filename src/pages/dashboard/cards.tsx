@@ -285,6 +285,24 @@ export function WeekSchedule() {
           </div>
         ))}
       </div>
+      {/* Phones: the week grid is too narrow, so the same events read as a list. */}
+      <ol className="ad-agenda">
+        {schedule.events.map((e) => {
+          const day = schedule.days[e.col]
+          return (
+            <li key={e.title} className={`ad-agenda__item ad-event--${e.tone}`}>
+              <span className="ad-agenda__day ad-mono">
+                {day.name.toUpperCase()}
+                <b>{day.date}</b>
+              </span>
+              <span className="ad-agenda__text">
+                <span className="ad-agenda__title">{e.title}</span>
+                <span className="ad-agenda__meta ad-mono">{e.meta}</span>
+              </span>
+            </li>
+          )
+        })}
+      </ol>
     </section>
   )
 }

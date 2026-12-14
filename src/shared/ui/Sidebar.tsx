@@ -11,6 +11,7 @@ import {
   Settings,
   User,
   LogOut,
+  X,
 } from 'lucide-react'
 import * as LucideIcons from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -290,8 +291,15 @@ void [LayoutDashboard, Users, Shield, MenuIcon, ClipboardList, Settings, User]
 
 // ── Sidebar ────────────────────────────────────────────────────────────────
 
-export function Sidebar() {
-  const [collapsed, setCollapsed] = useState(() => {
+interface SidebarProps {
+  /** 'drawer' on phones/tablets: always expanded, with a close button. */
+  variant?: 'rail' | 'drawer'
+  onClose?: () => void
+}
+
+export function Sidebar({ variant = 'rail', onClose }: SidebarProps = {}) {
+  const isDrawer = variant === 'drawer'
+  const [railCollapsed, setCollapsed] = useState(() => {
     try {
       return localStorage.getItem(SIDEBAR_KEY) === 'true'
     } catch {
@@ -299,6 +307,7 @@ export function Sidebar() {
     }
   })
 
+  const collapsed = isDrawer ? false : railCollapsed
   const showSignOut = useSignOutDialog((s) => s.show)
   const { data: menuTree, isLoading } = useMyMenu()
   const { pathname } = useLocation()
@@ -319,6 +328,7 @@ export function Sidebar() {
   // Ctrl/Cmd+B toggles the rail — the convention users already know from
   // VS Code and similar tools.
   useEffect(() => {
+    if (isDrawer) return
     function onKey(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
         e.preventDefault()
@@ -327,7 +337,7 @@ export function Sidebar() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [isDrawer])
 
   // Profile is reachable from the user card at the bottom, so drop it from
   // the main list rather than offering the same destination twice.
@@ -335,7 +345,7 @@ export function Sidebar() {
     (item) => item.path !== '/profile',
   )
   // Archie: 264px open, 84px collapsed.
-  const width = collapsed ? 84 : 264
+  const width = isDrawer ? 'min(300px, 86vw)' : collapsed ? 84 : 264
 
   const initials = user?.name
     ? user.name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2)
@@ -355,7 +365,7 @@ export function Sidebar() {
         borderRight: '1px solid #dcdddd',
         display: 'flex',
         flexDirection: 'column',
-        height: '100vh',
+        height: isDrawer ? '100dvh' : '100vh',
         transition: 'width 220ms ease, min-width 220ms ease',
         overflow: 'hidden',
         position: 'relative',
@@ -438,8 +448,31 @@ export function Sidebar() {
           )}
         </div>
 
+        {isDrawer && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup menu"
+            style={{
+              width: 44,
+              height: 44,
+              margin: '-8px -10px -8px 0',
+              flex: 'none',
+              borderRadius: 12,
+              border: 0,
+              background: 'transparent',
+              display: 'grid',
+              placeItems: 'center',
+              cursor: 'pointer',
+              color: '#4a4c4e',
+            }}
+          >
+            <X size={20} aria-hidden />
+          </button>
+        )}
+
         {/* Archie: 28x28 icon square inside the brand row, no label. */}
-        {!collapsed && (
+        {!collapsed && !isDrawer && (
           <button
             type="button"
             onClick={toggleCollapse}
