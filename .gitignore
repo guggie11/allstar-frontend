@@ -43,3 +43,7 @@ node_modules
 src/shared/api/generated/**
 !src/shared/api/generated/.gitkeep
 test-results/
+
+# Local preview harnesses
+dash-preview.html
+src/dash-preview.tsx
