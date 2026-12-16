@@ -288,6 +288,7 @@ interface ProgramProps {
     name: string
     kind: ProgramKind
     description: string | null
+    level_ids: string[]
     slots: Slot[]
   }) => Promise<unknown>
   onClose: () => void
@@ -300,6 +301,7 @@ export function ProgramModal({ edit, venues, levels, onSave, onClose }: ProgramP
   const [kind, setKind] = useState<ProgramKind>(edit?.kind ?? 'regular')
   const [description, setDescription] = useState(edit?.description ?? '')
   const levelRank = new Map(levels.map((l, i) => [l.id, i]))
+  const [takes, setTakes] = useState<string[]>(edit?.level_ids ?? [])
   const [slots, setSlots] = useState<Slot[]>(
     // Day, then time, then class in ladder order: how a coach reads a week.
     [...(edit?.slots ?? [])]
@@ -325,7 +327,12 @@ export function ProgramModal({ edit, venues, levels, onSave, onClose }: ProgramP
   const keptVenues = new Set(edit?.slots.map((x) => x.venue_id))
   const keptLevels = new Set(edit?.slots.map((x) => x.class_level_id))
   const venueChoices = venues.filter((v) => v.is_active || keptVenues.has(v.id))
-  const levelChoices = levels.filter((l) => l.is_active || keptLevels.has(l.id))
+  const keptTakes = new Set(edit?.level_ids)
+  const takeChoices = levels.filter((l) => l.is_active || keptTakes.has(l.id))
+  // A slot reserved for one class must be for a class the program takes.
+  const levelChoices = levels.filter(
+    (l) => takes.includes(l.id) && (l.is_active || keptLevels.has(l.id)),
+  )
   const add = () =>
     setSlots((all) => [
       ...all,
@@ -348,7 +355,7 @@ export function ProgramModal({ edit, venues, levels, onSave, onClose }: ProgramP
       onSubmit={async () => {
         const bad = slots.findIndex((s) => !s.start_time || !s.end_time || s.end_time <= s.start_time)
         if (bad >= 0) throw new Error(`Slot ${bad + 1}: jam selesai harus setelah jam mulai`)
-        await onSave({ name: required(name), kind, description: orNull(description), slots })
+        await onSave({ name: required(name), kind, description: orNull(description), level_ids: takes, slots })
       }}
     >
       <div className="md-grid">
@@ -373,6 +380,27 @@ export function ProgramModal({ edit, venues, levels, onSave, onClose }: ProgramP
       <Field id="md-desc" label="Keterangan (opsional)">
         <input id="md-desc" style={inputStyle} value={description} onChange={(e) => setDescription(e.target.value)} />
       </Field>
+
+      <fieldset className="md-field md-chips">
+        <legend style={labelStyle}>Level yang ikut</legend>
+        {takeChoices.map((l) => {
+          const on = takes.includes(l.id)
+          return (
+            <label key={l.id} className={`md-chip${on ? ' md-chip--on' : ''}`}>
+              <input
+                type="checkbox"
+                checked={on}
+                onChange={() => {
+                  setTakes((t) => (on ? t.filter((x) => x !== l.id) : [...t, l.id]))
+                  // Its reserved slots go back to "Semua level".
+                  if (on) setSlots((all) => all.map((s) => (s.class_level_id === l.id ? { ...s, class_level_id: null } : s)))
+                }}
+              />
+              {l.name}
+            </label>
+          )
+        })}
+      </fieldset>
 
       <div className="md-field">
         <span style={labelStyle}>Jadwal mingguan</span>

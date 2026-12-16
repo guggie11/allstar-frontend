@@ -28,7 +28,18 @@ export interface Coach {
   name: string
 }
 
-export interface ClassLevel extends Reference {
+export interface Promotion {
+  /** Minimum attendance over the last three months, 0–100. */
+  promo_attendance_pct: number
+  /** Share of this class's required material at Mahir, 0–100. */
+  promo_material_pct: number
+  /** Minimum months in the class. */
+  promo_min_months: number
+  /** A level test by a coach is required. */
+  promo_exam: boolean
+}
+
+export interface ClassLevel extends Reference, Promotion {
   tier_id: string
   capacity: number | null
   head_coach: Coach | null
@@ -47,6 +58,8 @@ export interface Slot {
 
 export interface Program extends Reference {
   kind: ProgramKind
+  /** Classes that may join, in ladder order. */
+  level_ids: string[]
   slots: (Slot & { id: string })[]
 }
 
@@ -138,11 +151,16 @@ export interface ClassLevelInput {
   capacity?: number | null
   head_coach_id?: string | null
   discipline_ids?: string[]
+  promo_attendance_pct?: number
+  promo_material_pct?: number
+  promo_min_months?: number
+  promo_exam?: boolean
 }
 export interface ProgramInput {
   name: string
   kind: ProgramKind
   description?: string | null
+  level_ids?: string[]
   slots?: Slot[]
 }
 

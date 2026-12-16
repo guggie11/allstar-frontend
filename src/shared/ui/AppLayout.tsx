@@ -43,6 +43,7 @@ function getPageTitle(pathname: string, search: string): string {
     '/settings': 'App Settings',
     '/profile': 'Profile',
     '/curriculum': 'Kurikulum',
+    '/training': 'Kelola pelatihan',
     '/master-data': 'Master data',
   }
   for (const [path, title] of Object.entries(map)) {
