@@ -62,11 +62,16 @@ export function CurriculumCategoryModal({ edit, parent, childCount, categories, 
   const isSub = edit ? edit.parent_id !== null : parent !== null
   // A new subcategory starts from its category's defaults, as the API does.
   const base = edit ?? parent
+  // A subcategory without its own colour shows its category's; the form must
+  // start from that same colour, or saving would quietly overwrite it.
+  const owner = edit?.parent_id
+    ? categories.find((c) => c.id === edit.parent_id) ?? null
+    : parent
+  const [formError, setFormError] = useState<string | null>(null)
 
   const {
     register,
     handleSubmit,
-    setError,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -74,7 +79,7 @@ export function CurriculumCategoryModal({ edit, parent, childCount, categories, 
       name: edit?.name ?? '',
       parent_id: edit?.parent_id ?? parent?.id ?? '',
       description: edit?.description ?? '',
-      color: base?.color ?? DEFAULT_COLOR,
+      color: base?.color ?? owner?.color ?? DEFAULT_COLOR,
       icon: base?.icon ?? CATEGORY_ICONS[0],
       default_measurement: (base?.default_measurement ?? 'rubric') as Measurement,
       default_required: base?.default_required ?? true,
@@ -87,18 +92,22 @@ export function CurriculumCategoryModal({ edit, parent, childCount, categories, 
       name: values.name.trim(),
       description: values.description.trim() || null,
       color: values.color,
-      icon: values.icon || null,
+      // Subcategories have no icon field on screen; sending one would
+      // overwrite theirs with whatever the hidden default happened to be.
+      ...(isSub ? {} : { icon: values.icon || null }),
       default_measurement: values.default_measurement,
       default_required: values.default_required,
       ...(edit ? { is_active: values.is_active } : {}),
       ...(isSub ? { parent_id: values.parent_id } : {}),
     }
+    setFormError(null)
     try {
       if (edit) await update.mutateAsync({ id: edit.id, ...payload })
       else await create.mutateAsync(payload)
       onClose()
     } catch (e) {
-      setError('name', { message: apiMessage(e, 'Gagal menyimpan. Coba lagi.') })
+      // Shown above the form: the server may be refusing any field, not the name.
+      setFormError(apiMessage(e, 'Gagal menyimpan. Coba lagi.'))
     }
   }
 
@@ -132,6 +141,11 @@ export function CurriculumCategoryModal({ edit, parent, childCount, categories, 
       onClose={onClose}
     >
       <form onSubmit={handleSubmit(submit)} noValidate>
+        {formError && (
+          <p role="alert" className="cc-row-error" style={{ margin: '0 0 16px' }}>
+            {formError}
+          </p>
+        )}
         <div style={{ marginBottom: 16 }}>
           <label style={labelStyle} htmlFor="cc-name">
             Nama
@@ -238,14 +252,14 @@ export function CurriculumCategoryModal({ edit, parent, childCount, categories, 
               </p>
             ) : confirmingDelete ? (
               <>
-                <p className="cc-danger__note">
+                <p className="cc-danger__note" role="status">
                   Hapus "{edit.name}" secara permanen? Kalau hanya ingin menyembunyikannya, matikan
                   pilihan Aktif.
                 </p>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
                     type="button"
-                    className="cc-danger__btn"
+                    className="cc-danger__btn cc-dlg-btn"
                     onClick={confirmDelete}
                     disabled={remove.isPending}
                   >
@@ -253,6 +267,7 @@ export function CurriculumCategoryModal({ edit, parent, childCount, categories, 
                   </button>
                   <button
                     type="button"
+                    className="cc-dlg-btn"
                     style={secondaryButton}
                     onClick={() => setConfirmingDelete(false)}
                   >
@@ -263,7 +278,7 @@ export function CurriculumCategoryModal({ edit, parent, childCount, categories, 
             ) : (
               <button
                 type="button"
-                className="cc-danger__link"
+                className="cc-danger__link cc-dlg-btn"
                 onClick={() => setConfirmingDelete(true)}
               >
                 Hapus {isSub ? 'subkategori' : 'kategori'} ini
@@ -278,10 +293,15 @@ export function CurriculumCategoryModal({ edit, parent, childCount, categories, 
         )}
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button type="button" onClick={onClose} style={secondaryButton}>
+          <button type="button" className="cc-dlg-btn" onClick={onClose} style={secondaryButton}>
             Batal
           </button>
-          <button type="submit" disabled={isSubmitting} style={primaryButton}>
+          <button
+            type="submit"
+            className="cc-dlg-btn"
+            disabled={isSubmitting}
+            style={primaryButton}
+          >
             {isSubmitting ? 'Menyimpan…' : edit ? 'Simpan' : 'Tambah'}
           </button>
         </div>

@@ -32,12 +32,13 @@ function row(over: Partial<CurriculumCategory>): CurriculumCategory {
 
 const tree: CurriculumCategoryNode[] = [
   {
-    ...row({ id: 't', code: 'teknik', name: 'Teknik' }),
+    ...row({ id: 't', code: 'teknik', name: 'Teknik', color: '#0f766e' }),
     children: [
       row({ id: 't1', parent_id: 't', code: 'teknik-pengereman', name: 'Pengereman', order_index: 0 }),
       row({
         id: 't2', parent_id: 't', code: 'teknik-mental', name: 'Mental',
         default_measurement: 'scale', default_required: false, order_index: 1,
+        color: null, icon: null,
       }),
     ],
   },
@@ -206,5 +207,81 @@ describe('CurriculumCategoriesPage', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Hapus kategori ini' }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ya, hapus' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('masih dipakai data lain')
+  })
+
+  it('editing a subcategory keeps its inherited colour and never sends an icon', async () => {
+    login(['curriculum.read', 'curriculum.update'])
+    renderPage()
+    await screen.findByRole('region', { name: 'Teknik' })
+    await userEvent.click(screen.getByRole('button', { name: 'Ubah Mental' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText('Warna')).toHaveValue('#0f766e')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(patches).toHaveLength(1))
+    expect(patches[0].body.color).toBe('#0f766e')
+    expect(patches[0].body).not.toHaveProperty('icon')
+  })
+
+  it('editing a category sends its icon and status but no parent', async () => {
+    login(['curriculum.read', 'curriculum.update'])
+    renderPage()
+    await screen.findByRole('region', { name: 'Teknik' })
+    await userEvent.click(screen.getByRole('button', { name: 'Ubah Teknik' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(patches).toHaveLength(1))
+    expect(patches[0].body).toMatchObject({ icon: 'Footprints', is_active: true })
+    expect(patches[0].body).not.toHaveProperty('parent_id')
+  })
+
+  it('a server refusal is shown above the form, not under the name', async () => {
+    login(['curriculum.read', 'curriculum.update'])
+    server.use(
+      ...BASES.map((base) =>
+        http.patch(`${base}/:id`, () =>
+          HttpResponse.json(
+            { error: { code: 'VALIDATION_ERROR', message: 'Kategori induk tidak ditemukan' } },
+            { status: 422 },
+          ),
+        ),
+      ),
+    )
+    renderPage()
+    await screen.findByRole('region', { name: 'Teknik' })
+    await userEvent.click(screen.getByRole('button', { name: 'Ubah Mental' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan' }))
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent('Kategori induk tidak ditemukan')
+    expect(alert.compareDocumentPosition(within(dialog).getByLabelText('Nama'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+
+  it('a reorder that fails midway says so and reloads the saved order', async () => {
+    login(['curriculum.read', 'curriculum.update'])
+    let calls = 0
+    let gets = 0
+    server.use(
+      ...BASES.flatMap((base) => [
+        http.get(base, () => {
+          gets += 1
+          return HttpResponse.json({ data: tree, message: 'ok' })
+        }),
+        http.patch(`${base}/:id`, () => {
+          calls += 1
+          return calls === 1
+            ? HttpResponse.json({ data: row({}), message: 'ok' })
+            : HttpResponse.json({ error: { message: 'Server sibuk.' } }, { status: 503 })
+        }),
+      ]),
+    )
+    renderPage()
+    await screen.findByRole('region', { name: 'Teknik' })
+    const before = gets
+    await userEvent.click(screen.getByRole('button', { name: 'Atur urutan' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Turunkan Pengereman' }))
+    expect(await screen.findByText(/Urutan belum tersimpan semua/)).toBeInTheDocument()
+    await waitFor(() => expect(gets).toBeGreaterThan(before))
   })
 })

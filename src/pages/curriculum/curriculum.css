@@ -330,6 +330,9 @@
   .cc-add-sub {
     padding: 14px 18px;
   }
+  .cc-dlg-btn {
+    min-height: 40px;
+  }
 }
 
 @media (max-width: 760px) {

@@ -89,9 +89,12 @@ export function useUpdateCurriculumCategory() {
 }
 
 /**
- * Move one item a step up or down: rewrite the order of the whole sibling
- * list. Swapping two numbers is not enough when siblings share an
- * order_index (rows created together), so positions are the source of truth.
+ * Save a new sibling order: each item's position becomes its order_index,
+ * and only items whose stored value differs are written. Swapping two
+ * numbers is not enough when siblings share an order_index.
+ *
+ * Not atomic: a failure midway leaves earlier writes in place. The list is
+ * refetched on settle so the screen shows what the server holds.
  */
 export function useReorderCurriculum() {
   const invalidate = useInvalidate()

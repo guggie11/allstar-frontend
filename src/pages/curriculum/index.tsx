@@ -54,7 +54,11 @@ export function CurriculumCategoriesPage() {
     try {
       await reorder.mutateAsync(next)
     } catch (e) {
-      setOrderError(apiMessage(e, 'Gagal mengubah urutan. Muat ulang lalu coba lagi.'))
+      // The list is refetched either way, so the screen shows what was saved.
+      setOrderError(
+        `${apiMessage(e, 'Koneksi bermasalah.')} Urutan belum tersimpan semua; ` +
+          'daftar di bawah menampilkan urutan yang tersimpan di server.',
+      )
     }
   }
 
@@ -64,6 +68,8 @@ export function CurriculumCategoriesPage() {
     index: number,
     edit: FormState,
   ) => {
+    // Checked first: the arrows write too, so they need the same right.
+    if (!canUpdate) return null
     if (ordering) {
       return (
         <div className="cc-actions">
@@ -72,6 +78,7 @@ export function CurriculumCategoriesPage() {
             onClick={() => move(list, index, -1)}
             disabled={index === 0 || reorder.isPending}
             aria-label={`Naikkan ${row.name}`}
+            title="Naikkan"
           >
             <ArrowUp size={14} />
           </button>
@@ -80,13 +87,13 @@ export function CurriculumCategoriesPage() {
             onClick={() => move(list, index, 1)}
             disabled={index === list.length - 1 || reorder.isPending}
             aria-label={`Turunkan ${row.name}`}
+            title="Turunkan"
           >
             <ArrowDown size={14} />
           </button>
         </div>
       )
     }
-    if (!canUpdate) return null
     return (
       <div className="cc-actions">
         <button
