@@ -151,6 +151,26 @@ export const router = createBrowserRouter([
       }
     },
   },
+  {
+    // Curriculum (PRD F-13). The section opens on its first screen.
+    path: '/curriculum',
+    element: <Navigate to="/curriculum/categories" replace />,
+  },
+  {
+    path: '/curriculum/categories',
+    lazy: async () => {
+      const { CurriculumCategoriesPage } = await import('../pages/curriculum')
+      return {
+        Component: () => (
+          <WithLayout>
+            <PermissionRoute permission="curriculum.read">
+              <CurriculumCategoriesPage />
+            </PermissionRoute>
+          </WithLayout>
+        ),
+      }
+    },
+  },
   // Pre-console routes stay alive as redirects so old bookmarks and links
   // do not break.
   { path: '/users', element: <Navigate to="/administration?tab=users" replace /> },
