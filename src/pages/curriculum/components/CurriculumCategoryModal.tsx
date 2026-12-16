@@ -20,6 +20,7 @@ import {
   secondaryButton,
 } from '@/pages/categories/components/ModalShell'
 import { CATEGORY_ICONS, DEFAULT_COLOR, MEASUREMENTS, apiMessage } from '../model'
+import '../curriculum.css'
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Nama wajib diisi').max(100, 'Maksimal 100 karakter'),
