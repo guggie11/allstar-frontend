@@ -25,6 +25,8 @@ import type { MenuTree, UserDetail } from '@/shared/api/types'
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 const SIDEBAR_KEY = 'sidebar_collapsed'
+const DEFAULT_LOGO = '/landing/logo-160.webp'
+const DEFAULT_LOGO_2X = '/landing/logo-320.webp'
 
 function getLucideIcon(name: string | null): LucideIcon {
   if (!name) return Circle
@@ -400,42 +402,23 @@ export function Sidebar({ variant = 'rail', onClose }: SidebarProps = {}) {
             minWidth: 0,
           }}
         >
-          {/* Logo circle */}
-          {logoUrl ? (
-            <img
-              src={logoUrl}
-              alt={appName}
-              style={{
-                width: 34,
-                height: 34,
-                objectFit: 'contain',
-                borderRadius: '50%',
-                flexShrink: 0,
-              }}
-            />
-          ) : (
-            <div
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: '50%',
-                border: '1.5px solid #1b1c1e',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <div
-                style={{
-                  width: 12,
-                  height: 12,
-                  borderRadius: '50%',
-                  background: 'var(--color-primary)',
-                }}
-              />
-            </div>
-          )}
+          {/* Club logo; a logo uploaded under Appearance replaces it. Not cropped
+              to a circle: the Allstar mark is a wide badge. */}
+          <img
+            src={logoUrl || DEFAULT_LOGO}
+            srcSet={logoUrl ? undefined : `${DEFAULT_LOGO} 1x, ${DEFAULT_LOGO_2X} 2x`}
+            alt={appName}
+            width={43}
+            height={40}
+            style={{
+              height: 40,
+              width: 'auto',
+              maxWidth: 56,
+              objectFit: 'contain',
+              flexShrink: 0,
+              display: 'block',
+            }}
+          />
 
           {/* App name + subtitle */}
           {!collapsed && (

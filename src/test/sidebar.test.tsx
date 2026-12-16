@@ -36,8 +36,9 @@ vi.mock('@/features/auth/store', () => ({
   useAuthStore: (sel: (s: unknown) => unknown) =>
     sel({ user: { name: 'Ada Lovelace', roles: [{ name: 'Super Admin' }] } }),
 }))
+const theme = vi.hoisted(() => ({ logoUrl: '' }))
 vi.mock('@/shared/config/theme', () => ({
-  useThemeStore: () => ({ appName: 'Appbase', appSubtitle: 'App Template', logoUrl: '' }),
+  useThemeStore: () => ({ appName: 'Appbase', appSubtitle: 'App Template', logoUrl: theme.logoUrl }),
 }))
 
 function renderSidebar(route = '/dashboard', props: React.ComponentProps<typeof Sidebar> = {}) {
@@ -231,6 +232,30 @@ describe('Sidebar as a drawer (phones and tablets)', () => {
     renderSidebar('/dashboard', { variant: 'drawer', onClose: vi.fn() })
     for (const link of screen.getAllByRole('link').filter((a) => a.closest('nav'))) {
       expect(link.style.minHeight).toBe('44px')
+    }
+  })
+})
+
+describe('Sidebar brand logo', () => {
+  it('shows the Allstar logo when no logo was uploaded', () => {
+    renderSidebar()
+    const brand = screen.getByTestId('sidebar-brand')
+    const logo = within(brand).getByRole('img', { name: 'Appbase' })
+    expect(logo).toHaveAttribute('src', '/landing/logo-160.webp')
+    // Wide badge, not squashed into a circle.
+    expect(logo.style.borderRadius).toBe('')
+  })
+
+  it('uses a logo uploaded under Appearance as is', () => {
+    theme.logoUrl = '/static/uploads/club-logo.png'
+    try {
+      renderSidebar()
+      const logo = within(screen.getByTestId('sidebar-brand')).getByRole('img', { name: 'Appbase' })
+      expect(logo).toHaveAttribute('src', '/static/uploads/club-logo.png')
+      expect(logo).not.toHaveAttribute('srcset')
+      expect(logo.style.borderRadius).toBe('')
+    } finally {
+      theme.logoUrl = ''
     }
   })
 })
