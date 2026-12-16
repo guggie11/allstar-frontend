@@ -171,6 +171,22 @@ export const router = createBrowserRouter([
   // A1 link: categories moved into Master data (PRD v1.4).
   { path: '/curriculum/categories', element: <Navigate to="/curriculum" replace /> },
   {
+    // Kelola pelatihan (design v3 board 09). Management only.
+    path: '/training',
+    lazy: async () => {
+      const { TrainingPage } = await import('../pages/training')
+      return {
+        Component: () => (
+          <WithLayout>
+            <PermissionRoute permission="training.read">
+              <TrainingPage />
+            </PermissionRoute>
+          </WithLayout>
+        ),
+      }
+    },
+  },
+  {
     // Pengaturan · data acuan (PRD v1.4 F-31). Management only.
     path: '/master-data',
     lazy: async () => {

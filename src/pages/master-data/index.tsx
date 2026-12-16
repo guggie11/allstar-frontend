@@ -22,6 +22,17 @@ function count(items: { is_active: boolean }[] | undefined) {
 
 /** Pengaturan · Data acuan (design v3, board 11). */
 export function MasterDataPage() {
+  return (
+    <div className="md-page">
+      <p className="md-eyebrow">PENGATURAN · DATA ACUAN</p>
+      <h1 className="md-h1">Master data</h1>
+      <MasterDataTabs />
+    </div>
+  )
+}
+
+/** The five tab cards and the open table; also the bottom of Kelola pelatihan. */
+export function MasterDataTabs() {
   const [params, setParams] = useSearchParams()
   const canCurriculum = usePermission('curriculum.read')
   const canTraining = usePermission('training.read')
@@ -53,10 +64,7 @@ export function MasterDataPage() {
   }, [current?.id])
 
   return (
-    <div className="md-page">
-      <p className="md-eyebrow">PENGATURAN · DATA ACUAN</p>
-      <h1 className="md-h1">Master data</h1>
-
+    <>
       <div className="md-tabs" role="tablist" aria-label="Jenis data acuan">
         {tabs.map((t, i) => {
           const on = t.id === current?.id
@@ -93,6 +101,6 @@ export function MasterDataPage() {
         {current?.id === 'disiplin' && <DisiplinTab />}
         {current?.id === 'tempat' && <TempatTab />}
       </div>
-    </div>
+    </>
   )
 }

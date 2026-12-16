@@ -199,13 +199,14 @@ describe('MasterDataPage', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Program$/ }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByLabelText('Nama program'), 'Latihan Rabu')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Swift' }))
     await userEvent.click(within(dialog).getByRole('button', { name: /Slot jadwal/ }))
     await userEvent.selectOptions(within(dialog).getByLabelText('Hari slot 1'), '2')
     await userEvent.selectOptions(within(dialog).getByLabelText('Level slot 1'), 'swift')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tambah' }))
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0].body).toEqual({
-      name: 'Latihan Rabu', kind: 'regular', description: null,
+      name: 'Latihan Rabu', kind: 'regular', description: null, level_ids: ['swift'],
       slots: [{ weekday: 2, start_time: '10:00', end_time: '12:00', venue_id: 'v1', class_level_id: 'swift' }],
     })
   })
@@ -228,10 +229,28 @@ describe('MasterDataPage', () => {
     renderPage('program')
     await userEvent.click(await screen.findByRole('button', { name: /^Program$/ }))
     const dialog = await screen.findByRole('dialog')
+    // A switched-off class is not offered to join either.
+    expect(within(dialog).queryByRole('checkbox', { name: 'Lama' })).toBeNull()
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Swift' }))
     await userEvent.click(within(dialog).getByRole('button', { name: /Slot jadwal/ }))
     expect(within(within(dialog).getByLabelText('Tempat slot 1')).queryByText('Tutup')).toBeNull()
     expect(within(within(dialog).getByLabelText('Level slot 1')).queryByText('Lama')).toBeNull()
     expect(within(within(dialog).getByLabelText('Level slot 1')).getByText('Swift')).toBeInTheDocument()
+  })
+
+  it('a slot can only be reserved for a class that joins the program', async () => {
+    login(ALL)
+    renderPage('program')
+    await userEvent.click(await screen.findByRole('button', { name: /^Program$/ }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Canopus 1' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: /Slot jadwal/ }))
+    const pick = within(dialog).getByLabelText('Level slot 1')
+    expect(within(pick).queryByText('Swift')).toBeNull()
+    await userEvent.selectOptions(pick, 'c1')
+    // Unticking the class sends its slot back to every class.
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Canopus 1' }))
+    expect(within(dialog).getByLabelText('Level slot 1')).toHaveValue('')
   })
 
   it('refuses a slot that ends before it starts without calling the server', async () => {
