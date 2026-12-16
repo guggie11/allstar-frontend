@@ -152,19 +152,34 @@ export const router = createBrowserRouter([
     },
   },
   {
-    // Curriculum (PRD F-13). The section opens on its first screen.
+    // Curriculum (PRD F-13). Categories for now; the material catalogue
+    // replaces this screen in P3.
     path: '/curriculum',
-    element: <Navigate to="/curriculum/categories" replace />,
-  },
-  {
-    path: '/curriculum/categories',
     lazy: async () => {
-      const { CurriculumCategoriesPage } = await import('../pages/curriculum')
+      const { CurriculumPage } = await import('../pages/curriculum')
       return {
         Component: () => (
           <WithLayout>
             <PermissionRoute permission="curriculum.read">
-              <CurriculumCategoriesPage />
+              <CurriculumPage />
+            </PermissionRoute>
+          </WithLayout>
+        ),
+      }
+    },
+  },
+  // A1 link: categories moved into Master data (PRD v1.4).
+  { path: '/curriculum/categories', element: <Navigate to="/curriculum" replace /> },
+  {
+    // Pengaturan · data acuan (PRD v1.4 F-31). Management only.
+    path: '/master-data',
+    lazy: async () => {
+      const { MasterDataPage } = await import('../pages/master-data')
+      return {
+        Component: () => (
+          <WithLayout>
+            <PermissionRoute permission="training.read">
+              <MasterDataPage />
             </PermissionRoute>
           </WithLayout>
         ),

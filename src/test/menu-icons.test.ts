@@ -16,7 +16,7 @@ const SEEDED_ICONS = [
   'ClipboardList',
   'Settings',
   'BookOpen',
-  'FolderTree',
+  'Database',
 ]
 
 function toPascal(name: string) {
