@@ -320,6 +320,12 @@ export function ProgramModal({ edit, venues, levels, onSave, onClose }: ProgramP
 
   const patch = (i: number, change: Partial<Slot>) =>
     setSlots((all) => all.map((s, j) => (j === i ? { ...s, ...change } : s)))
+  // Switched-off rows are not offered for new slots (the server refuses
+  // them); ones this program already uses stay so it can be saved as is.
+  const keptVenues = new Set(edit?.slots.map((x) => x.venue_id))
+  const keptLevels = new Set(edit?.slots.map((x) => x.class_level_id))
+  const venueChoices = venues.filter((v) => v.is_active || keptVenues.has(v.id))
+  const levelChoices = levels.filter((l) => l.is_active || keptLevels.has(l.id))
   const add = () =>
     setSlots((all) => [
       ...all,
@@ -327,7 +333,7 @@ export function ProgramModal({ edit, venues, levels, onSave, onClose }: ProgramP
         weekday: 5,
         start_time: '10:00',
         end_time: '12:00',
-        venue_id: venues[0]?.id ?? null,
+        venue_id: venueChoices[0]?.id ?? null,
         class_level_id: null,
       },
     ])
@@ -409,7 +415,7 @@ export function ProgramModal({ edit, venues, levels, onSave, onClose }: ProgramP
                 onChange={(e) => patch(i, { venue_id: e.target.value || null })}
               >
                 <option value="">— tempat —</option>
-                {venues.map((v) => (
+                {venueChoices.map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.name}
                   </option>
@@ -422,7 +428,7 @@ export function ProgramModal({ edit, venues, levels, onSave, onClose }: ProgramP
                 onChange={(e) => patch(i, { class_level_id: e.target.value || null })}
               >
                 <option value="">Semua level</option>
-                {levels.map((l) => (
+                {levelChoices.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.name}
                   </option>

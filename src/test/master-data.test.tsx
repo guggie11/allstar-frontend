@@ -210,6 +210,30 @@ describe('MasterDataPage', () => {
     })
   })
 
+  it('does not offer a switched-off venue or level for a new slot', async () => {
+    login(ALL)
+    server.use(
+      ...ROOTS.flatMap((root) => [
+        http.get(`${root}/training/venues`, () =>
+          HttpResponse.json({
+            data: [...venues, { ...base, id: 'v2', name: 'Tutup', address: null, is_active: false }],
+            message: 'ok',
+          }),
+        ),
+        http.get(`${root}/training/class-levels`, () =>
+          HttpResponse.json({ data: [...levels, { ...levels[0], id: 'old', name: 'Lama', is_active: false }], message: 'ok' }),
+        ),
+      ]),
+    )
+    renderPage('program')
+    await userEvent.click(await screen.findByRole('button', { name: /^Program$/ }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: /Slot jadwal/ }))
+    expect(within(within(dialog).getByLabelText('Tempat slot 1')).queryByText('Tutup')).toBeNull()
+    expect(within(within(dialog).getByLabelText('Level slot 1')).queryByText('Lama')).toBeNull()
+    expect(within(within(dialog).getByLabelText('Level slot 1')).getByText('Swift')).toBeInTheDocument()
+  })
+
   it('refuses a slot that ends before it starts without calling the server', async () => {
     login(ALL)
     renderPage('program')
