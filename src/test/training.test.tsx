@@ -201,6 +201,23 @@ describe('TrainingPage', () => {
     )
   })
 
+  it('removing the filtered discipline from the open class hands over to one still shown', async () => {
+    login(MANAGER)
+    renderPage()
+    const seg = await screen.findByRole('group', { name: 'Saring menurut disiplin' })
+    await userEvent.click(await within(seg).findByRole('button', { name: /Beginner/ }))
+    expect(screen.getAllByRole('button', { name: /^L\d/ })).toHaveLength(1)
+    // Swift loses Beginner on the server; the ladder refetches without it.
+    levels[2] = { ...levels[2], discipline_ids: [] }
+    try {
+      await userEvent.click(screen.getByRole('button', { name: '✓ Beginner' }))
+      expect(await screen.findByText('Belum ada level untuk disiplin ini.')).toBeInTheDocument()
+      expect(screen.queryByText(/Syarat naik dari Swift/)).toBeNull()
+    } finally {
+      levels[2] = { ...levels[2], discipline_ids: ['d1'] }
+    }
+  })
+
   it('a reader sees everything but cannot change it', async () => {
     login(['training.read', 'curriculum.read'])
     renderPage()

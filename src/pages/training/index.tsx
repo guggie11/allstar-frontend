@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { usePermission } from '@/features/auth/usePermission'
 import {
   type ClassLevel,
@@ -124,8 +125,9 @@ function LadderSection({ ladder, tiersById, discs, programsFor }: LadderProps) {
 
   const inFilter = (l: ClassLevel, f: string) => f === 'all' || l.discipline_ids.includes(f)
   const shown = ladder.filter((l) => inFilter(l, filter))
-  const selected =
-    shown.find((l) => l.id === picked) ?? (picked ? ladder.find((l) => l.id === picked) : undefined) ?? shown[0] ?? ladder[0]
+  // Only a class the ladder shows can be open: one that leaves the filter
+  // (its discipline was just removed) hands over to the first one shown.
+  const selected = shown.find((l) => l.id === picked) ?? shown[0]
 
   const chips = [{ id: 'all', name: 'Semua' }, ...discs].map((d) => ({
     ...d,
@@ -378,16 +380,23 @@ interface CardProps {
 function LevelCard({ level, tier, discs, programs: rows }: CardProps) {
   const canUpdate = usePermission('training.update')
   const update = classLevels.useUpdate()
+  const qc = useQueryClient()
   const [error, setError] = useState<string | null>(null)
   const look = tierLook(tier?.color)
 
   const toggle = async (id: string) => {
     setError(null)
-    const on = level.discipline_ids.includes(id)
+    // Start from the newest copy in the cache, not the prop this render
+    // received: a toggle saved a moment ago may not have reached it yet.
+    const cached = qc
+      .getQueryData<ClassLevel[]>(['training', 'class-levels'])
+      ?.find((l) => l.id === level.id)
+    const current = cached?.discipline_ids ?? level.discipline_ids
+    const on = current.includes(id)
     try {
       await update.mutateAsync({
         id: level.id,
-        discipline_ids: on ? level.discipline_ids.filter((x) => x !== id) : [...level.discipline_ids, id],
+        discipline_ids: on ? current.filter((x) => x !== id) : [...current, id],
       })
     } catch (e) {
       setError(apiMessage(e, 'Gagal mengubah disiplin.'))
