@@ -234,3 +234,14 @@ describe('Sidebar as a drawer (phones and tablets)', () => {
     }
   })
 })
+
+describe('Sidebar brand logo', () => {
+  it('shows the Allstar logo when no logo was uploaded', () => {
+    renderSidebar()
+    const brand = screen.getByTestId('sidebar-brand')
+    const logo = within(brand).getByRole('img', { name: 'Appbase' })
+    expect(logo).toHaveAttribute('src', '/landing/logo-160.webp')
+    // Wide badge, not squashed into a circle.
+    expect(logo.style.borderRadius).toBe('')
+  })
+})
