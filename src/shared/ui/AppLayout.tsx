@@ -42,6 +42,8 @@ function getPageTitle(pathname: string, search: string): string {
     '/audit-logs': 'Audit Log',
     '/settings': 'App Settings',
     '/profile': 'Profile',
+    '/curriculum/categories': 'Kurikulum / Kategori',
+    '/curriculum': 'Kurikulum',
   }
   for (const [path, title] of Object.entries(map)) {
     if (pathname.startsWith(path)) return title
