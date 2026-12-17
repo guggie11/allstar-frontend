@@ -6,6 +6,7 @@ import {
   type CurriculumCategory,
   type CurriculumCategoryNode,
   type Material,
+  useReferences,
   useCurriculumCategories,
   useMaterials,
   useUpdateMaterial,
@@ -34,6 +35,12 @@ const STATUS_LOOK = {
 }
 const SHORT: Record<string, string> = { pemula: 'PML', menengah: 'MNG', mahir: 'MHR' }
 const short = (name: string) => SHORT[name.toLowerCase()] ?? name.slice(0, 3).toUpperCase()
+/** "Classic Freestyle Slalom" → "CFS"; one-word names keep their first three letters. */
+const initials = (name: string) => {
+  const words = name.split(/\s+/).filter(Boolean)
+  return words.length > 1 ? words.map((w) => w[0]).join('').toUpperCase() : name.slice(0, 3).toUpperCase()
+}
+const MODALITY_LABEL: Record<string, string> = { skates: 'Dengan inline skate', no_skates: 'Tanpa inline skate' }
 
 function CategoryIcon({ name }: { name: string | null }) {
   const Icon = (name && (LucideIcons as unknown as Record<string, LucideIcon>)[name]) || LucideIcons.Folder
@@ -263,7 +270,8 @@ export function CurriculumPanel() {
                                     const tier = tierById.get(m.tier_id)
                                     const discs = m.discipline_ids
                                       .map((id) => discById.get(id)?.name)
-                                      .filter(Boolean)
+                                      .filter((n): n is string => !!n)
+                                      .map(initials)
                                       .join(', ')
                                     return (
                                       <li key={m.id} role="treeitem" aria-selected={on}>
@@ -280,7 +288,8 @@ export function CurriculumPanel() {
                                           <span className="kp-mat__text">
                                             <span className="kp-mat__name">{m.name}</span>
                                             <span className="kp-mono kp-mat__meta">
-                                              {short(tier?.name ?? '')} · {discs ? discs.toUpperCase() : 'UMUM'}
+                                              {m.code ? `${m.code} · ` : ''}
+                                              {short(tier?.name ?? '')} · {discs || 'UMUM'}
                                               {m.required ? ' · ★' : ''}
                                             </span>
                                           </span>
@@ -404,7 +413,7 @@ function MaterialCard({ m, where, tierName, discNames, materials, canUpdate, bus
       <div className="kp-card__head">
         <div className="kp-card__title">
           <span className="kp-mono kp-path">
-            {`${where?.cat.name ?? ''} › ${where?.sub.name ?? ''}`.toUpperCase()}
+            {`${m.code ? `${m.code} · ` : ''}${where?.cat.name ?? ''} › ${where?.sub.name ?? ''}`.toUpperCase()}
           </span>
           <h3 className="kp-card__name">{m.name}</h3>
         </div>
@@ -445,6 +454,14 @@ function MaterialCard({ m, where, tierName, discNames, materials, canUpdate, bus
         <div className="kp-fact">
           <div className="kp-fact__label">Cara ukur</div>
           <div className="kp-fact__value">{measurementLabel(measurement)}</div>
+        </div>
+        <div className="kp-fact">
+          <div className="kp-fact__label">Modalitas</div>
+          <div className="kp-fact__value">{m.modality ? MODALITY_LABEL[m.modality] : '—'}</div>
+        </div>
+        <div className="kp-fact">
+          <div className="kp-fact__label">Kelompok usia</div>
+          <div className="kp-fact__value">{m.age_group ? `${m.age_group} tahun` : 'Semua usia'}</div>
         </div>
         <div className="kp-fact kp-fact--switch">
           <div>
@@ -513,6 +530,13 @@ function MaterialCard({ m, where, tierName, discNames, materials, canUpdate, bus
         </div>
       </section>
 
+      {m.safety_notes && (
+        <section className="kp-sec kp-sec--8 kp-safety">
+          <h4 className="kp-mono kp-h">CATATAN KESELAMATAN</h4>
+          <p className="kp-safety__text">{m.safety_notes}</p>
+        </section>
+      )}
+
       <div className="kp-meta">
         <div className="kp-meta__item">
           <span className="kp-mono kp-h">RISIKO &amp; PELINDUNG</span>
@@ -538,7 +562,7 @@ function MaterialCard({ m, where, tierName, discNames, materials, canUpdate, bus
               Tautan video ↗
             </a>
           ) : (
-            <span>—</span>
+            <span>{m.video_note || '—'}</span>
           )}
         </div>
       </div>
@@ -549,6 +573,7 @@ function MaterialCard({ m, where, tierName, discNames, materials, canUpdate, bus
           {prereqs.length ? (
             prereqs.map((p) => (
               <button key={p.id} type="button" className="kp-chip kp-chip--grey" onClick={() => onPick(p.id)}>
+                {p.code ? `${p.code} · ` : ''}
                 {p.name}
               </button>
             ))
@@ -562,18 +587,54 @@ function MaterialCard({ m, where, tierName, discNames, materials, canUpdate, bus
           <span aria-hidden="true" className="kp-arrow">
             →
           </span>
-          {unlocks.length ? (
-            unlocks.map((u) => (
-              <button key={u.id} type="button" className="kp-chip" onClick={() => onPick(u.id)}>
-                {u.name}
-              </button>
-            ))
-          ) : (
-            <span className="kp-chip">Belum ada</span>
-          )}
+          {unlocks.map((u) => (
+            <button key={u.id} type="button" className="kp-chip" onClick={() => onPick(u.id)}>
+              {u.code ? `${u.code} · ` : ''}
+              {u.name}
+            </button>
+          ))}
+          {m.unlock_note && <span className="kp-chip">{m.unlock_note}</span>}
+          {!unlocks.length && !m.unlock_note && <span className="kp-chip">Belum ada</span>}
         </div>
+        {m.prerequisite_note && (
+          <p className="kp-prereq-note">
+            <span className="kp-mono kp-h">SYARAT LAIN</span> {m.prerequisite_note}
+          </p>
+        )}
         <span className="kp-note">Prasyarat tidak boleh melingkar dan tidak boleh dari level yang lebih tinggi.</span>
       </section>
+
+      {m.sources && <Sources codes={m.sources} />}
     </article>
+  )
+}
+
+/** Reference codes ("S1; S3") with the titles they stand for. */
+function Sources({ codes }: { codes: string }) {
+  const { data: refs = [] } = useReferences()
+  const byCode = new Map(refs.map((r) => [r.code, r]))
+  const list = codes.split(/[;,]/).map((c) => c.trim()).filter(Boolean)
+  return (
+    <section className="kp-sec kp-sec--8 kp-sources">
+      <h4 className="kp-mono kp-h">SUMBER</h4>
+      <ul className="kp-sources__list">
+        {list.map((code) => {
+          const ref = byCode.get(code)
+          const label = ref ? `${ref.author ? `${ref.author} — ` : ''}${ref.title}${ref.year ? ` (${ref.year})` : ''}` : ''
+          return (
+            <li key={code}>
+              <span className="kp-mono kp-sources__code">{code}</span>{' '}
+              {ref?.url ? (
+                <a href={ref.url} target="_blank" rel="noreferrer">
+                  {label} ↗
+                </a>
+              ) : (
+                label
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }

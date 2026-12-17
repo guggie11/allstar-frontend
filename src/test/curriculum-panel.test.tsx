@@ -37,8 +37,14 @@ const disciplines = [
 const material = (id: string, name: string, sub: string, tier: string, extra: Partial<Material> = {}): Material => ({
   id, subcategory_id: sub, name, tier_id: tier, measurement: null, required: true, objective: null, steps: [],
   mistakes: [], rubric: [], risk: 'low', protective_gear: null, equipment: null, dose: null, video_url: null,
-  order_index: 0, is_active: true, discipline_ids: [], prerequisite_ids: [], ...extra,
+  order_index: 0, is_active: true, discipline_ids: [], prerequisite_ids: [], code: null, modality: null,
+  age_group: null, safety_notes: null, sources: null, video_note: null, prerequisite_note: null, unlock_note: null,
+  ...extra,
 })
+const references = [
+  { id: 'r1', code: 'S1', author: 'World Skate', title: 'Inline Freestyle Rules', year: '2025', used_for: null, url: 'https://ws.example/rules' },
+  { id: 'r2', code: 'S3', author: null, title: 'Buku pelatih', year: null, used_for: null, url: null },
+]
 let materials: Material[] = []
 
 let patches: { id: string; body: Record<string, unknown> }[] = []
@@ -82,6 +88,7 @@ beforeEach(() => {
     ...ROOTS.flatMap((root) => [
       http.get(`${root}/curriculum/categories`, () => HttpResponse.json({ data: tree, message: 'ok' })),
       http.get(`${root}/curriculum/materials`, () => HttpResponse.json({ data: materials, message: 'ok' })),
+      http.get(`${root}/curriculum/references`, () => HttpResponse.json({ data: references, message: 'ok' })),
       http.get(`${root}/training/tiers`, () => HttpResponse.json({ data: tiers, message: 'ok' })),
       http.get(`${root}/training/disciplines`, () => HttpResponse.json({ data: disciplines, message: 'ok' })),
       http.patch(`${root}/curriculum/materials/:id`, async ({ request, params }) => {
@@ -147,6 +154,42 @@ describe('CurriculumPanel', () => {
     expect(within(right).getByRole('button', { name: 'Crossover kiri' })).toBeInTheDocument()
   })
 
+  it('shows the workbook fields: code, modality, age, safety, video note, other readiness, sources', async () => {
+    materials[0] = material('ready', 'Posisi siap', 'posisi', 'pml', {
+      code: 'TK-01', modality: 'skates', age_group: '6–9', safety_notes: 'Mulai di permukaan rata.',
+      video_note: 'Rekam dari samping', prerequisite_note: 'Mampu berhenti dengan andal', sources: 'S1; S3',
+      unlock_note: 'Simulasi lomba',
+      discipline_ids: ['classic', 'speed'],
+    })
+    login(HEAD_COACH)
+    renderPanel()
+    const card = await screen.findByRole('article', { name: 'Posisi siap' })
+    expect(within(card).getByText('TK-01 · TEKNIK › POSISI & KESEIMBANGAN')).toBeInTheDocument()
+    expect(within(card).getByText('Dengan inline skate')).toBeInTheDocument()
+    expect(within(card).getByText('6–9 tahun')).toBeInTheDocument()
+    expect(within(card).getByText('Mulai di permukaan rata.')).toBeInTheDocument()
+    expect(within(card).getByText('Rekam dari samping')).toBeInTheDocument()
+    expect(within(card).getByText('Mampu berhenti dengan andal')).toBeInTheDocument()
+    // Leads to a material (Crossover kanan) and to something that is not one.
+    expect(within(card).getByRole('button', { name: 'Crossover kanan' })).toBeInTheDocument()
+    expect(within(card).getByText('Simulasi lomba')).toBeInTheDocument()
+    expect(await within(card).findByRole('link', { name: /World Skate — Inline Freestyle Rules \(2025\)/ })).toHaveAttribute(
+      'href', 'https://ws.example/rules',
+    )
+    expect(within(card).getByText('Buku pelatih')).toBeInTheDocument()
+    // The tree row carries the code and discipline initials.
+    expect(within(tree$()).getByRole('button', { name: /Posisi siap/ })).toHaveTextContent('TK-01 · PML · CS, SS')
+  })
+
+  it('a material without the workbook fields shows "Semua usia" and no safety box', async () => {
+    login(HEAD_COACH)
+    renderPanel()
+    const card = await screen.findByRole('article', { name: 'Posisi siap' })
+    expect(within(card).getByText('Semua usia')).toBeInTheDocument()
+    expect(within(card).queryByText('CATATAN KESELAMATAN')).toBeNull()
+    expect(within(card).queryByText('SUMBER')).toBeNull()
+  })
+
   it('filters by discipline, level and draft status', async () => {
     login(HEAD_COACH)
     renderPanel()
@@ -206,6 +249,42 @@ describe('CurriculumPanel', () => {
     expect(posts[0]).toMatchObject({
       name: 'Transisi depan ke belakang', subcategory_id: 'transisi', tier_id: 'mng', is_active: false,
       steps: ['Putar pinggul'], rubric: ['r0', 'r1', 'r2', 'r3'], prerequisite_ids: ['ready'], measurement: null,
+    })
+  })
+
+  it('the dialog saves the workbook fields, and a long prerequisite list can be searched', async () => {
+    materials = [
+      ...materials,
+      ...Array.from({ length: 12 }, (_, i) =>
+        material(`m${i}`, `Materi tambahan ${i}`, 'posisi', 'pml', { code: `WU-${String(i + 10)}` }),
+      ),
+    ]
+    login(HEAD_COACH)
+    renderPanel()
+    await userEvent.click(await screen.findByRole('button', { name: 'Tambah materi di Transisi' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('Nama materi'), 'Materi baru')
+    await userEvent.type(within(dialog).getByLabelText('Kode'), 'TK-99')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Modalitas'), 'no_skates')
+    await userEvent.type(within(dialog).getByLabelText('Kelompok usia (kosong = semua)'), '16+')
+    await userEvent.type(within(dialog).getByLabelText('Catatan keselamatan'), 'Awasi jarak')
+    await userEvent.type(within(dialog).getByLabelText('Petunjuk video (bila belum ada tautan)'), 'Rekam depan')
+    await userEvent.type(within(dialog).getByLabelText('Syarat lain (bukan materi)'), 'Lulus asesmen')
+    await userEvent.type(within(dialog).getByLabelText('Sumber (kode referensi)'), 'S1')
+    await userEvent.type(within(dialog).getByLabelText('Membuka (selain materi)'), 'Lomba')
+
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'WU-10 · Materi tambahan 0' }))
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Cari prasyarat' }), 'wu-15')
+    expect(within(dialog).getByRole('checkbox', { name: 'WU-15 · Materi tambahan 5' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('checkbox', { name: 'WU-11 · Materi tambahan 1' })).toBeNull()
+    // A chosen prerequisite stays visible so it can be unticked.
+    expect(within(dialog).getByRole('checkbox', { name: 'WU-10 · Materi tambahan 0' })).toBeChecked()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Tambah' }))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toMatchObject({
+      code: 'TK-99', modality: 'no_skates', age_group: '16+', safety_notes: 'Awasi jarak',
+      video_note: 'Rekam depan', prerequisite_note: 'Lulus asesmen', sources: 'S1', unlock_note: 'Lomba', prerequisite_ids: ['m0'],
     })
   })
 

@@ -779,3 +779,45 @@ button.kp-chip {
     grid-column: 1;
   }
 }
+
+/* Workbook fields: safety notes, other readiness, sources. */
+.kp-safety {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fbf3dd;
+}
+.kp-safety .kp-h {
+  color: #96731a;
+}
+.kp-safety__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #1b1c1e;
+}
+.kp-prereq-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.kp-sources__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #4a4c4e;
+}
+.kp-sources__list a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.kp-sources__code {
+  display: inline-block;
+  min-width: 28px;
+  color: #6c6e70;
+}
