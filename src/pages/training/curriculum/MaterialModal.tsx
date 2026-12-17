@@ -12,6 +12,7 @@ import {
   type Material,
   type Measurement,
   type Mistake,
+  type Modality,
   type Risk,
   useCreateMaterial,
   useDeleteMaterial,
@@ -76,6 +77,14 @@ export function MaterialModal({ edit, subcategoryId, tree, tiers, disciplines, m
   const [equipment, setEquipment] = useState(edit?.equipment ?? '')
   const [dose, setDose] = useState(edit?.dose ?? '')
   const [video, setVideo] = useState(edit?.video_url ?? '')
+  const [code, setCode] = useState(edit?.code ?? '')
+  const [modality, setModality] = useState<Modality | ''>(edit?.modality ?? '')
+  const [age, setAge] = useState(edit?.age_group ?? '')
+  const [safety, setSafety] = useState(edit?.safety_notes ?? '')
+  const [videoNote, setVideoNote] = useState(edit?.video_note ?? '')
+  const [prereqNote, setPrereqNote] = useState(edit?.prerequisite_note ?? '')
+  const [sources, setSources] = useState(edit?.sources ?? '')
+  const [prereqFilter, setPrereqFilter] = useState('')
   const [prereqs, setPrereqs] = useState<string[]>(edit?.prerequisite_ids ?? [])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -117,6 +126,13 @@ export function MaterialModal({ edit, subcategoryId, tree, tiers, disciplines, m
       equipment: orNull(equipment),
       dose: orNull(dose),
       video_url: orNull(video),
+      code: orNull(code),
+      modality: modality || null,
+      age_group: orNull(age),
+      safety_notes: orNull(safety),
+      video_note: orNull(videoNote),
+      prerequisite_note: orNull(prereqNote),
+      sources: orNull(sources),
       prerequisite_ids: prereqs.filter((id) => prereqChoices.some((m) => m.id === id)),
     }
     setBusy(true)
@@ -162,6 +178,9 @@ export function MaterialModal({ edit, subcategoryId, tree, tiers, disciplines, m
         <div className="md-grid">
           <Field id="mm-name" label="Nama materi">
             <input id="mm-name" autoFocus style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field id="mm-code" label="Kode">
+            <input id="mm-code" placeholder="mis. TK-01" style={inputStyle} value={code} onChange={(e) => setCode(e.target.value)} />
           </Field>
           <Field id="mm-sub" label="Subkategori">
             <select id="mm-sub" style={inputStyle} value={sub} onChange={(e) => setSub(e.target.value)}>
@@ -213,6 +232,19 @@ export function MaterialModal({ edit, subcategoryId, tree, tiers, disciplines, m
               </label>
             ))}
         </fieldset>
+
+        <div className="md-grid">
+          <Field id="mm-modality" label="Modalitas">
+            <select id="mm-modality" style={inputStyle} value={modality} onChange={(e) => setModality(e.target.value as Modality | '')}>
+              <option value="">—</option>
+              <option value="skates">Dengan inline skate</option>
+              <option value="no_skates">Tanpa inline skate</option>
+            </select>
+          </Field>
+          <Field id="mm-age" label="Kelompok usia (kosong = semua)">
+            <input id="mm-age" placeholder="mis. 6–9 atau 16+" style={inputStyle} value={age} onChange={(e) => setAge(e.target.value)} />
+          </Field>
+        </div>
 
         <div className="mm-switches">
           <label className="mm-switch">
@@ -323,20 +355,52 @@ export function MaterialModal({ edit, subcategoryId, tree, tiers, disciplines, m
             <input id="mm-dose" placeholder="mis. 15 mnt · 6 putaran" style={inputStyle} value={dose} onChange={(e) => setDose(e.target.value)} />
           </Field>
         </div>
-        <Field id="mm-video" label="Tautan video referensi">
-          <input id="mm-video" type="url" placeholder="https://" style={inputStyle} value={video} onChange={(e) => setVideo(e.target.value)} />
+        <Field id="mm-safety" label="Catatan keselamatan">
+          <textarea id="mm-safety" rows={2} style={{ ...inputStyle, height: 'auto', resize: 'vertical' }} value={safety} onChange={(e) => setSafety(e.target.value)} />
         </Field>
+        <div className="md-grid">
+          <Field id="mm-video" label="Tautan video referensi">
+            <input id="mm-video" type="url" placeholder="https://" style={inputStyle} value={video} onChange={(e) => setVideo(e.target.value)} />
+          </Field>
+          <Field id="mm-video-note" label="Petunjuk video (bila belum ada tautan)">
+            <input id="mm-video-note" style={inputStyle} value={videoNote} onChange={(e) => setVideoNote(e.target.value)} />
+          </Field>
+        </div>
 
         <fieldset className="md-field md-chips">
           <legend style={labelStyle}>Prasyarat (level sama atau di bawahnya)</legend>
           {prereqChoices.length === 0 && <span className="md-field__hint">Belum ada materi lain di level ini atau di bawahnya.</span>}
-          {prereqChoices.map((m) => (
-            <label key={m.id} className={`md-chip${prereqs.includes(m.id) ? ' md-chip--on' : ''}`}>
-              <input type="checkbox" checked={prereqs.includes(m.id)} onChange={() => setPrereqs(toggle(prereqs, m.id))} />
-              {m.name}
-            </label>
-          ))}
+          {prereqChoices.length > 12 && (
+            <input
+              aria-label="Cari prasyarat"
+              placeholder="Cari kode atau nama materi…"
+              style={{ ...inputStyle, flexBasis: '100%' }}
+              value={prereqFilter}
+              onChange={(e) => setPrereqFilter(e.target.value)}
+            />
+          )}
+          {prereqChoices
+            .filter((m) => {
+              // Chosen ones stay visible so they can always be unticked.
+              const q = prereqFilter.trim().toLowerCase()
+              return !q || prereqs.includes(m.id) || `${m.code ?? ''} ${m.name}`.toLowerCase().includes(q)
+            })
+            .map((m) => (
+              <label key={m.id} className={`md-chip${prereqs.includes(m.id) ? ' md-chip--on' : ''}`}>
+                <input type="checkbox" checked={prereqs.includes(m.id)} onChange={() => setPrereqs(toggle(prereqs, m.id))} />
+                {m.code ? `${m.code} · ` : ''}
+                {m.name}
+              </label>
+            ))}
         </fieldset>
+        <div className="md-grid">
+          <Field id="mm-prereq-note" label="Syarat lain (bukan materi)">
+            <input id="mm-prereq-note" placeholder="mis. Mampu berhenti dengan andal" style={inputStyle} value={prereqNote} onChange={(e) => setPrereqNote(e.target.value)} />
+          </Field>
+          <Field id="mm-sources" label="Sumber (kode referensi)">
+            <input id="mm-sources" placeholder="mis. S1; S3" style={inputStyle} value={sources} onChange={(e) => setSources(e.target.value)} />
+          </Field>
+        </div>
 
         <div className="md-form-actions mm-actions">
           {edit &&

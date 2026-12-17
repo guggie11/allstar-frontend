@@ -124,6 +124,7 @@ export function useDeleteCurriculumCategory() {
 // ── Materials (design v3 board 07/08) ──────────────────────────────────────
 
 export type Risk = 'low' | 'medium' | 'high'
+export type Modality = 'skates' | 'no_skates'
 
 export interface Mistake {
   mistake: string
@@ -148,6 +149,18 @@ export interface Material {
   equipment: string | null
   dose: string | null
   video_url: string | null
+  /** Workbook code, e.g. WU-01. */
+  code: string | null
+  modality: Modality | null
+  /** Planning age group, e.g. "6–9"; null = every age. */
+  age_group: string | null
+  safety_notes: string | null
+  /** Reference codes, e.g. "S1; S3" (see useReferences). */
+  sources: string | null
+  /** What to film while there is no video link. */
+  video_note: string | null
+  /** Readiness that is not another material. */
+  prerequisite_note: string | null
   order_index: number
   /** false = draft: kept, not offered in sessions. */
   is_active: boolean
@@ -202,5 +215,25 @@ export function useDeleteMaterial() {
       await apiClient.delete(`/curriculum/materials/${id}`)
     },
     onSuccess: invalidate,
+  })
+}
+
+export interface Reference {
+  id: string
+  code: string
+  author: string | null
+  title: string
+  year: string | null
+  used_for: string | null
+  url: string | null
+}
+
+/** Sources the curriculum was built from; materials cite them by code. */
+export function useReferences() {
+  return useQuery({
+    queryKey: ['curriculum', 'references'],
+    queryFn: async () =>
+      (await apiClient.get<ApiSuccess<Reference[]>>('/curriculum/references')).data.data,
+    staleTime: 5 * 60_000,
   })
 }
