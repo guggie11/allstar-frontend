@@ -6,7 +6,7 @@ export function useSettings() {
   return useQuery({
     queryKey: ['settings'],
     queryFn: async () => {
-      const res = await apiClient.get<ApiSuccess<Setting[]>>('/settings')
+      const res = await apiClient.get<ApiSuccess<Setting[]>>('/settings/')
       return res.data.data
     },
   })

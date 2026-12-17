@@ -8,7 +8,7 @@ export function useMenus() {
   return useQuery({
     queryKey: ['menus'],
     queryFn: async () => {
-      const res = await apiClient.get<ApiSuccess<Menu[]>>('/menus')
+      const res = await apiClient.get<ApiSuccess<Menu[]>>('/menus/')
       return res.data.data
     },
   })
@@ -55,7 +55,7 @@ export function useCreateMenu() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (payload: MenuPayload) => {
-      const res = await apiClient.post<ApiSuccess<Menu>>('/menus', payload)
+      const res = await apiClient.post<ApiSuccess<Menu>>('/menus/', payload)
       return res.data.data
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['menus'] }),

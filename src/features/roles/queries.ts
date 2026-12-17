@@ -7,7 +7,7 @@ export function useRoles(page = 1, per_page = 10) {
   return useQuery({
     queryKey: ['roles', page, per_page],
     queryFn: async () => {
-      const res = await apiClient.get<PaginatedResponse<Role>>(`/roles?page=${page}&per_page=${per_page}`)
+      const res = await apiClient.get<PaginatedResponse<Role>>(`/roles/?page=${page}&per_page=${per_page}`)
       return res.data
     },
   })
@@ -44,7 +44,7 @@ export function useCreateRole() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (data: { name: string; description?: string }) => {
-      const res = await apiClient.post<ApiSuccess<Role>>('/roles', data)
+      const res = await apiClient.post<ApiSuccess<Role>>('/roles/', data)
       return res.data.data
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['roles'] }),

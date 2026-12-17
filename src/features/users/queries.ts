@@ -20,7 +20,7 @@ export function useUsers(filters: UsersFilters = {}) {
       if (filters.search) params.set('search', filters.search)
       if (filters.status) params.set('status', filters.status)
       if (filters.role_id) params.set('role_id', filters.role_id)
-      const res = await apiClient.get<PaginatedResponse<UserWithRoles>>(`/users?${params}`)
+      const res = await apiClient.get<PaginatedResponse<UserWithRoles>>(`/users/?${params}`)
       return res.data
     },
   })
@@ -30,7 +30,7 @@ export function useCreateUser() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (data: { name: string; email: string; role_ids: string[] }) => {
-      const res = await apiClient.post<ApiSuccess<UserWithRoles>>('/users', data)
+      const res = await apiClient.post<ApiSuccess<UserWithRoles>>('/users/', data)
       return res.data.data
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }),
@@ -102,7 +102,7 @@ export function useRolesForSelect() {
   return useQuery({
     queryKey: ['roles-select'],
     queryFn: async () => {
-      const res = await apiClient.get<PaginatedResponse<Role>>('/roles?per_page=100')
+      const res = await apiClient.get<PaginatedResponse<Role>>('/roles/?per_page=100')
       return res.data.data
     },
   })

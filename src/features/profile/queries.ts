@@ -8,7 +8,7 @@ export function useProfile() {
   return useQuery({
     queryKey: ['profile'],
     queryFn: async () => {
-      const res = await apiClient.get<ApiSuccess<Profile>>('/profile')
+      const res = await apiClient.get<ApiSuccess<Profile>>('/profile/')
       return res.data.data
     },
   })
@@ -30,7 +30,7 @@ export function useUpdateProfile() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (payload: { name: string }) => {
-      const res = await apiClient.put<ApiSuccess<Profile>>('/profile', payload)
+      const res = await apiClient.put<ApiSuccess<Profile>>('/profile/', payload)
       return res.data.data
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['profile'] }),
