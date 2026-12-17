@@ -42,7 +42,6 @@ function getPageTitle(pathname: string, search: string): string {
     '/audit-logs': 'Audit Log',
     '/settings': 'App Settings',
     '/profile': 'Profile',
-    '/curriculum': 'Kurikulum',
     '/training': 'Kelola pelatihan',
     '/master-data': 'Master data',
   }

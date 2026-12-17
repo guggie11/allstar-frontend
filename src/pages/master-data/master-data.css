@@ -629,3 +629,14 @@
     padding-left: 30px;
   }
 }
+
+/* The Kurikulum tab frames the curriculum panel (design v3 board 09). */
+.tp-kurikulum {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  background: #f4f4f4;
+}

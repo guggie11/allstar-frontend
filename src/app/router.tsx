@@ -151,25 +151,9 @@ export const router = createBrowserRouter([
       }
     },
   },
-  {
-    // Curriculum (PRD F-13). Categories for now; the material catalogue
-    // replaces this screen in P3.
-    path: '/curriculum',
-    lazy: async () => {
-      const { CurriculumPage } = await import('../pages/curriculum')
-      return {
-        Component: () => (
-          <WithLayout>
-            <PermissionRoute permission="curriculum.read">
-              <CurriculumPage />
-            </PermissionRoute>
-          </WithLayout>
-        ),
-      }
-    },
-  },
-  // A1 link: categories moved into Master data (PRD v1.4).
-  { path: '/curriculum/categories', element: <Navigate to="/curriculum" replace /> },
+  // The curriculum lives inside Kelola pelatihan; old links land there.
+  { path: '/curriculum', element: <Navigate to="/training?tab=kurikulum" replace /> },
+  { path: '/curriculum/categories', element: <Navigate to="/training?tab=kurikulum" replace /> },
   {
     // Kelola pelatihan (design v3 board 09). Management only.
     path: '/training',

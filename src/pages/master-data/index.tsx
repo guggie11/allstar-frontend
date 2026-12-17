@@ -4,7 +4,8 @@ import { Calendar, Layers, ListOrdered, MapPin, Tag, type LucideIcon } from 'luc
 import { usePermission } from '@/features/auth/usePermission'
 import { useCurriculumCategories } from '@/features/curriculum/queries'
 import { classLevels, disciplines, programs, tiers, venues } from '@/features/training/queries'
-import { DisiplinTab, KurikulumTab, LevelTab, ProgramTab, TempatTab } from './tabs'
+import { CurriculumPanel } from '@/pages/training/curriculum/CurriculumPanel'
+import { DisiplinTab, LevelTab, ProgramTab, TempatTab } from './tabs'
 import './master-data.css'
 
 interface Tab {
@@ -46,13 +47,14 @@ export function MasterDataTabs() {
 
   const subCount = (cat.data ?? []).reduce((n, c) => n + c.children.length, 0)
   const tabs: Tab[] = [
-    { id: 'kurikulum', label: 'Kurikulum', icon: Layers, allowed: canCurriculum,
-      sub: `${cat.data?.length ?? 0} KATEGORI · ${subCount} SUBKATEGORI` },
     { id: 'program', label: 'Program', icon: Calendar, allowed: canTraining, sub: count(prog.data) },
     { id: 'level', label: 'Level', icon: ListOrdered, allowed: canTraining,
       sub: `${tier.data?.length ?? 0} TINGKAT · ${lvl.data?.length ?? 0} KELAS` },
     { id: 'disiplin', label: 'Disiplin', icon: Tag, allowed: canTraining, sub: count(disc.data) },
     { id: 'tempat', label: 'Tempat', icon: MapPin, allowed: canTraining, sub: count(ven.data) },
+    // Last, as in design v3 board 09: the curriculum panel of board 07/08.
+    { id: 'kurikulum', label: 'Kurikulum', icon: Layers, allowed: canCurriculum,
+      sub: `${cat.data?.length ?? 0} KATEGORI · ${subCount} SUBKATEGORI` },
   ].filter((t) => t.allowed)
 
   const requested = params.get('tab')
@@ -95,11 +97,15 @@ export function MasterDataTabs() {
       </div>
 
       <div id="md-tabpanel" role="tabpanel" aria-labelledby={current ? `md-tab-${current.id}` : undefined}>
-        {current?.id === 'kurikulum' && <KurikulumTab />}
         {current?.id === 'program' && <ProgramTab />}
         {current?.id === 'level' && <LevelTab />}
         {current?.id === 'disiplin' && <DisiplinTab />}
         {current?.id === 'tempat' && <TempatTab />}
+        {current?.id === 'kurikulum' && (
+          <section className="tp-kurikulum">
+            <CurriculumPanel />
+          </section>
+        )}
       </div>
     </>
   )

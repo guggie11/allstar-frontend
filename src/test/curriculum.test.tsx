@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
 import { useAuthStore } from '@/features/auth/store'
-import { CurriculumPage } from '@/pages/curriculum'
+import { KurikulumTab } from '@/pages/master-data/tabs'
 import { CATEGORY_ICONS, measurementLabel, moved } from '@/pages/curriculum/model'
 import type { CurriculumCategory, CurriculumCategoryNode } from '@/features/curriculum/queries'
 
@@ -61,7 +61,7 @@ function renderPage() {
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
-        <CurriculumPage />
+        <KurikulumTab />
       </MemoryRouter>
     </QueryClientProvider>,
   )
