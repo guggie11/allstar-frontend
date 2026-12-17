@@ -43,6 +43,7 @@ function getPageTitle(pathname: string, search: string): string {
     '/settings': 'App Settings',
     '/profile': 'Profile',
     '/training': 'Kelola pelatihan',
+    '/studio': 'Pelatihan studio',
     '/coaches': 'Manajemen coach',
     '/master-data': 'Master data',
   }

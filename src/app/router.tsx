@@ -171,6 +171,22 @@ export const router = createBrowserRouter([
     },
   },
   {
+    // Pelatihan studio (design v3 board 12): monthly plans per class level.
+    path: '/studio',
+    lazy: async () => {
+      const { StudioPage } = await import('../pages/studio')
+      return {
+        Component: () => (
+          <WithLayout>
+            <PermissionRoute permission="training.read">
+              <StudioPage />
+            </PermissionRoute>
+          </WithLayout>
+        ),
+      }
+    },
+  },
+  {
     // Manajemen coach (design v3 board 10). Management only.
     path: '/coaches',
     lazy: async () => {

@@ -19,6 +19,7 @@ const SEEDED_ICONS = [
   'Database',
   'CalendarDays',
   'UserCog',
+  'ClipboardPen',
 ]
 
 function toPascal(name: string) {
