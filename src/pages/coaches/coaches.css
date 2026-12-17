@@ -1,0 +1,729 @@
+/* Manajemen coach — design v3 board 10, values taken from the board. */
+
+.cm-page {
+  padding: 0 0 24px;
+  max-width: 1180px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  color: #1b1c1e;
+}
+.cm-mono {
+  font-family: 'Geist Mono', monospace;
+}
+.cm-muted {
+  margin: 0;
+  font-size: 12px;
+  color: #6c6e70;
+}
+
+/* ── Header ── */
+.cm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.cm-head__text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cm-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #6c6e70;
+}
+.cm-h1 {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.cm-head__side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+.cm-head__note {
+  font-size: 13px;
+  line-height: 18px;
+  color: #4a4c4e;
+}
+.cm-head__note b {
+  font-weight: 600;
+  color: #1b1c1e;
+}
+.cm-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: #d8452a;
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cm-cta:hover {
+  background: #c0402a;
+}
+
+/* ── KPI ── */
+.cm-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 10px;
+}
+.cm-kpi {
+  background: #fff;
+  border: 1px solid #e2e3e3;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cm-kpi__label {
+  font-size: 13px;
+  color: #6c6e70;
+}
+.cm-kpi__value {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.cm-kpi__row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.cm-kpi__flag {
+  font-size: 13px;
+  font-weight: 600;
+}
+.cm-kpi__note {
+  font-size: 10px;
+  color: #6c6e70;
+}
+
+/* ── Body ── */
+.cm-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+.cm-list {
+  flex: 1 1 300px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  background: #f4f4f4;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cm-seg {
+  display: flex;
+  gap: 4px;
+  background: #fff;
+  border: 1px solid #e2e3e3;
+  border-radius: 12px;
+  padding: 4px;
+}
+.cm-seg__item {
+  flex: 1 1 auto;
+  white-space: nowrap;
+  min-height: 34px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+.cm-item {
+  width: 100%;
+  text-align: left;
+  border-radius: 16px;
+  border: 1.5px solid transparent;
+  background: #fff;
+  padding: 12px;
+  cursor: pointer;
+  font-family: inherit;
+  color: #1b1c1e;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cm-av {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cm-item__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* Narrow list: the role tag drops under the name rather than cutting it. */
+.cm-item__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+.cm-item__name {
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cm-item__sub {
+  font-size: 12px;
+  color: #6c6e70;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cm-item__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.cm-item__hours {
+  font-size: 10px;
+  color: #6c6e70;
+}
+.cm-tag {
+  font-size: 9.5px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.cm-tag--lg {
+  font-size: 10px;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+/* ── Detail card ── */
+/* List and card stay side by side down to an iPad with the sidebar open. */
+.cm-card {
+  flex: 999 1 520px;
+  box-sizing: border-box;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.cm-profile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+.cm-photo {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: #f4f4f4;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  font-weight: 600;
+  color: #4a4c4e;
+  flex: none;
+  overflow: hidden;
+}
+.cm-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cm-profile__text {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cm-profile__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cm-profile__name {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.cm-profile__spec {
+  font-size: 14px;
+  color: #4a4c4e;
+}
+.cm-profile__meta {
+  font-size: 11px;
+  color: #6c6e70;
+}
+.cm-bio {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #4a4c4e;
+}
+.cm-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cm-btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid #dcdddd;
+  background: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1b1c1e;
+}
+.cm-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.cm-btn--primary {
+  border: 0;
+  border-radius: 10px;
+  background: #d8452a;
+  color: #fff;
+  padding: 0 16px;
+}
+.cm-btn--danger {
+  border: 0;
+  border-radius: 10px;
+  background: #c0402a;
+  color: #fff;
+}
+.cm-btn--plain {
+  border-radius: 10px;
+  font-weight: 400;
+}
+.cm-btn--sm {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.cm-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid #dcdddd;
+  background: #fff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.cm-alert {
+  border-radius: 14px;
+  padding: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.cm-alert--error {
+  background: #fdece8;
+  color: #c0402a;
+}
+.cm-alert--ok {
+  background: #e8f4ed;
+  color: #1f7d52;
+}
+.cm-alert--warn {
+  background: #fbf3dd;
+  color: #96731a;
+}
+.cm-invite {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.cm-invite .cm-fi {
+  flex: 1;
+  font-size: 12px;
+}
+.cm-confirm {
+  border-radius: 14px;
+  padding: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cm-confirm .cm-btn {
+  min-height: 36px;
+  border-radius: 10px;
+}
+
+/* Form (design: in-card box with an accent border). */
+.cm-form {
+  border: 1.5px solid #d8452a;
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cm-form__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+.cm-form__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 10px;
+}
+.cm-lb {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #4a4c4e;
+}
+.cm-fi {
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid #dcdddd;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  background: #fff;
+  color: #1b1c1e;
+  min-width: 0;
+  width: 100%;
+}
+.cm-fi--area {
+  padding: 8px 10px;
+  resize: vertical;
+}
+.cm-empty h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+/* Sections */
+.cm-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 16px;
+}
+.cm-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cm-sec__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cm-h {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: #6c6e70;
+}
+.cm-h--gap {
+  margin-top: 8px;
+}
+.cm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cm-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #dcdddd;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+.cm-chip:disabled {
+  cursor: default;
+}
+
+/* Weekly load */
+.cm-week {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #f4f4f4;
+  border-radius: 16px;
+  padding: 16px;
+}
+.cm-week__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cm-week__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.cm-week__total {
+  font-size: 12px;
+}
+.cm-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  align-items: end;
+  height: 120px;
+}
+.cm-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 100%;
+}
+.cm-bar__label {
+  font-size: 10px;
+  color: #4a4c4e;
+}
+.cm-bar__fill {
+  width: 100%;
+  max-width: 40px;
+  border-radius: 8px 8px 4px 4px;
+}
+.cm-bar__day {
+  font-size: 10px;
+  color: #6c6e70;
+}
+.cm-sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cm-session {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.cm-session__when {
+  width: 110px;
+  flex: none;
+  font-size: 11px;
+  color: #4a4c4e;
+}
+.cm-session__what {
+  flex: 1;
+  font-weight: 600;
+}
+.cm-session__where {
+  font-size: 12px;
+  color: #6c6e70;
+}
+
+/* Certificates */
+.cm-cert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #f4f4f4;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.cm-cert--form {
+  flex-wrap: wrap;
+}
+.cm-cert--form .cm-fi {
+  flex: 1 1 160px;
+  width: auto;
+}
+.cm-cert__text {
+  flex: 1;
+  min-width: 0;
+}
+.cm-cert__name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.cm-cert__until {
+  font-size: 10px;
+  color: #6c6e70;
+}
+.cm-x {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid #dcdddd;
+  background: #fff;
+  cursor: pointer;
+  color: #4a4c4e;
+  font-size: 13px;
+}
+
+/* Performance */
+.cm-perf {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cm-perf__line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.cm-perf__track {
+  height: 6px;
+  border-radius: 999px;
+  background: #e9eaea;
+}
+
+/* Public */
+.cm-public {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid #efefef;
+  padding-top: 14px;
+}
+.cm-public__text {
+  flex: 1;
+  min-width: 220px;
+}
+.cm-public__title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.cm-switch {
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  border: 0;
+  padding: 3px;
+  cursor: pointer;
+  display: flex;
+}
+.cm-switch span {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+}
+.cm-order {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cm-step {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #dcdddd;
+  background: #fff;
+  cursor: pointer;
+}
+.cm-step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.cm-order__n {
+  font-size: 13px;
+  width: 18px;
+  text-align: center;
+}
+
+/* Fingers on an iPad: every control at least 44px. */
+@media (pointer: coarse) {
+  .cm-seg__item,
+  .cm-chip,
+  .cm-btn,
+  .cm-btn--sm,
+  .cm-icon-btn,
+  .cm-step,
+  .cm-x,
+  .cm-fi {
+    min-height: 44px;
+  }
+  .cm-icon-btn,
+  .cm-step,
+  .cm-x {
+    min-width: 44px;
+  }
+  .cm-switch {
+    position: relative;
+    width: 52px;
+    height: 32px;
+  }
+  /* 44px hit area around the 32px track. */
+  .cm-switch::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+  .cm-switch span {
+    width: 26px;
+    height: 26px;
+  }
+}
+@media (max-width: 720px) {
+  .cm-h1 {
+    font-size: 32px;
+  }
+  .cm-card {
+    padding: 16px;
+  }
+}
