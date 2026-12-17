@@ -664,6 +664,11 @@ button.kp-chip {
   .kp-chip {
     min-height: 40px;
   }
+  /* Fingers on an iPad: every tree row at least 44px. */
+  .kp-sub__btn,
+  .kp-mat {
+    min-height: 44px;
+  }
   .kp-add,
   .kp-btn--sm {
     min-width: 40px;

@@ -199,7 +199,7 @@ export function CurriculumPanel() {
                   (openCats[cat.id] ?? ci === 0) ||
                   (filtering && inCat.some(visible))
                 return (
-                  <li key={cat.id} role="treeitem" aria-expanded={catOpen} aria-selected={false}>
+                  <li key={cat.id} role="treeitem" aria-expanded={catOpen}>
                     <button
                       type="button"
                       className="kp-tr kp-cat"
@@ -225,7 +225,7 @@ export function CurriculumPanel() {
                             (openSubs[sub.id] ?? (selected?.subcategory_id === sub.id)) ||
                             (filtering && shown.length > 0)
                           return (
-                            <li key={sub.id} role="treeitem" aria-expanded={subOpen} aria-selected={false}>
+                            <li key={sub.id} role="treeitem" aria-expanded={subOpen}>
                               <div className="kp-sub">
                                 <button
                                   type="button"
