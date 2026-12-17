@@ -216,6 +216,10 @@ describe('Pelatihan studio page', () => {
     expect(within(editor).getByText('PRASYARAT')).toBeInTheDocument()
     expect(screen.getByText('DRAFT · BELUM DISIMPAN')).toBeInTheDocument()
 
+    // Session state is in words, not only the dot's colour.
+    expect(screen.getByRole('button', { name: /Sesi 1.*perlu perhatian/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Sesi 2.*kosong/ })).toBeInTheDocument()
+
     // Copy into session 2.
     await user.click(screen.getByRole('button', { name: /Sesi 2/ }))
     await user.click(screen.getByRole('button', { name: 'salin dari sesi sebelumnya' }))
@@ -242,8 +246,17 @@ describe('Pelatihan studio page', () => {
     const lib = await screen.findByRole('region', { name: 'Pustaka kurikulum' })
     await user.click(within(lib).getByRole('button', { name: 'Tambah Pemanasan dinamis ke sesi 1' }))
     await user.click(screen.getByRole('button', { name: '✓ Dewi' }))
+    expect(screen.getByRole('button', { name: /Sesi 1.*perlu perhatian/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '+ Dewi' }))
+    expect(screen.getByRole('button', { name: /Sesi 1.*lengkap/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '✓ Dewi' }))
+    // Over the session's 60 minutes: said in words in the review table too.
+    await user.clear(screen.getByLabelText(/Durasi Pemanasan dinamis \(menit\)/))
+    await user.type(screen.getByLabelText(/Durasi Pemanasan dinamis \(menit\)/), '90')
+    expect(screen.getByRole('button', { name: /Sesi 1.*melebihi durasi/ })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Review rencana →' }))
     expect(screen.getByText('Sesi 1 belum ada coach bertugas.')).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /Sesi 1.*90\/60 menit, melebihi durasi/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Simpan & terbitkan' })).toBeDisabled()
   })
 

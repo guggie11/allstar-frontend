@@ -105,7 +105,10 @@ export function StudioPage() {
   // Unsaved edits: ask before the tab closes.
   useEffect(() => {
     if (!dirty) return
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = '' // older browsers show the prompt only with this
+    }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
@@ -365,16 +368,20 @@ export function StudioPage() {
                 const u = usedMinutes(s)
                 const over = u > sessionMinutes(s)
                 const warn = s.items.some((_, b) => missingPrerequisites(ss, i, b, byId, ranks, level.tier_id).length)
-                const dot = !s.items.length ? 'transparent' : over || warn || !s.coach_ids.length ? '#c99a1f' : '#2e9e6b'
+                const attention = over || warn || !s.coach_ids.length
+                const dot = !s.items.length ? 'transparent' : attention ? '#c99a1f' : '#2e9e6b'
+                // The dot is colour only: say it in words too.
+                const state = !s.items.length ? 'kosong' : attention ? 'perlu perhatian' : 'lengkap'
                 return (
                   <button key={`${s.date}-${s.start_time}-${i}`} type="button" aria-pressed={i === sel}
                     className={`ps-sess${i === sel ? ' is-on' : ''}`} onClick={() => setSel(i)}>
-                    <span className="ps-sess__dot" style={{ background: dot, boxShadow: s.items.length ? 'none' : 'inset 0 0 0 1.5px #a3a5a7' }} />
+                    <span className="ps-sess__dot" aria-hidden="true" style={{ background: dot, boxShadow: s.items.length ? 'none' : 'inset 0 0 0 1.5px #a3a5a7' }} />
                     <span className="ps-sess__text">
                       <span className="ps-sess__no">Sesi {i + 1}</span>
                       <span className="ps-mono ps-tiny">{dateShort(s.date)}</span>
                     </span>
                     <span className="ps-mono ps-tiny" style={{ color: over ? '#c0402a' : '#6c6e70' }}>{s.items.length ? `${u}′` : '—'}</span>
+                    <span className="ps-sr">, {state}{over ? ', melebihi durasi' : ''}</span>
                   </button>
                 )
               })}
@@ -508,7 +515,9 @@ export function StudioPage() {
                               {s.items.length ? s.items.map((x) => byId.get(x.material_id)?.name ?? '—').join(' → ') : 'Belum diisi'}
                             </td>
                             <td className="ps-td-muted">{s.coach_ids.map(coachName).join(', ') || '—'}</td>
-                            <td className="ps-mono ps-td-min" style={{ color: u > cap ? '#c0402a' : '#4a4c4e' }}>{s.items.length ? `${u}/${cap}` : '—'}</td>
+                            <td className="ps-mono ps-td-min" style={{ color: u > cap ? '#c0402a' : '#4a4c4e' }}>{s.items.length ? `${u}/${cap}` : '—'}
+                              {u > cap && <span className="ps-sr"> menit, melebihi durasi</span>}
+                            </td>
                           </tr>
                         )
                       })}
