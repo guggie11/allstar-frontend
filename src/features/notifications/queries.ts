@@ -16,7 +16,7 @@ export function useNotifications(params: NotificationsParams = {}) {
       if (params.unread !== undefined) p.set('unread', String(params.unread))
       if (params.page) p.set('page', String(params.page))
       if (params.per_page) p.set('per_page', String(params.per_page))
-      const res = await apiClient.get<ApiSuccess<Notification[]>>(`/notifications?${p}`)
+      const res = await apiClient.get<ApiSuccess<Notification[]>>(`/notifications/?${p}`)
       return res.data.data
     },
   })
