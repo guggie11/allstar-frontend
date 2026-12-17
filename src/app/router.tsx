@@ -171,6 +171,22 @@ export const router = createBrowserRouter([
     },
   },
   {
+    // Manajemen coach (design v3 board 10). Management only.
+    path: '/coaches',
+    lazy: async () => {
+      const { CoachesPage } = await import('../pages/coaches')
+      return {
+        Component: () => (
+          <WithLayout>
+            <PermissionRoute permission="training.read">
+              <CoachesPage />
+            </PermissionRoute>
+          </WithLayout>
+        ),
+      }
+    },
+  },
+  {
     // Pengaturan · data acuan (PRD v1.4 F-31). Management only.
     path: '/master-data',
     lazy: async () => {

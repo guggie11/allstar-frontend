@@ -18,6 +18,7 @@ const SEEDED_ICONS = [
   'BookOpen',
   'Database',
   'CalendarDays',
+  'UserCog',
 ]
 
 function toPascal(name: string) {
