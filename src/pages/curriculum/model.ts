@@ -25,6 +25,9 @@ export const CATEGORY_ICONS = [
   'Trophy',
   'HeartPulse',
   'Shield',
+  'Zap',
+  'Sun',
+  'Plus',
 ]
 
 export const DEFAULT_COLOR = '#d8452a'

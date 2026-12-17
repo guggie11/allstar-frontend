@@ -129,8 +129,9 @@ describe('TrainingPage', () => {
     expect(screen.getByText(/48 KURSI · BELUM ADA DATA ATLET/)).toBeInTheDocument()
     expect(screen.getByText('Belum ada atlet yang memenuhi syarat')).toBeInTheDocument()
     // Fun Holiday takes Swift but is switched off.
-    expect(screen.getByText('Reguler Weekend')).toBeInTheDocument()
-    expect(screen.queryByText('Fun Holiday')).toBeNull()
+    const card = document.querySelector('.tp-level') as HTMLElement
+    expect(within(card).getByText('Reguler Weekend')).toBeInTheDocument()
+    expect(within(card).queryByText('Fun Holiday')).toBeNull()
   })
 
   it('filters the ladder by discipline and keeps L numbers from the full ladder', async () => {

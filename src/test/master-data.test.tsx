@@ -117,16 +117,16 @@ describe('scheduleSummary', () => {
 })
 
 describe('MasterDataPage', () => {
-  it('shows the five tabs to management and opens on Kurikulum', async () => {
+  it('shows the five tabs to management, Kurikulum last, and opens on Program', async () => {
     login(ALL)
     renderPage()
     const tabs = await screen.findAllByRole('tab')
     expect(tabs.map((t) => t.textContent)).toEqual([
-      expect.stringContaining('1. Kurikulum'),
-      expect.stringContaining('2. Program'),
-      expect.stringContaining('3. Level'),
-      expect.stringContaining('4. Disiplin'),
-      expect.stringContaining('5. Tempat'),
+      expect.stringContaining('1. Program'),
+      expect.stringContaining('2. Level'),
+      expect.stringContaining('3. Disiplin'),
+      expect.stringContaining('4. Tempat'),
+      expect.stringContaining('5. Kurikulum'),
     ])
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByText(/3 TINGKAT · 3 KELAS/)).toBeInTheDocument()

@@ -120,3 +120,87 @@ export function useDeleteCurriculumCategory() {
     onSuccess: invalidate,
   })
 }
+
+// ── Materials (design v3 board 07/08) ──────────────────────────────────────
+
+export type Risk = 'low' | 'medium' | 'high'
+
+export interface Mistake {
+  mistake: string
+  cue: string
+}
+
+export interface Material {
+  id: string
+  subcategory_id: string
+  name: string
+  tier_id: string
+  /** null = the subcategory's default. */
+  measurement: Measurement | null
+  required: boolean
+  objective: string | null
+  steps: string[]
+  mistakes: Mistake[]
+  /** Belum bisa, Dalam proses, Cukup baik, Mahir. */
+  rubric: string[]
+  risk: Risk
+  protective_gear: string | null
+  equipment: string | null
+  dose: string | null
+  video_url: string | null
+  order_index: number
+  /** false = draft: kept, not offered in sessions. */
+  is_active: boolean
+  discipline_ids: string[]
+  prerequisite_ids: string[]
+}
+
+export type MaterialInput = Partial<Omit<Material, 'id'>>
+
+const MATERIALS = ['curriculum', 'materials']
+
+export function useMaterials() {
+  return useQuery({
+    queryKey: MATERIALS,
+    queryFn: async () =>
+      (await apiClient.get<ApiSuccess<Material[]>>('/curriculum/materials')).data.data,
+  })
+}
+
+function useInvalidateMaterials() {
+  const qc = useQueryClient()
+  // Tiers and disciplines count the materials that use them.
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: MATERIALS }),
+      qc.invalidateQueries({ queryKey: ['training'] }),
+    ])
+}
+
+export function useCreateMaterial() {
+  const invalidate = useInvalidateMaterials()
+  return useMutation({
+    mutationFn: async (body: MaterialInput & { name: string; subcategory_id: string; tier_id: string }) =>
+      (await apiClient.post<ApiSuccess<Material>>('/curriculum/materials', body)).data.data,
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateMaterial() {
+  const invalidate = useInvalidateMaterials()
+  return useMutation({
+    mutationFn: async ({ id, ...body }: MaterialInput & { id: string }) =>
+      (await apiClient.patch<ApiSuccess<Material>>(`/curriculum/materials/${id}`, body)).data.data,
+    onSuccess: invalidate,
+  })
+}
+
+export function useDeleteMaterial() {
+  const invalidate = useInvalidateMaterials()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.delete(`/curriculum/materials/${id}`)
+    },
+    onSuccess: invalidate,
+  })
+}
