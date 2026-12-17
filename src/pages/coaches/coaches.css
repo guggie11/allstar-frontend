@@ -686,15 +686,37 @@
   text-align: center;
 }
 
-/* Fingers on an iPad: controls at least 40px. */
+/* Fingers on an iPad: every control at least 44px. */
 @media (pointer: coarse) {
   .cm-seg__item,
   .cm-chip,
+  .cm-btn,
   .cm-btn--sm,
+  .cm-icon-btn,
+  .cm-step,
+  .cm-x,
+  .cm-fi {
+    min-height: 44px;
+  }
+  .cm-icon-btn,
   .cm-step,
   .cm-x {
-    min-height: 40px;
-    min-width: 40px;
+    min-width: 44px;
+  }
+  .cm-switch {
+    position: relative;
+    width: 52px;
+    height: 32px;
+  }
+  /* 44px hit area around the 32px track. */
+  .cm-switch::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+  .cm-switch span {
+    width: 26px;
+    height: 26px;
   }
 }
 @media (max-width: 720px) {

@@ -212,6 +212,9 @@ describe('CoachesPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Hapus atau nonaktifkan coach' }))
     await userEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Ya, hapus' }))
     await waitFor(() => expect(deletes).toEqual(['as']))
+    // Gone from the list at once, before the refetch.
+    await waitFor(() => expect(within(list()).queryByRole('button', { name: /Sari Asisten/ })).toBeNull())
+    expect(screen.queryByRole('article', { name: 'Sari Asisten' })).toBeNull()
   })
 
   it('adding a coach needs an email, and shows the invite link when no mail was sent', async () => {

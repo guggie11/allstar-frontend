@@ -74,6 +74,8 @@ export function CoachesPage() {
 
   const [filter, setFilter] = useState<Filter>('all')
   const [picked, setPicked] = useState<string | null>(null)
+  // Hidden at once after a delete, before the list refetches.
+  const [gone, setGone] = useState<string[]>([])
   const [form, setForm] = useState<FormState | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [certForm, setCertForm] = useState<{ name: string; until: string } | null>(null)
@@ -84,10 +86,11 @@ export function CoachesPage() {
   const load = (c: CoachProfile) => weekLoad(c, programs, ladder, venues)
   const kpi = kpis(coaches, ladder, load)
   const levelName = new Map(ladder.map((l) => [l.id, l.name]))
-  const shown = coaches.filter((c) =>
+  const present = coaches.filter((c) => !gone.includes(c.id))
+  const shown = present.filter((c) =>
     filter === 'all' ? true : filter === 'head' ? c.position === 'head_coach' : c.status === filter,
   )
-  const sel = coaches.find((c) => c.id === picked) ?? shown[0] ?? coaches[0]
+  const sel = present.find((c) => c.id === picked) ?? shown[0] ?? present[0]
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null)
@@ -394,6 +397,7 @@ export function CoachesPage() {
               onDelete={() =>
                 run(async () => {
                   await remove.mutateAsync(sel.id)
+                  setGone((g) => [...g, sel.id])
                   setConfirming(false)
                   setPicked(null)
                 })
