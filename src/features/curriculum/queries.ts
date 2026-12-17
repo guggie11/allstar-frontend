@@ -161,6 +161,8 @@ export interface Material {
   video_note: string | null
   /** Readiness that is not another material. */
   prerequisite_note: string | null
+  /** What it leads to that is not another material. */
+  unlock_note: string | null
   order_index: number
   /** false = draft: kept, not offered in sessions. */
   is_active: boolean

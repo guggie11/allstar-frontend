@@ -83,6 +83,7 @@ export function MaterialModal({ edit, subcategoryId, tree, tiers, disciplines, m
   const [safety, setSafety] = useState(edit?.safety_notes ?? '')
   const [videoNote, setVideoNote] = useState(edit?.video_note ?? '')
   const [prereqNote, setPrereqNote] = useState(edit?.prerequisite_note ?? '')
+  const [unlockNote, setUnlockNote] = useState(edit?.unlock_note ?? '')
   const [sources, setSources] = useState(edit?.sources ?? '')
   const [prereqFilter, setPrereqFilter] = useState('')
   const [prereqs, setPrereqs] = useState<string[]>(edit?.prerequisite_ids ?? [])
@@ -132,6 +133,7 @@ export function MaterialModal({ edit, subcategoryId, tree, tiers, disciplines, m
       safety_notes: orNull(safety),
       video_note: orNull(videoNote),
       prerequisite_note: orNull(prereqNote),
+      unlock_note: orNull(unlockNote),
       sources: orNull(sources),
       prerequisite_ids: prereqs.filter((id) => prereqChoices.some((m) => m.id === id)),
     }
@@ -396,6 +398,9 @@ export function MaterialModal({ edit, subcategoryId, tree, tiers, disciplines, m
         <div className="md-grid">
           <Field id="mm-prereq-note" label="Syarat lain (bukan materi)">
             <input id="mm-prereq-note" placeholder="mis. Mampu berhenti dengan andal" style={inputStyle} value={prereqNote} onChange={(e) => setPrereqNote(e.target.value)} />
+          </Field>
+          <Field id="mm-unlock-note" label="Membuka (selain materi)">
+            <input id="mm-unlock-note" placeholder="mis. Simulasi lomba" style={inputStyle} value={unlockNote} onChange={(e) => setUnlockNote(e.target.value)} />
           </Field>
           <Field id="mm-sources" label="Sumber (kode referensi)">
             <input id="mm-sources" placeholder="mis. S1; S3" style={inputStyle} value={sources} onChange={(e) => setSources(e.target.value)} />

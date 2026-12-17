@@ -587,16 +587,14 @@ function MaterialCard({ m, where, tierName, discNames, materials, canUpdate, bus
           <span aria-hidden="true" className="kp-arrow">
             →
           </span>
-          {unlocks.length ? (
-            unlocks.map((u) => (
-              <button key={u.id} type="button" className="kp-chip" onClick={() => onPick(u.id)}>
-                {u.code ? `${u.code} · ` : ''}
-                {u.name}
-              </button>
-            ))
-          ) : (
-            <span className="kp-chip">Belum ada</span>
-          )}
+          {unlocks.map((u) => (
+            <button key={u.id} type="button" className="kp-chip" onClick={() => onPick(u.id)}>
+              {u.code ? `${u.code} · ` : ''}
+              {u.name}
+            </button>
+          ))}
+          {m.unlock_note && <span className="kp-chip">{m.unlock_note}</span>}
+          {!unlocks.length && !m.unlock_note && <span className="kp-chip">Belum ada</span>}
         </div>
         {m.prerequisite_note && (
           <p className="kp-prereq-note">
