@@ -7,6 +7,8 @@ import axios from 'axios'
 import { useLogin } from '@/features/auth/queries'
 import { oauthErrorMessage } from '@/features/auth/oauth-errors'
 import { evaluatePermission } from '@/features/auth/usePermission'
+import { useGoogleSignupDetails } from '@/features/registration/queries'
+import { initials } from '@/features/registration/validation'
 import type { ApiErrorBody } from '@/shared/api/types'
 import '@/shared/styles/brand.css'
 import './login.css'
@@ -96,6 +98,10 @@ export function LoginPage() {
   const oauthErrorCode = params.get('oauth_error')
   const isNoAccount = oauthErrorCode === 'no_account'
   const googleError = isNoAccount ? null : oauthErrorMessage(oauthErrorCode)
+  // The server already set the signup ticket cookie when it sent us here
+  // (see allstar-backend oauth_callback), so the name/email Google gave can
+  // be shown without asking the user to sign in with Google again.
+  const googleAccount = useGoogleSignupDetails(isNoAccount)
 
   const {
     register,
@@ -141,9 +147,18 @@ export function LoginPage() {
               <div className="lg-form" role="status">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--grey-100, #f4f4f4)', borderRadius: 14, padding: 12 }}>
                   <span style={{ width: 44, height: 44, flex: 'none', borderRadius: '50%', background: '#2e9e6b', color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 14, fontWeight: 600 }}>
-                    G
+                    {googleAccount.data ? initials(googleAccount.data.name) : 'G'}
                   </span>
-                  <span style={{ fontSize: 13, color: 'var(--grey-700)' }}>Masuk dengan akun Google</span>
+                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    {googleAccount.data ? (
+                      <>
+                        <span style={{ fontSize: 15, fontWeight: 600 }}>{googleAccount.data.name}</span>
+                        <span style={{ fontSize: 13, color: 'var(--grey-700)' }}>{googleAccount.data.email}</span>
+                      </>
+                    ) : (
+                      <span style={{ fontSize: 13, color: 'var(--grey-700)' }}>Akun Google</span>
+                    )}
+                  </span>
                 </div>
                 <h2 style={{ margin: '8px 0 0', fontSize: 24, fontWeight: 700 }}>Akun belum ada</h2>
                 <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: 'var(--grey-700)' }}>
