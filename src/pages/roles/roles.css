@@ -217,7 +217,6 @@
   background-position: right 12px center;
   background-size: 16px 16px;
   cursor: pointer;
-  text-overflow: ellipsis;
 }
 
 .rz-field input.is-error {
