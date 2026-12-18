@@ -1,9 +1,16 @@
 import { useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { useAuthStore } from '@/features/auth/store'
 import '@/shared/styles/brand.css'
 import '../login/login.css'
+
+/** Only an internal path ("/x"), never a protocol-relative one ("//evil.com"). */
+function safeNext(raw: string | null): string | null {
+  if (!raw) return null
+  if (!raw.startsWith('/') || raw.startsWith('//')) return null
+  return raw
+}
 
 /**
  * Google sends the browser here with the session in an httpOnly cookie, never
@@ -13,13 +20,15 @@ import '../login/login.css'
  */
 export function OAuthCallbackPage() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const isLoading = useAuthStore((s) => s.isLoading)
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const next = safeNext(params.get('next'))
 
   useEffect(() => {
     if (isLoading) return
-    void navigate(isAuthenticated ? '/dashboard' : '/login?oauth_error=failed', { replace: true })
-  }, [isLoading, isAuthenticated, navigate])
+    void navigate(isAuthenticated ? next ?? '/dashboard' : '/login?oauth_error=failed', { replace: true })
+  }, [isLoading, isAuthenticated, next, navigate])
 
   return (
     <div className="lg">

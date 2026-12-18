@@ -57,8 +57,17 @@ export const router = createBrowserRouter([
       return { Component: LoginPage }
     },
   },
-  // Akun dibuat pengurus klub; tautan lama ke halaman daftar dibawa ke login.
-  { path: '/register', element: <Navigate to="/login" replace /> },
+  // Pendaftaran mandiri (desain v4 papan 09). Publik: tidak perlu login untuk
+  // langkah pertama.
+  {
+    path: '/daftar',
+    lazy: async () => {
+      const { DaftarPage } = await import('../pages/daftar')
+      return { Component: DaftarPage }
+    },
+  },
+  // Tautan lama ke /register dibawa ke halaman Daftar yang baru.
+  { path: '/register', element: <Navigate to="/daftar" replace /> },
   {
     path: '/forgot-password',
     lazy: async () => {

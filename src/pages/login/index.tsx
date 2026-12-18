@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react'
 import axios from 'axios'
 import { useLogin } from '@/features/auth/queries'
 import { oauthErrorMessage } from '@/features/auth/oauth-errors'
+import { evaluatePermission } from '@/features/auth/usePermission'
 import type { ApiErrorBody } from '@/shared/api/types'
 import '@/shared/styles/brand.css'
 import './login.css'
@@ -92,7 +93,9 @@ export function LoginPage() {
   const navigate = useNavigate()
   const login = useLogin()
   const [params] = useSearchParams()
-  const googleError = oauthErrorMessage(params.get('oauth_error'))
+  const oauthErrorCode = params.get('oauth_error')
+  const isNoAccount = oauthErrorCode === 'no_account'
+  const googleError = isNoAccount ? null : oauthErrorMessage(oauthErrorCode)
 
   const {
     register,
@@ -105,8 +108,12 @@ export function LoginPage() {
 
   const onSubmit = async (values: FormValues) => {
     try {
-      await login.mutateAsync(values)
-      void navigate('/dashboard')
+      const data = await login.mutateAsync(values)
+      // Parents/athletes have no dashboard access: the staff console would
+      // just bounce them to /forbidden, so send them straight to their own
+      // registration instead.
+      const next = evaluatePermission(data.user, 'dashboard.read') ? '/dashboard' : '/daftar'
+      void navigate(next)
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const body = err.response?.data as ApiErrorBody | undefined
@@ -130,90 +137,126 @@ export function LoginPage() {
             <h1 className="lg-title">MASUK</h1>
             <p className="lg-sub">Pakai email yang didaftarkan pengurus klub.</p>
 
-            <form onSubmit={handleSubmit(onSubmit)} noValidate className="lg-form">
-              {googleError && (
-                <div className="lg-alert" role="alert">
-                  {googleError}
+            {isNoAccount ? (
+              <div className="lg-form" role="status">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--grey-100, #f4f4f4)', borderRadius: 14, padding: 12 }}>
+                  <span style={{ width: 44, height: 44, flex: 'none', borderRadius: '50%', background: '#2e9e6b', color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 14, fontWeight: 600 }}>
+                    G
+                  </span>
+                  <span style={{ fontSize: 13, color: 'var(--grey-700)' }}>Masuk dengan akun Google</span>
                 </div>
-              )}
-              <div className="lg-field">
-                <label htmlFor="login-email" className="lg-label">
-                  EMAIL
-                </label>
-                <input
-                  {...register('email')}
-                  id="login-email"
-                  type="email"
-                  autoComplete="email"
-                  className="lg-input"
-                  placeholder="you@example.com"
-                  aria-invalid={errors.email ? true : undefined}
-                  aria-describedby={errors.email ? 'login-email-error' : undefined}
-                />
-                {errors.email && (
-                  <p id="login-email-error" className="lg-error">
-                    {errors.email.message}
-                  </p>
-                )}
+                <h2 style={{ margin: '8px 0 0', fontSize: 24, fontWeight: 700 }}>Akun belum ada</h2>
+                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: 'var(--grey-700)' }}>
+                  Akun Google ini belum terdaftar di Allstar. Lanjutkan pendaftaran? Nama dan email dari Google akan
+                  langsung terisi, jadi kamu tidak perlu membuat kata sandi.
+                </p>
+                <Link to="/daftar?google=1" className="lg-btn lg-btn--accent" style={{ marginTop: 4 }}>
+                  Lanjutkan pendaftaran
+                </Link>
+                <button
+                  type="button"
+                  className="lg-btn lg-btn--outline"
+                  onClick={() => {
+                    window.location.href = '/api/v1/auth/oauth/google'
+                  }}
+                >
+                  Pakai akun Google lain
+                </button>
+                <div style={{ background: 'var(--grey-100, #f4f4f4)', borderRadius: 12, padding: '12px 14px', fontSize: 13, lineHeight: 1.5, color: 'var(--grey-700)' }}>
+                  <b style={{ color: 'var(--ink)' }}>Coach atau pengurus?</b> Akun coach dan admin tidak dibuat lewat
+                  pendaftaran. Minta undangan dari admin Allstar, lalu terima undangan dengan email yang sama.
+                </div>
               </div>
+            ) : (
+              <>
+                <form onSubmit={handleSubmit(onSubmit)} noValidate className="lg-form">
+                  {googleError && (
+                    <div className="lg-alert" role="alert">
+                      {googleError}
+                    </div>
+                  )}
+                  <div className="lg-field">
+                    <label htmlFor="login-email" className="lg-label">
+                      EMAIL
+                    </label>
+                    <input
+                      {...register('email')}
+                      id="login-email"
+                      type="email"
+                      autoComplete="email"
+                      className="lg-input"
+                      placeholder="you@example.com"
+                      aria-invalid={errors.email ? true : undefined}
+                      aria-describedby={errors.email ? 'login-email-error' : undefined}
+                    />
+                    {errors.email && (
+                      <p id="login-email-error" className="lg-error">
+                        {errors.email.message}
+                      </p>
+                    )}
+                  </div>
 
-              <div className="lg-field">
-                <div className="lg-field__row">
-                  <label htmlFor="login-password" className="lg-label">
-                    PASSWORD
-                  </label>
-                  <Link to="/forgot-password" className="lg-link">
-                    Lupa password?
-                  </Link>
+                  <div className="lg-field">
+                    <div className="lg-field__row">
+                      <label htmlFor="login-password" className="lg-label">
+                        PASSWORD
+                      </label>
+                      <Link to="/forgot-password" className="lg-link">
+                        Lupa password?
+                      </Link>
+                    </div>
+                    <input
+                      {...register('password')}
+                      id="login-password"
+                      type="password"
+                      autoComplete="current-password"
+                      className="lg-input"
+                      placeholder="••••••••"
+                      aria-invalid={errors.password ? true : undefined}
+                      aria-describedby={errors.password ? 'login-password-error' : undefined}
+                    />
+                    {errors.password && (
+                      <p id="login-password-error" className="lg-error">
+                        {errors.password.message}
+                      </p>
+                    )}
+                  </div>
+
+                  {errors.root && (
+                    <div className="lg-alert" role="alert">
+                      {errors.root.message}
+                    </div>
+                  )}
+
+                  <button type="submit" disabled={login.isPending} className="lg-btn lg-btn--accent">
+                    {login.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                    MASUK
+                    {!login.isPending && <ArrowRight />}
+                  </button>
+                </form>
+
+                <div className="lg-or">
+                  <span aria-hidden="true" />
+                  <span className="lg-label">ATAU</span>
+                  <span aria-hidden="true" />
                 </div>
-                <input
-                  {...register('password')}
-                  id="login-password"
-                  type="password"
-                  autoComplete="current-password"
-                  className="lg-input"
-                  placeholder="••••••••"
-                  aria-invalid={errors.password ? true : undefined}
-                  aria-describedby={errors.password ? 'login-password-error' : undefined}
-                />
-                {errors.password && (
-                  <p id="login-password-error" className="lg-error">
-                    {errors.password.message}
-                  </p>
-                )}
-              </div>
 
-              {errors.root && (
-                <div className="lg-alert" role="alert">
-                  {errors.root.message}
-                </div>
-              )}
+                <button
+                  type="button"
+                  className="lg-btn lg-btn--outline"
+                  onClick={() => {
+                    window.location.href = '/api/v1/auth/oauth/google'
+                  }}
+                >
+                  <GoogleMark />
+                  LANJUT DENGAN GOOGLE
+                </button>
+              </>
+            )}
 
-              <button type="submit" disabled={login.isPending} className="lg-btn lg-btn--accent">
-                {login.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                MASUK
-                {!login.isPending && <ArrowRight />}
-              </button>
-            </form>
-
-            <div className="lg-or">
-              <span aria-hidden="true" />
-              <span className="lg-label">ATAU</span>
-              <span aria-hidden="true" />
-            </div>
-
-            <button
-              type="button"
-              className="lg-btn lg-btn--outline"
-              onClick={() => {
-                window.location.href = '/api/v1/auth/oauth/google'
-              }}
-            >
-              <GoogleMark />
-              LANJUT DENGAN GOOGLE
-            </button>
-
-            <p className="lg-note">Belum punya akun? Akun anggota dibuatkan oleh pengurus klub.</p>
+            <p className="lg-note">
+              Belum punya akun? <Link to="/daftar">Daftar sekarang</Link>
+            </p>
           </div>
         </main>
       </div>

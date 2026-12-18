@@ -23,6 +23,7 @@ function renderAt(url: string) {
           <Route path="/oauth/callback" element={<><OAuthCallbackPage /><Where /></>} />
           <Route path="/oauth/error" element={<OAuthErrorPage />} />
           <Route path="/dashboard" element={<Where />} />
+          <Route path="/daftar" element={<Where />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -34,9 +35,16 @@ beforeEach(() => {
 })
 
 describe('Google sign-in errors on the login page', () => {
-  it.each(Object.entries(OAUTH_ERRORS))('shows the wording for %s', (code, text) => {
+  it.each(Object.entries(OAUTH_ERRORS).filter(([code]) => code !== 'no_account'))('shows the wording for %s', (code, text) => {
     renderAt(`/login?oauth_error=${code}`)
     expect(screen.getByRole('alert')).toHaveTextContent(text)
+  })
+
+  it('shows the "Akun belum ada" block instead of a banner for no_account', () => {
+    renderAt('/login?oauth_error=no_account')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Akun belum ada' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Lanjutkan pendaftaran' })).toHaveAttribute('href', '/daftar?google=1')
   })
 
   it('never shows text from the URL, only its own wording', () => {
@@ -73,5 +81,21 @@ describe('Google sign-in callback', () => {
     act(() => useAuthStore.setState({ isLoading: false }))
     expect(screen.getByTestId('where')).toHaveTextContent('/login?oauth_error=failed')
     expect(screen.getByRole('alert')).toHaveTextContent(OAUTH_ERRORS.failed)
+  })
+
+  it('honours ?next= for an internal path (registration sending the user back to /daftar)', () => {
+    renderAt('/oauth/callback?next=%2Fdaftar')
+    act(() => {
+      useAuthStore.setState({ user: { id: 'u' } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
+    })
+    expect(screen.getByTestId('where')).toHaveTextContent('/daftar')
+  })
+
+  it('never honours a protocol-relative "next" (open-redirect guard)', () => {
+    renderAt('/oauth/callback?next=%2F%2Fevil.example.com')
+    act(() => {
+      useAuthStore.setState({ user: { id: 'u' } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
+    })
+    expect(screen.getByTestId('where')).toHaveTextContent('/dashboard')
   })
 })
