@@ -177,24 +177,33 @@ function TopBar({
 
 /** 1 · Pilih jenis pendaftaran */
 function PilihStep({ onPick }: { onPick: (k: Kind) => void }) {
-  const opts: Array<{ kind: Kind; title: string; desc: string }> = [
+  const opts: Array<{ kind: Kind; title: string; desc: string; icon: string }> = [
     {
       kind: 'parent',
       title: 'Saya orang tua, ingin mendaftarkan anak',
       desc: 'Satu akun untuk semua anak. Data orang tua cukup diisi sekali, status tiap anak bisa dipantau.',
+      icon: 'M8 7a3 3 0 1 0 0 .1M3 20c.7-3.5 2.4-5.5 5-5.5s4.3 2 5 5.5M17 10a2 2 0 1 0 0 .1M14.5 20c.4-2.5 1.2-4 2.5-4s2.1 1.5 2.5 4',
     },
     {
       kind: 'self',
       title: 'Saya mendaftar untuk diri sendiri',
       desc: 'Untuk atlet dewasa usia 18 tahun ke atas.',
+      icon: 'M12 7a3.5 3.5 0 1 0 0 .1M5 21c.8-4 3.4-6.5 7-6.5s6.2 2.5 7 6.5',
     },
   ]
   return (
     <div style={{ maxWidth: 980, margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'stretch' }}>
-      <div style={{ flex: '1 1 380px', position: 'relative', minHeight: 420, borderRadius: 24, overflow: 'hidden', background: '#1b1c1e' }}>
+      <div style={{ flex: '1 1 380px', position: 'relative', minHeight: 520, borderRadius: 24, overflow: 'hidden', background: '#1b1c1e' }}>
+        <img
+          src="/daftar/anak-anak-berlatih-helm-735.webp"
+          srcSet="/daftar/anak-anak-berlatih-helm-500.webp 500w, /daftar/anak-anak-berlatih-helm-735.webp 735w"
+          sizes="(max-width: 760px) 100vw, 380px"
+          alt=""
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+        />
         <div
           aria-hidden="true"
-          style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(27,28,30,0.1) 40%, rgba(27,28,30,0.92) 100%)' }}
+          style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(27,28,30,0) 40%, rgba(27,28,30,0.85) 100%)' }}
         />
         <p style={{ position: 'absolute', left: 24, right: 24, bottom: 24, margin: 0, color: '#ffffff', fontSize: 26, fontWeight: 600, letterSpacing: '-0.02em', lineHeight: 1.15 }}>
           Satu akun orang tua untuk semua anak.
@@ -215,6 +224,11 @@ function PilihStep({ onPick }: { onPick: (k: Kind) => void }) {
               border: '1.5px solid #dcdddd', background: '#ffffff', cursor: 'pointer', fontFamily: 'inherit', color: '#1b1c1e',
             }}
           >
+            <span style={{ width: 48, height: 48, flex: 'none', borderRadius: 14, background: '#f4f4f4', display: 'grid', placeItems: 'center' }}>
+              <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1b1c1e" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+                <path d={o.icon} />
+              </svg>
+            </span>
             <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span style={{ fontSize: 16, fontWeight: 600 }}>{o.title}</span>
               <span style={{ fontSize: 13, color: '#6c6e70', lineHeight: 1.45 }}>{o.desc}</span>
@@ -493,7 +507,7 @@ export function DaftarPage() {
             </span>
           ) : (
             <span style={{ color: '#4a4c4e' }}>
-              Sudah punya akun? <Link to="/login" style={{ fontWeight: 600, color: '#b53a22' }}>Masuk</Link>
+              Sudah punya akun? <Link to="/login" style={{ fontWeight: 600, color: '#b53a22', textDecoration: 'underline' }}>Masuk</Link>
             </span>
           )
         }
@@ -757,7 +771,7 @@ export function DaftarPage() {
 
                     <section className="rg-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                       <h2 className="rg-h3">Data diri</h2>
-                      <div style={{ flex: '1 1 320px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                         <label className="rg-lbl">
                           Nama lengkap
                           <input className="rg-fld" type="text" value={cur.name} onChange={(e) => setCur({ ...c, name: e.target.value })} placeholder="Sesuai akta lahir" style={{ borderColor: kidTried && kidNameErr ? '#c0402a' : '#dcdddd' }} />

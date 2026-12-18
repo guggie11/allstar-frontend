@@ -165,9 +165,16 @@ export function LoginPage() {
                   Akun Google ini belum terdaftar di Allstar. Lanjutkan pendaftaran? Nama dan email dari Google akan
                   langsung terisi, jadi kamu tidak perlu membuat kata sandi.
                 </p>
-                <Link to="/daftar?google=1" className="lg-btn lg-btn--accent" style={{ marginTop: 4 }}>
-                  Lanjutkan pendaftaran
-                </Link>
+                <button
+                  type="button"
+                  className="lg-btn lg-btn--accent"
+                  style={{ marginTop: 4 }}
+                  onClick={() => {
+                    void navigate('/daftar?google=1')
+                  }}
+                >
+                  LANJUTKAN PENDAFTARAN
+                </button>
                 <button
                   type="button"
                   className="lg-btn lg-btn--outline"
@@ -175,7 +182,7 @@ export function LoginPage() {
                     window.location.href = '/api/v1/auth/oauth/google'
                   }}
                 >
-                  Pakai akun Google lain
+                  PAKAI AKUN GOOGLE LAIN
                 </button>
                 <div style={{ background: 'var(--grey-100, #f4f4f4)', borderRadius: 12, padding: '12px 14px', fontSize: 13, lineHeight: 1.5, color: 'var(--grey-700)' }}>
                   <b style={{ color: 'var(--ink)' }}>Coach atau pengurus?</b> Akun coach dan admin tidak dibuat lewat
@@ -270,7 +277,7 @@ export function LoginPage() {
             )}
 
             <p className="lg-note">
-              Belum punya akun? <Link to="/daftar">Daftar sekarang</Link>
+              Belum punya akun? <Link to="/daftar" className="lg-link">Daftar sekarang</Link>
             </p>
           </div>
         </main>

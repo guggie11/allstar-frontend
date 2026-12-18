@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LoginPage } from '@/pages/login'
@@ -40,11 +41,13 @@ describe('Google sign-in errors on the login page', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(text)
   })
 
-  it('shows the "Akun belum ada" block instead of a banner for no_account', () => {
+  it('shows the "Akun belum ada" block instead of a banner for no_account', async () => {
     renderAt('/login?oauth_error=no_account')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Akun belum ada' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Lanjutkan pendaftaran' })).toHaveAttribute('href', '/daftar?google=1')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'LANJUTKAN PENDAFTARAN' }))
+    expect(await screen.findByTestId('where')).toHaveTextContent('/daftar?google=1')
   })
 
   it('never shows text from the URL, only its own wording', () => {
