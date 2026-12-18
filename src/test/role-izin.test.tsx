@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
 import { RolesPage } from '@/pages/roles'
 import { columnFull, toggleColumn, toggleWithView } from '@/pages/roles/matrix'
@@ -67,6 +67,10 @@ let puts: { roleId: string; ids: string[] }[] = []
 let created: Record<string, unknown>[] = []
 let duplicated: { id: string; body: unknown }[] = []
 let failPut = false
+let permGets: string[] = []
+let deletes: string[] = []
+let slowList = false
+let listFails = false
 
 const catalogue = rows.flatMap((r) => [...ACTIONS.map((a) => r.cells[a].slug).filter(Boolean), ...r.extra])
   .map((slug) => ({ id: `id-${slug}`, slug, name: slug, module: String(slug).split('.')[0], action: String(slug).split('.')[1] }))
@@ -93,14 +97,31 @@ beforeEach(() => {
   created = []
   duplicated = []
   failPut = false
+  permGets = []
+  deletes = []
+  slowList = false
+  listFails = false
   server.use(
     ...ROOTS.flatMap((root) => [
-      http.get(`${root}/roles/`, () => HttpResponse.json({ data: roles, total: roles.length, page: 1, per_page: 100, message: 'OK' })),
+      http.get(`${root}/roles/`, async () => {
+        // Snapshot first: a slow refetch must answer with the list as it was asked for.
+        const snapshot = roles
+        if (slowList) await delay(400)
+        if (listFails) return HttpResponse.json({ error: { message: 'x' } }, { status: 500 })
+        return HttpResponse.json({ data: snapshot, total: snapshot.length, page: 1, per_page: 100, message: 'OK' })
+      }),
       http.get(`${root}/permissions/matrix`, () => HttpResponse.json({ data: { actions: ACTIONS, rows }, message: 'ok' })),
       http.get(`${root}/permissions/`, () => HttpResponse.json({ data: catalogue, message: 'ok' })),
       http.get(`${root}/users/`, () => HttpResponse.json({ data: [], total: 9, page: 1, per_page: 1, message: 'OK' })),
-      http.get(`${root}/roles/:id/permissions`, ({ params }) =>
-        HttpResponse.json({ data: (perms[String(params.id)] ?? []).map((slug) => catalogue.find((c) => c.slug === slug)), message: 'ok' })),
+      http.get(`${root}/roles/:id/permissions`, ({ params }) => {
+        permGets.push(String(params.id))
+        return HttpResponse.json({ data: (perms[String(params.id)] ?? []).map((slug) => catalogue.find((c) => c.slug === slug)), message: 'ok' })
+      }),
+      http.delete(`${root}/roles/:id`, ({ params }) => {
+        deletes.push(String(params.id))
+        roles = roles.filter((r) => r.id !== String(params.id))
+        return HttpResponse.json({ data: null, message: 'ok' })
+      }),
       http.put(`${root}/roles/:id/permissions`, async ({ request, params }) => {
         if (failPut && params.id === 'ad') return HttpResponse.json({ error: { message: 'x' } }, { status: 500 })
         const body = (await request.json()) as { permission_ids: string[] }
@@ -238,5 +259,62 @@ describe('Role & izin page', () => {
     await user.click(await screen.findByRole('button', { name: /Admin Keuangan/ }))
     await user.click(screen.getByRole('button', { name: 'Hapus role' }))
     expect(screen.getByRole('button', { name: 'Pindahkan 2 pengguna dulu' })).toBeDisabled()
+  })
+
+  it('clears a failed-save message when moving to another role', async () => {
+    const user = userEvent.setup()
+    failPut = true
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: /Admin Keuangan/ }))
+    await user.click(await box('lihat Dashboard'))
+    await user.click(screen.getByRole('button', { name: 'Simpan perubahan' }))
+    expect(await screen.findByText(/Gagal menyimpan izin/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Head Coach/ }))
+    expect(screen.queryByText(/Gagal menyimpan izin/)).not.toBeInTheDocument()
+  })
+
+  it('after deleting the open role, opens one that still exists', async () => {
+    const user = userEvent.setup()
+    // The API lists roles by name, so "Admin Keuangan" comes first.
+    roles = [roles[2], roles[0], roles[1]]
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: /Admin Keuangan/ }))
+    await screen.findByRole('table', { name: 'Izin untuk role Admin Keuangan' })
+    await user.click(screen.getByRole('button', { name: 'Hapus role' }))
+    const before = permGets.length
+    slowList = true
+    await user.click(screen.getByRole('button', { name: 'Yakin hapus?' }))
+    await waitFor(() => expect(deletes).toEqual(['ad']))
+    expect(await screen.findByRole('table', { name: 'Izin untuk role Super Admin' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Admin Keuangan/ })).not.toBeInTheDocument())
+    expect(permGets.slice(before)).not.toContain('ad')
+  })
+
+  it('opens a role created from scratch straight away', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('table', { name: 'Izin untuk role Super Admin' })
+    slowList = true
+    await user.click(screen.getByRole('button', { name: 'Tambah role' }))
+    await user.type(screen.getByLabelText('Nama role'), 'Admin Pendaftaran')
+    await user.click(screen.getByRole('button', { name: 'Buat role' }))
+    await waitFor(() => expect(created).toEqual([{ name: 'Admin Pendaftaran' }]))
+    // Never falls back to another role's matrix while the list refetches.
+    await waitFor(() => expect(screen.queryByRole('table', { name: 'Izin untuk role Super Admin' })).not.toBeInTheDocument())
+    expect(await screen.findByRole('table', { name: 'Izin untuk role Admin Pendaftaran' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Admin Pendaftaran/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('never reopens a deleted role, even if the list fails to refresh', async () => {
+    const user = userEvent.setup()
+    roles = [roles[2], roles[0], roles[1]]
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: /Admin Keuangan/ }))
+    await screen.findByRole('table', { name: 'Izin untuk role Admin Keuangan' })
+    await user.click(screen.getByRole('button', { name: 'Hapus role' }))
+    listFails = true
+    await user.click(screen.getByRole('button', { name: 'Yakin hapus?' }))
+    await waitFor(() => expect(deletes).toEqual(['ad']))
+    expect(await screen.findByRole('table', { name: 'Izin untuk role Super Admin' })).toBeInTheDocument()
   })
 })

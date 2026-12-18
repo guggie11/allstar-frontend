@@ -110,6 +110,7 @@ export function RolesPage() {
     setConfirmDelete(false)
     setForm(null)
     setFlash('')
+    setSaveError('')
   }
 
   function change(next: Set<string>) {
@@ -333,7 +334,9 @@ export function RolesPage() {
                         delete next[role.id]
                         return next
                       })
-                      pick(null)
+                      // Roles are listed by name, so a deletable role can be
+                      // first: falling back to roles[0] could reopen it.
+                      pick(roles.find((r) => r.id !== role.id)?.id ?? null)
                     }}
                   />
                 )}
