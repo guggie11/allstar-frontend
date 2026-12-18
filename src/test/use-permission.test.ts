@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { evaluatePermission, toAuthUser } from '@/features/auth/usePermission'
+import { describe, it, expect } from 'vitest'
+import { evaluatePermission, postAuthDestination, toAuthUser } from '@/features/auth/usePermission'
 
 /**
  * The stub this replaces treated every active user as all-powerful, so no
@@ -66,5 +66,31 @@ describe('toAuthUser', () => {
     const stored = toAuthUser({ id: '1', name: 'A', email: 'a@b.c', status: 'active' })
     expect(stored.permissions).toEqual([])
     expect(stored.roles).toEqual([])
+  })
+})
+
+describe('postAuthDestination', () => {
+  // The single rule both src/pages/login and src/pages/oauth-callback rely
+  // on: a staff account goes to the console, a parent/athlete account (no
+  // dashboard.read) goes to their own registration instead of /forbidden.
+  it('sends a staff account (dashboard.read) to /dashboard', () => {
+    const user = { ...base, permissions: ['dashboard.read'] }
+    expect(postAuthDestination(user)).toBe('/dashboard')
+  })
+
+  it('sends a parent/athlete account (no dashboard.read) to /daftar', () => {
+    const user = { ...base, permissions: ['registration.read'] }
+    expect(postAuthDestination(user)).toBe('/daftar')
+  })
+
+  it('sends super admin to /dashboard even without an explicit grant', () => {
+    const user = { ...base, permissions: [], roles: [{ slug: 'super-admin', name: 'Super Admin' }] }
+    expect(postAuthDestination(user)).toBe('/dashboard')
+    // super-admin bypasses evaluatePermission's explicit-grant check
+    expect(evaluatePermission(user, 'dashboard.read')).toBe(true)
+  })
+
+  it('sends no user (fails closed) to /daftar', () => {
+    expect(postAuthDestination(null)).toBe('/daftar')
   })
 })

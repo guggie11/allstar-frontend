@@ -1,0 +1,180 @@
+/* Halaman Daftar (desain v4 papan 09). Semua kelas berawalan .rg agar tidak
+ * bocor ke bagian lain aplikasi. Nilai warna/ukuran disalin persis dari
+ * Register.dc.html supaya getComputedStyle cocok dengan desain. */
+
+.rg {
+  min-height: 100vh;
+  background: #e9eaea;
+  color: #1b1c1e;
+  font-family: Geist, Helvetica, Arial, sans-serif;
+}
+.rg a {
+  color: inherit;
+}
+.rg a:focus-visible,
+.rg button:focus-visible,
+.rg input:focus-visible,
+.rg select:focus-visible,
+.rg textarea:focus-visible {
+  outline: 2px solid #d8452a;
+  outline-offset: 2px;
+}
+.rg-mono {
+  font-family: 'Geist Mono', monospace;
+}
+.rg-fld {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 46px;
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 1.5px solid #dcdddd;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 15px;
+  color: #1b1c1e;
+}
+textarea.rg-fld {
+  padding: 10px 13px;
+  min-height: 64px;
+  resize: vertical;
+  line-height: 1.45;
+}
+.rg-fld:focus {
+  border-color: #1b1c1e;
+  outline: none;
+}
+.rg-lbl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1b1c1e;
+}
+.rg-err {
+  font-size: 12px;
+  color: #c0402a;
+  font-weight: 400;
+}
+.rg-hint {
+  font-size: 12px;
+  color: #6c6e70;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.rg-card {
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 16px;
+  padding: 18px;
+}
+.rg-h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.rg-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.rg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 14px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.rg-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.rg-btn2 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid #dcdddd;
+  border-radius: 12px;
+  background: #ffffff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1b1c1e;
+}
+.rg-lnk {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #b53a22;
+  text-decoration: underline;
+}
+.rg-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+  padding: 16px 32px;
+  border-bottom: 1px solid #dcdddd;
+  background: #f4f4f4;
+}
+.rg-main {
+  padding: 28px 32px 40px;
+  box-sizing: border-box;
+}
+.rg-h1 {
+  margin: 0;
+  font-size: 38px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.rg-step span.rg-mono {
+  font-size: 10px;
+}
+@media (max-width: 760px) {
+  .rg-top {
+    padding: 12px 16px !important;
+  }
+  .rg-main {
+    padding: 16px !important;
+  }
+  .rg-h1 {
+    font-size: 28px !important;
+  }
+  .rg-step span.rg-mono {
+    display: none;
+  }
+}
+/* Target sentuh 40-44px pada perangkat layar sentuh. */
+@media (pointer: coarse) {
+  .rg-opt,
+  .rg-btn2,
+  .rg-lnk {
+    min-height: 44px;
+  }
+  .rg-btn {
+    min-height: 50px;
+  }
+}

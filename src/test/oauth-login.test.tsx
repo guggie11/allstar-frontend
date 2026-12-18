@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LoginPage } from '@/pages/login'
@@ -23,6 +24,7 @@ function renderAt(url: string) {
           <Route path="/oauth/callback" element={<><OAuthCallbackPage /><Where /></>} />
           <Route path="/oauth/error" element={<OAuthErrorPage />} />
           <Route path="/dashboard" element={<Where />} />
+          <Route path="/daftar" element={<Where />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -34,9 +36,18 @@ beforeEach(() => {
 })
 
 describe('Google sign-in errors on the login page', () => {
-  it.each(Object.entries(OAUTH_ERRORS))('shows the wording for %s', (code, text) => {
+  it.each(Object.entries(OAUTH_ERRORS).filter(([code]) => code !== 'no_account'))('shows the wording for %s', (code, text) => {
     renderAt(`/login?oauth_error=${code}`)
     expect(screen.getByRole('alert')).toHaveTextContent(text)
+  })
+
+  it('shows the "Akun belum ada" block instead of a banner for no_account', async () => {
+    renderAt('/login?oauth_error=no_account')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Akun belum ada' })).toBeInTheDocument()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'LANJUTKAN PENDAFTARAN' }))
+    expect(await screen.findByTestId('where')).toHaveTextContent('/daftar?google=1')
   })
 
   it('never shows text from the URL, only its own wording', () => {
@@ -58,14 +69,27 @@ describe('Google sign-in errors on the login page', () => {
 })
 
 describe('Google sign-in callback', () => {
-  it('waits for the session from the cookie, then opens the dashboard', () => {
+  it('a staff user (dashboard.read) with no ?next= lands on /dashboard', () => {
     renderAt('/oauth/callback')
     expect(screen.getByRole('status')).toHaveTextContent('Menyelesaikan masuk dengan Google')
     expect(screen.getByTestId('where')).toHaveTextContent('/oauth/callback')
     act(() => {
-      useAuthStore.setState({ user: { id: 'u' } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
+      useAuthStore.setState({
+        user: { id: 'u', permissions: ['dashboard.read'] } as never,
+        accessToken: 't',
+        isAuthenticated: true,
+        isLoading: false,
+      })
     })
     expect(screen.getByTestId('where')).toHaveTextContent('/dashboard')
+  })
+
+  it('a parent/athlete (no dashboard.read) with no ?next= lands on /daftar, not /forbidden', () => {
+    renderAt('/oauth/callback')
+    act(() => {
+      useAuthStore.setState({ user: { id: 'u', permissions: [] } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
+    })
+    expect(screen.getByTestId('where')).toHaveTextContent('/daftar')
   })
 
   it('without a session it goes back to login with an error', () => {
@@ -73,5 +97,29 @@ describe('Google sign-in callback', () => {
     act(() => useAuthStore.setState({ isLoading: false }))
     expect(screen.getByTestId('where')).toHaveTextContent('/login?oauth_error=failed')
     expect(screen.getByRole('alert')).toHaveTextContent(OAUTH_ERRORS.failed)
+  })
+
+  it('honours ?next= for an internal path (registration sending the user back to /daftar)', () => {
+    renderAt('/oauth/callback?next=%2Fdaftar')
+    act(() => {
+      useAuthStore.setState({ user: { id: 'u', permissions: ['dashboard.read'] } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
+    })
+    expect(screen.getByTestId('where')).toHaveTextContent('/daftar')
+  })
+
+  // Open-redirect guard: every rejected shape falls back to the
+  // permission-based destination, never the raw value. A dashboard.read
+  // user isolates that from the permission fallback itself.
+  it.each([
+    ['protocol-relative (//)', '%2F%2Fevil.example.com'],
+    ['backslash host (/\\evil.com)', '%2F%5Cevil.com'],
+    ['backslash then slash (/\\/evil)', '%2F%5C%2Fevil'],
+    ['no leading slash (evil.com)', 'evil.com'],
+  ])('never honours a malicious "next": %s', (_label, encoded) => {
+    renderAt(`/oauth/callback?next=${encoded}`)
+    act(() => {
+      useAuthStore.setState({ user: { id: 'u', permissions: ['dashboard.read'] } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
+    })
+    expect(screen.getByTestId('where')).toHaveTextContent('/dashboard')
   })
 })
