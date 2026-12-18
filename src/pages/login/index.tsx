@@ -277,7 +277,10 @@ export function LoginPage() {
             )}
 
             <p className="lg-note">
-              Belum punya akun? <Link to="/daftar" className="lg-link">Daftar sekarang</Link>
+              Belum punya akun?{' '}
+              <Link to="/daftar" className="lg-link" style={{ color: 'var(--ink)' }}>
+                Daftar sekarang
+              </Link>
             </p>
           </div>
         </main>
