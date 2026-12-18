@@ -205,8 +205,8 @@ function PilihStep({ onPick }: { onPick: (k: Kind) => void }) {
     <div style={{ maxWidth: 980, margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'stretch' }}>
       <div style={{ flex: '1 1 380px', position: 'relative', minHeight: 520, borderRadius: 24, overflow: 'hidden', background: '#1b1c1e' }}>
         <img
-          src="/daftar/anak-anak-berlatih-helm-735.webp"
-          srcSet="/daftar/anak-anak-berlatih-helm-500.webp 500w, /daftar/anak-anak-berlatih-helm-735.webp 735w"
+          src="/landing/daftar-anak-berhelm-735.webp"
+          srcSet="/landing/daftar-anak-berhelm-500.webp 500w, /landing/daftar-anak-berhelm-735.webp 735w"
           sizes="(max-width: 760px) 100vw, 380px"
           alt=""
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
