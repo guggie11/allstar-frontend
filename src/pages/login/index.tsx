@@ -1,10 +1,11 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import axios from 'axios'
 import { useLogin } from '@/features/auth/queries'
+import { oauthErrorMessage } from '@/features/auth/oauth-errors'
 import type { ApiErrorBody } from '@/shared/api/types'
 import '@/shared/styles/brand.css'
 import './login.css'
@@ -90,6 +91,8 @@ function BrandPanel() {
 export function LoginPage() {
   const navigate = useNavigate()
   const login = useLogin()
+  const [params] = useSearchParams()
+  const googleError = oauthErrorMessage(params.get('oauth_error'))
 
   const {
     register,
@@ -128,6 +131,11 @@ export function LoginPage() {
             <p className="lg-sub">Pakai email yang didaftarkan pengurus klub.</p>
 
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="lg-form">
+              {googleError && (
+                <div className="lg-alert" role="alert">
+                  {googleError}
+                </div>
+              )}
               <div className="lg-field">
                 <label htmlFor="login-email" className="lg-label">
                   EMAIL

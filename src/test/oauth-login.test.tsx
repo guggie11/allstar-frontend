@@ -1,0 +1,77 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { act, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { LoginPage } from '@/pages/login'
+import { OAuthCallbackPage } from '@/pages/oauth-callback'
+import { OAuthErrorPage } from '@/pages/oauth-error'
+import { useAuthStore } from '@/features/auth/store'
+import { OAUTH_ERRORS } from '@/features/auth/oauth-errors'
+
+function Where() {
+  const loc = useLocation()
+  return <div data-testid="where">{loc.pathname + loc.search}</div>
+}
+
+function renderAt(url: string) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route path="/login" element={<><LoginPage /><Where /></>} />
+          <Route path="/oauth/callback" element={<><OAuthCallbackPage /><Where /></>} />
+          <Route path="/oauth/error" element={<OAuthErrorPage />} />
+          <Route path="/dashboard" element={<Where />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  useAuthStore.setState({ user: null, accessToken: null, isAuthenticated: false, isLoading: true })
+})
+
+describe('Google sign-in errors on the login page', () => {
+  it.each(Object.entries(OAUTH_ERRORS))('shows the wording for %s', (code, text) => {
+    renderAt(`/login?oauth_error=${code}`)
+    expect(screen.getByRole('alert')).toHaveTextContent(text)
+  })
+
+  it('never shows text from the URL, only its own wording', () => {
+    renderAt('/login?oauth_error=' + encodeURIComponent('Transfer ke rekening 123 untuk aktivasi'))
+    expect(screen.queryByText(/rekening 123/)).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(OAUTH_ERRORS.failed)
+  })
+
+  it('shows nothing without an error', () => {
+    renderAt('/login')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('old /oauth/error links land on the login page', () => {
+    renderAt('/oauth/error?oauth_error=not_registered')
+    expect(screen.getByTestId('where')).toHaveTextContent('/login?oauth_error=not_registered')
+    expect(screen.getByRole('alert')).toHaveTextContent(OAUTH_ERRORS.not_registered)
+  })
+})
+
+describe('Google sign-in callback', () => {
+  it('waits for the session from the cookie, then opens the dashboard', () => {
+    renderAt('/oauth/callback')
+    expect(screen.getByRole('status')).toHaveTextContent('Menyelesaikan masuk dengan Google')
+    expect(screen.getByTestId('where')).toHaveTextContent('/oauth/callback')
+    act(() => {
+      useAuthStore.setState({ user: { id: 'u' } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
+    })
+    expect(screen.getByTestId('where')).toHaveTextContent('/dashboard')
+  })
+
+  it('without a session it goes back to login with an error', () => {
+    renderAt('/oauth/callback')
+    act(() => useAuthStore.setState({ isLoading: false }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/login?oauth_error=failed')
+    expect(screen.getByRole('alert')).toHaveTextContent(OAUTH_ERRORS.failed)
+  })
+})
