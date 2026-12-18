@@ -1,0 +1,589 @@
+/* Role & izin — design v4 board 18 (Archie v4). Values measured from
+   allstar-design pages/RoleManagement.dc.html. */
+
+.rz {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: #1b1c1e;
+}
+
+.rz-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 40px 0;
+  font-size: 13px;
+  color: #6c6e70;
+}
+
+.rz-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 14px;
+}
+
+.rz-stat {
+  background: #f4f4f4;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 20px 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.rz-stat__text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rz-stat__n {
+  font-size: 38px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.rz-stat__label {
+  font-size: 14px;
+  color: #4a4c4e;
+}
+
+.rz-card {
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 22px;
+  overflow: hidden;
+}
+
+.rz-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 28px;
+  border-bottom: 1px solid #ececec;
+}
+
+.rz-card__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rz-h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.rz-sub {
+  margin: 0;
+  font-size: 14px;
+  color: #4a4c4e;
+}
+
+.rz-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rz-btn:focus-visible,
+.rz-colbtn:focus-visible,
+.rz-ck:focus-visible,
+.rz-role:focus-visible,
+.rz-link:focus-visible,
+.rz-field input:focus-visible,
+.rz-field select:focus-visible {
+  outline: 2px solid #d8452a;
+  outline-offset: 2px;
+}
+
+.rz-btn--accent {
+  background: #d8452a;
+  color: #ffffff;
+}
+
+.rz-btn--accent:hover:not(:disabled) {
+  background: #c0402a;
+}
+
+.rz-btn--accent:disabled {
+  background: #e8b4a6;
+  cursor: not-allowed;
+}
+
+.rz-btn--dark {
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: #1b1c1e;
+  color: #ffffff;
+}
+
+.rz-btn--ghost {
+  padding: 0 16px;
+  border: 1.5px solid #dcdddd;
+  background: #ffffff;
+  color: #1b1c1e;
+  font-weight: 400;
+}
+
+.rz-form .rz-btn--ghost {
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 10px;
+}
+
+.rz-btn--ghost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rz-btn--danger {
+  padding: 0 16px;
+  border: 1.5px solid #f0cfc6;
+  background: #ffffff;
+  color: #b53a22;
+  font-weight: 500;
+}
+
+.rz-btn--danger:disabled {
+  cursor: not-allowed;
+}
+
+.rz-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 16px 28px;
+  background: #fdf6f4;
+  border-bottom: 1px solid #f3dcd5;
+}
+
+.rz-form--edit {
+  border-top: 1px solid #f3dcd5;
+}
+
+.rz-field {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.rz-field--wide {
+  flex-basis: 220px;
+}
+
+.rz-field input,
+.rz-field select {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1.5px solid #dcdddd;
+  border-radius: 10px;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  color: #1b1c1e;
+}
+
+.rz-field select {
+  padding: 0 10px;
+}
+
+.rz-field input.is-error {
+  border-color: #c0402a;
+}
+
+.rz-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  font-size: 14px;
+}
+
+.rz-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: #d8452a;
+}
+
+.rz-form__err {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: #c0402a;
+}
+
+.rz-body {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.rz-roles {
+  flex: 1 1 260px;
+  max-width: 100%;
+  box-sizing: border-box;
+  border-right: 1px solid #ececec;
+  padding: 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rz-eyebrow {
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #6c6e70;
+  padding: 0 10px 8px;
+}
+
+.rz-role {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: #1b1c1e;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.rz-role:hover {
+  background: #f7f7f7;
+}
+
+.rz-role[aria-pressed='true'] {
+  background: #fbeae5;
+  color: #b53a22;
+}
+
+.rz-role__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+}
+
+.rz-role__name {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.rz-role[aria-pressed='true'] .rz-role__name {
+  font-weight: 600;
+}
+
+.rz-role__sub {
+  font-size: 12px;
+  color: #6c6e70;
+}
+
+.rz-role__dirty {
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 10px;
+  color: #b53a22;
+}
+
+.rz-roles__note {
+  margin-top: 14px;
+  border-top: 1px solid #ececec;
+  padding: 18px 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #4a4c4e;
+}
+
+.rz-detail {
+  flex: 999 1 640px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rz-detail__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px 28px 18px;
+}
+
+.rz-detail__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rz-h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.rz-detail__count {
+  font-size: 14px;
+  color: #4a4c4e;
+}
+
+.rz-detail__desc {
+  font-size: 13px;
+  color: #6c6e70;
+}
+
+.rz-detail__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rz-link {
+  border: 0;
+  background: none;
+  padding: 6px 4px;
+  min-height: 36px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  color: #b53a22;
+}
+
+.rz-link:hover {
+  text-decoration: underline;
+}
+
+.rz-badge {
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid #dcdddd;
+  background: #ffffff;
+  color: #4a4c4e;
+}
+
+.rz-badge--locked {
+  background: #f4f4f4;
+}
+
+.rz-scroll {
+  overflow-x: auto;
+}
+
+.rz-table {
+  min-width: 720px;
+}
+
+.rz-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) repeat(5, minmax(84px, 1fr));
+  align-items: center;
+  padding: 0 28px;
+  min-height: 60px;
+  border-bottom: 1px solid #ececec;
+}
+
+.rz-row:not(.rz-row--head):hover {
+  background: #f7f7f7;
+}
+
+.rz-row--head {
+  min-height: 52px;
+  background: #f4f4f4;
+  border-bottom: 0;
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #4a4c4e;
+}
+
+.rz-col {
+  justify-self: center;
+}
+
+.rz-colbtn {
+  border: 0;
+  background: none;
+  padding: 6px 4px;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+
+.rz-colbtn:disabled {
+  cursor: not-allowed;
+}
+
+.rz-rowhead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+}
+
+.rz-rowhead__label {
+  font-size: 15px;
+}
+
+.rz-rowhead__note {
+  font-size: 12px;
+  color: #6c6e70;
+}
+
+.rz-rowhead__extra {
+  font-family: 'Geist Mono', ui-monospace, monospace;
+  font-size: 10px;
+  color: #6c6e70;
+}
+
+.rz-na {
+  color: #c2c3c4;
+  font-size: 14px;
+}
+
+.rz-ck {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1.5px #c2c3c4;
+}
+
+.rz-ck svg {
+  opacity: 0;
+}
+
+.rz-ck.is-on {
+  background: #d8452a;
+  box-shadow: none;
+}
+
+.rz-ck.is-on svg {
+  opacity: 1;
+}
+
+.rz-ck.is-on.is-locked {
+  background: #c98a7c;
+}
+
+.rz-ck.is-changed {
+  box-shadow: inset 0 0 0 1.5px #c2c3c4, 0 0 0 3px #f6d3c9;
+}
+
+.rz-ck.is-on.is-changed {
+  box-shadow: 0 0 0 3px #f6d3c9;
+}
+
+.rz-ck:disabled {
+  cursor: not-allowed;
+}
+
+.rz-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 28px;
+}
+
+.rz-foot__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rz-status {
+  font-size: 14px;
+}
+
+.rz-status--calm {
+  color: #4a4c4e;
+}
+
+.rz-status--warn {
+  color: #b53a22;
+}
+
+.rz-note {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #4a4c4e;
+}
+
+@media (max-width: 720px) {
+  .rz-roles {
+    border-right: 0;
+    border-bottom: 1px solid #ececec;
+  }
+
+  .rz-card__head,
+  .rz-detail__head,
+  .rz-foot,
+  .rz-form {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .rz-row {
+    padding: 0 16px;
+  }
+}
+
+/* iPad and phones: every control at least 40px to tap. */
+@media (pointer: coarse) {
+  .rz-ck {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+
+  .rz-colbtn {
+    min-height: 40px;
+    min-width: 40px;
+  }
+
+  .rz-link {
+    min-height: 40px;
+  }
+}

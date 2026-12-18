@@ -37,7 +37,7 @@ function getPageTitle(pathname: string, search: string): string {
   const map: Record<string, string> = {
     '/dashboard': 'Dashboard',
     '/users': 'Users',
-    '/roles': 'Roles & Permissions',
+    '/roles': 'Role & izin',
     '/menus': 'Menu Management',
     '/audit-logs': 'Audit Log',
     '/settings': 'App Settings',
