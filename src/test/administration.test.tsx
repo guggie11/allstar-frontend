@@ -114,7 +114,7 @@ describe('AdministrationPage', () => {
 
   it('switches panels on click', async () => {
     renderConsole()
-    await userEvent.click(screen.getByRole('tab', { name: /roles/i }))
+    await userEvent.click(screen.getByRole('tab', { name: /role & izin/i }))
     expect(screen.getByText('roles-panel')).toBeInTheDocument()
     expect(screen.queryByText('users-panel')).not.toBeInTheDocument()
   })
@@ -135,7 +135,7 @@ describe('AdministrationPage', () => {
     renderConsole()
 
     expect(screen.getAllByRole('tab')).toHaveLength(1)
-    expect(screen.queryByRole('tab', { name: /roles/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /role & izin/i })).not.toBeInTheDocument()
   })
 
   it('does not render a forbidden panel even when deep-linked', () => {

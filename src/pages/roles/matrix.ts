@@ -137,3 +137,60 @@ export function diffSelection(
   const removed = [...original].filter((slug) => !current.has(slug)).sort()
   return { added, removed, dirty: added.length > 0 || removed.length > 0 }
 }
+
+/**
+ * Toggle one cell the way an admin expects: any action also needs "view",
+ * so granting one grants view too, and taking view away clears the row.
+ * Extra (non-grid) permissions on the row are left alone.
+ */
+export function toggleWithView(
+  row: MatrixRow,
+  granted: Set<string>,
+  action: MatrixAction,
+): Set<string> {
+  const cell = row.cells[action]
+  if (!cell?.available || !cell.slug) return granted
+  const view = row.cells.read?.available ? row.cells.read.slug : null
+  const next = new Set(granted)
+  if (next.has(cell.slug)) {
+    if (action === 'read') rowSlugs(row).forEach((slug) => next.delete(slug))
+    else next.delete(cell.slug)
+  } else {
+    next.add(cell.slug)
+    if (view) next.add(view)
+  }
+  return next
+}
+
+/** Slugs a column offers across all rows. */
+function columnSlugs(rows: MatrixRow[], action: MatrixAction): string[] {
+  return rows
+    .map((row) => row.cells[action])
+    .filter((cell) => cell?.available && cell.slug)
+    .map((cell) => cell.slug as string)
+}
+
+export function columnFull(rows: MatrixRow[], granted: Set<string>, action: MatrixAction): boolean {
+  const slugs = columnSlugs(rows, action)
+  return slugs.length > 0 && slugs.every((slug) => granted.has(slug))
+}
+
+/**
+ * Grant an action on every row that offers it (with view, as above), or take
+ * it away everywhere when the whole column is already ticked.
+ */
+export function toggleColumn(
+  rows: MatrixRow[],
+  granted: Set<string>,
+  action: MatrixAction,
+): Set<string> {
+  const full = columnFull(rows, granted, action)
+  let next = new Set(granted)
+  rows.forEach((row) => {
+    const slug = row.cells[action]?.available ? row.cells[action].slug : null
+    if (!slug) return
+    if (next.has(slug) === !full) return
+    next = toggleWithView(row, next, action)
+  })
+  return next
+}
