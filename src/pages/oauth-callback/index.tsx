@@ -2,13 +2,26 @@ import { useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { useAuthStore } from '@/features/auth/store'
+import { postAuthDestination } from '@/features/auth/usePermission'
 import '@/shared/styles/brand.css'
 import '../login/login.css'
 
-/** Only an internal path ("/x"), never a protocol-relative one ("//evil.com"). */
+/**
+ * Only a same-origin internal path ("/x") is ever honoured, never one that
+ * would make the browser leave the app:
+ *  - "//evil.com" is protocol-relative (no scheme needed, browser treats it
+ *    as a new host).
+ *  - "/\evil.com" and "/\/evil" — a leading backslash right after the first
+ *    slash. Some browsers (notably older Chromium/WebKit paths and most
+ *    URL parsers) silently normalise a backslash to a forward slash, so
+ *    "/\evil.com" becomes "//evil.com" by the time it reaches the address
+ *    bar — the same open-redirect as the double-slash case, just spelled
+ *    differently.
+ */
 function safeNext(raw: string | null): string | null {
   if (!raw) return null
-  if (!raw.startsWith('/') || raw.startsWith('//')) return null
+  if (raw[0] !== '/') return null
+  if (raw[1] === '/' || raw[1] === '\\') return null
   return raw
 }
 
@@ -23,12 +36,16 @@ export function OAuthCallbackPage() {
   const [params] = useSearchParams()
   const isLoading = useAuthStore((s) => s.isLoading)
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
+  const user = useAuthStore((s) => s.user)
   const next = safeNext(params.get('next'))
 
   useEffect(() => {
     if (isLoading) return
-    void navigate(isAuthenticated ? next ?? '/dashboard' : '/login?oauth_error=failed', { replace: true })
-  }, [isLoading, isAuthenticated, next, navigate])
+    // No ?next= (plain "sign in with Google", not a registration hand-off):
+    // same rule as the password form — dashboard.read decides, or this
+    // parent/athlete account ends up at /forbidden instead of /daftar.
+    void navigate(isAuthenticated ? next ?? postAuthDestination(user) : '/login?oauth_error=failed', { replace: true })
+  }, [isLoading, isAuthenticated, next, user, navigate])
 
   return (
     <div className="lg">

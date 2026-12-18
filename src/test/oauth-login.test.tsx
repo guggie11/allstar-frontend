@@ -69,14 +69,27 @@ describe('Google sign-in errors on the login page', () => {
 })
 
 describe('Google sign-in callback', () => {
-  it('waits for the session from the cookie, then opens the dashboard', () => {
+  it('a staff user (dashboard.read) with no ?next= lands on /dashboard', () => {
     renderAt('/oauth/callback')
     expect(screen.getByRole('status')).toHaveTextContent('Menyelesaikan masuk dengan Google')
     expect(screen.getByTestId('where')).toHaveTextContent('/oauth/callback')
     act(() => {
-      useAuthStore.setState({ user: { id: 'u' } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
+      useAuthStore.setState({
+        user: { id: 'u', permissions: ['dashboard.read'] } as never,
+        accessToken: 't',
+        isAuthenticated: true,
+        isLoading: false,
+      })
     })
     expect(screen.getByTestId('where')).toHaveTextContent('/dashboard')
+  })
+
+  it('a parent/athlete (no dashboard.read) with no ?next= lands on /daftar, not /forbidden', () => {
+    renderAt('/oauth/callback')
+    act(() => {
+      useAuthStore.setState({ user: { id: 'u', permissions: [] } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
+    })
+    expect(screen.getByTestId('where')).toHaveTextContent('/daftar')
   })
 
   it('without a session it goes back to login with an error', () => {
@@ -89,15 +102,23 @@ describe('Google sign-in callback', () => {
   it('honours ?next= for an internal path (registration sending the user back to /daftar)', () => {
     renderAt('/oauth/callback?next=%2Fdaftar')
     act(() => {
-      useAuthStore.setState({ user: { id: 'u' } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
+      useAuthStore.setState({ user: { id: 'u', permissions: ['dashboard.read'] } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
     })
     expect(screen.getByTestId('where')).toHaveTextContent('/daftar')
   })
 
-  it('never honours a protocol-relative "next" (open-redirect guard)', () => {
-    renderAt('/oauth/callback?next=%2F%2Fevil.example.com')
+  // Open-redirect guard: every rejected shape falls back to the
+  // permission-based destination, never the raw value. A dashboard.read
+  // user isolates that from the permission fallback itself.
+  it.each([
+    ['protocol-relative (//)', '%2F%2Fevil.example.com'],
+    ['backslash host (/\\evil.com)', '%2F%5Cevil.com'],
+    ['backslash then slash (/\\/evil)', '%2F%5C%2Fevil'],
+    ['no leading slash (evil.com)', 'evil.com'],
+  ])('never honours a malicious "next": %s', (_label, encoded) => {
+    renderAt(`/oauth/callback?next=${encoded}`)
     act(() => {
-      useAuthStore.setState({ user: { id: 'u' } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
+      useAuthStore.setState({ user: { id: 'u', permissions: ['dashboard.read'] } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
     })
     expect(screen.getByTestId('where')).toHaveTextContent('/dashboard')
   })

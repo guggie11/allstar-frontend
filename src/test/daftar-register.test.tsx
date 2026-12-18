@@ -192,5 +192,81 @@ describe('Daftar — self registration, manual account', () => {
     expect(await screen.findByRole('heading', { name: /Halo, Budi/ })).toBeInTheDocument()
     expect(screen.getByText('Menunggu konfirmasi')).toBeInTheDocument()
   }, 20000)
+
+  it('a11y: failed Akun submit marks the field invalid, links the message, and focuses it', async () => {
+    const user = userEvent.setup()
+    renderAt('/daftar')
+    await user.click(await screen.findByRole('button', { name: /Saya mendaftar untuk diri sendiri/ }))
+
+    const submitAkun = await screen.findByRole('button', { name: 'Buat akun & lanjut' })
+    await user.click(submitAkun)
+
+    const nameInput = screen.getByLabelText(/^Nama lengkap/)
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true')
+    expect(nameInput).toHaveAttribute('aria-describedby', 'daftar-akun-nama-error')
+    expect(document.getElementById('daftar-akun-nama-error')).toHaveTextContent('Isi nama lengkap.')
+    expect(nameInput).toHaveFocus()
+  })
+
+  it('a11y: failed "Lihat ringkasan" focuses the consent alert (error not tied to a field)', async () => {
+    const user = userEvent.setup()
+    renderAt('/daftar')
+    await user.click(await screen.findByRole('button', { name: /Saya mendaftar untuk diri sendiri/ }))
+    await user.type(screen.getByLabelText(/^Nama lengkap/), 'Budi Santoso')
+    await user.type(screen.getByLabelText(/^Nomor handphone/), '081234567890')
+    await user.type(screen.getByLabelText(/^Email/), 'budi2@example.com')
+    await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
+    await user.click(screen.getByRole('button', { name: 'Buat akun & lanjut' }))
+
+    await screen.findByRole('heading', { name: 'Data diri atlet' })
+    await user.type(screen.getByLabelText(/^Nama lengkap/), 'Budi Santoso')
+    await user.type(screen.getByLabelText(/^Tanggal lahir/), '2000-01-01')
+    await user.selectOptions(screen.getByLabelText(/^Jenis kelamin/), 'L')
+    await user.click(screen.getByRole('radio', { name: /Reguler Weekend/ }))
+    await user.type(screen.getByLabelText(/^Nama kontak darurat/), 'Ayah Budi')
+    await user.type(screen.getByLabelText(/^Nomor telepon/), '081200000000')
+    await user.click(screen.getByRole('button', { name: 'Simpan & lanjut' }))
+
+    await screen.findByRole('heading', { name: 'Persetujuan' })
+    await user.click(screen.getByRole('button', { name: 'Lihat ringkasan →' }))
+    const alert = await screen.findByRole('alert', { name: '' })
+    expect(alert).toHaveTextContent('Centang ketiga persetujuan wajib untuk melanjutkan.')
+    expect(alert).toHaveFocus()
+  })
+
+  it('rejects an age above the server MAX_AGE (70) and accepts the boundary', async () => {
+    const user = userEvent.setup()
+    const thisYear = new Date().getFullYear()
+    renderAt('/daftar')
+    await user.click(await screen.findByRole('button', { name: /Saya mendaftar untuk diri sendiri/ }))
+    await user.type(screen.getByLabelText(/^Nama lengkap/), 'Sepuh Tua')
+    await user.type(screen.getByLabelText(/^Nomor handphone/), '081234567890')
+    await user.type(screen.getByLabelText(/^Email/), 'sepuh@example.com')
+    await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
+    await user.click(screen.getByRole('button', { name: 'Buat akun & lanjut' }))
+
+    await screen.findByRole('heading', { name: 'Data diri atlet' })
+    await user.type(screen.getByLabelText(/^Nama lengkap/), 'Sepuh Tua')
+    const dob = screen.getByLabelText(/^Tanggal lahir/)
+    await user.type(dob, `${thisYear - 71}-01-01`) // 71 years old — over MAX_AGE
+    await user.selectOptions(screen.getByLabelText(/^Jenis kelamin/), 'L')
+    await user.click(screen.getByRole('radio', { name: /Reguler Weekend/ }))
+    await user.type(screen.getByLabelText(/^Nama kontak darurat/), 'Kontak')
+    await user.type(screen.getByLabelText(/^Nomor telepon/), '081200000000')
+    const saveKid = screen.getByRole('button', { name: 'Simpan & lanjut' })
+    await user.click(saveKid)
+    expect(await screen.findByText('Usia maksimal 70 tahun.')).toBeInTheDocument()
+
+    await user.clear(dob)
+    await user.type(dob, `${thisYear - 70}-01-01`) // exactly 70 — the boundary itself is allowed
+    await user.click(saveKid)
+    expect(await screen.findByRole('heading', { name: 'Persetujuan' })).toBeInTheDocument()
+  })
+
+  it('does not show the no_account wording on /daftar (server only sends it to /login)', async () => {
+    renderAt('/daftar?google=1&oauth_error=no_account')
+    await screen.findByRole('heading', { name: /Buat akun/ })
+    expect(screen.queryByText(/Akun Google ini belum terdaftar/)).not.toBeInTheDocument()
+  })
 })
 

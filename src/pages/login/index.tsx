@@ -6,7 +6,7 @@ import { Loader2 } from 'lucide-react'
 import axios from 'axios'
 import { useLogin } from '@/features/auth/queries'
 import { oauthErrorMessage } from '@/features/auth/oauth-errors'
-import { evaluatePermission } from '@/features/auth/usePermission'
+import { postAuthDestination } from '@/features/auth/usePermission'
 import { useGoogleSignupDetails } from '@/features/registration/queries'
 import { initials } from '@/features/registration/validation'
 import type { ApiErrorBody } from '@/shared/api/types'
@@ -118,7 +118,7 @@ export function LoginPage() {
       // Parents/athletes have no dashboard access: the staff console would
       // just bounce them to /forbidden, so send them straight to their own
       // registration instead.
-      const next = evaluatePermission(data.user, 'dashboard.read') ? '/dashboard' : '/daftar'
+      const next = postAuthDestination(data.user)
       void navigate(next)
     } catch (err) {
       if (axios.isAxiosError(err)) {

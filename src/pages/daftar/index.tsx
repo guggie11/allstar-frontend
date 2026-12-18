@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 import { Loader2 } from 'lucide-react'
@@ -95,6 +95,16 @@ function fromServer(a: AthleteOut): AthleteDraftForm {
 
 function athleteMeta(a: AthleteOut): string {
   return `${a.age} th · ${ageCategory(a.age).split(' (')[0]} · ${a.program_name}`
+}
+
+/**
+ * After a failed submit, move keyboard/screen-reader focus to the first
+ * invalid control instead of leaving it on the submit button — the inline
+ * error text alone isn't announced until the user tabs into that field.
+ */
+function focusFirstError(fields: Array<{ err: string; ref: React.RefObject<HTMLElement | null> }>) {
+  const first = fields.find((f) => f.err)
+  first?.ref.current?.focus()
 }
 
 /** Header: logo + optional stepper, matches rg-top from the design. */
@@ -270,6 +280,20 @@ export function DaftarPage() {
   const [cur, setCur] = useState<AthleteDraftForm | null>(null)
   const [returnTo, setReturnTo] = useState<Stage | null>(null)
 
+  // Refs for a11y focus management: after a failed submit, focus moves to
+  // the first invalid control (see focusFirstError).
+  const akunNameRef = useRef<HTMLInputElement>(null)
+  const akunPhoneRef = useRef<HTMLInputElement>(null)
+  const akunEmailRef = useRef<HTMLInputElement>(null)
+  const akunPwRef = useRef<HTMLInputElement>(null)
+  const kidNameRef = useRef<HTMLInputElement>(null)
+  const kidDobRef = useRef<HTMLInputElement>(null)
+  const kidSexRef = useRef<HTMLSelectElement>(null)
+  const kidClubRef = useRef<HTMLInputElement>(null)
+  const kidEcNameRef = useRef<HTMLInputElement>(null)
+  const kidEcWaRef = useRef<HTMLInputElement>(null)
+  const kidProgramRef = useRef<HTMLDivElement>(null)
+
   // Persetujuan
   const [consents, setConsents] = useState({ aturan: false, risiko: false, data: false, media: false })
 
@@ -286,7 +310,13 @@ export function DaftarPage() {
   const submitRegistration = useSubmitRegistration()
 
   const oauthErrorCode = params.get('oauth_error')
-  const oauthMessage = oauthErrorMessage(oauthErrorCode)
+  // 'no_account' is never sent here by the server (allstar-backend only adds
+  // it to /login?oauth_error=…, see oauth_callback's `_page()`): a real
+  // Google sign-up redirects straight to /daftar?google=1, ticket already
+  // set. The code is only reachable on this page via a hand-crafted URL, so
+  // showing its wording ("...lanjutkan pendaftaran lewat halaman Daftar")
+  // while already on /daftar would be confusing dead-flow text.
+  const oauthMessage = oauthErrorCode === 'no_account' ? null : oauthErrorMessage(oauthErrorCode)
 
   // Entry routing: a signed-in account with a registration already in
   // progress lands on the right step instead of "pilih".
@@ -333,6 +363,12 @@ export function DaftarPage() {
     e.preventDefault()
     if (nameErr || phoneErr || emailErr || pwErr) {
       setTried(true)
+      focusFirstError([
+        { err: nameErr, ref: akunNameRef },
+        { err: phoneErr, ref: akunPhoneRef },
+        { err: emailErr, ref: akunEmailRef },
+        { err: pwErr, ref: akunPwRef },
+      ])
       return
     }
     setFormError('')
@@ -358,6 +394,10 @@ export function DaftarPage() {
     e.preventDefault()
     if (nameErr || phoneErr) {
       setTried(true)
+      focusFirstError([
+        { err: nameErr, ref: akunNameRef },
+        { err: phoneErr, ref: akunPhoneRef },
+      ])
       return
     }
     setFormError('')
@@ -398,8 +438,8 @@ export function DaftarPage() {
           ? 'Usia anak maksimal 17 tahun untuk pendaftaran lewat orang tua.'
           : kind === 'self' && ca < 18
             ? 'Atlet di bawah 18 tahun didaftarkan oleh orang tua.'
-            : ca > 100
-              ? 'Periksa lagi tanggal lahir.'
+            : kind === 'self' && ca > 70
+              ? 'Usia maksimal 70 tahun.'
               : ''
   const sexErr = !c.sex ? 'Pilih jenis kelamin.' : ''
   const clubErr = c.exp === 'club' && !c.club.trim() ? 'Sebutkan nama klubnya.' : ''
@@ -413,6 +453,15 @@ export function DaftarPage() {
     e.preventDefault()
     if (kidNameErr || dobErr || sexErr || clubErr || ecNameErr || ecWaErr || programErr) {
       setTried(true)
+      focusFirstError([
+        { err: kidNameErr, ref: kidNameRef },
+        { err: dobErr, ref: kidDobRef },
+        { err: sexErr, ref: kidSexRef },
+        { err: clubErr, ref: kidClubRef },
+        { err: ecNameErr, ref: kidEcNameRef },
+        { err: ecWaErr, ref: kidEcWaRef },
+        { err: programErr, ref: kidProgramRef },
+      ])
       return
     }
     setFormError('')
@@ -605,18 +654,22 @@ export function DaftarPage() {
                       </span>
                     </div>
                   )}
-                  <label className="rg-lbl">
+                  <label className="rg-lbl" htmlFor="daftar-akun-nama">
                     Nama lengkap
                     <input
+                      id="daftar-akun-nama"
+                      ref={akunNameRef}
                       className="rg-fld"
                       type="text"
                       autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
+                      aria-invalid={akunShown && !!nameErr}
+                      aria-describedby={akunShown && nameErr ? 'daftar-akun-nama-error' : undefined}
                       style={{ borderColor: akunShown && nameErr ? '#c0402a' : '#dcdddd' }}
                     />
                     {via === 'google' && <span className="rg-hint">Diambil dari Google. Ubah kalau di Google tertulis nama panggilan.</span>}
-                    <span className="rg-err">{akunShown ? nameErr : ''}</span>
+                    <span id="daftar-akun-nama-error" className="rg-err" aria-live="polite">{akunShown ? nameErr : ''}</span>
                   </label>
                   {kind === 'parent' && (
                     <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
@@ -645,12 +698,15 @@ export function DaftarPage() {
                     <label className="rg-lbl" htmlFor="rg-wa">Nomor handphone</label>
                     <input
                       id="rg-wa"
+                      ref={akunPhoneRef}
                       className="rg-fld"
                       type="tel"
                       autoComplete="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="08xx xxxx xxxx"
+                      aria-invalid={akunShown && !!phoneErr}
+                      aria-describedby={akunShown && phoneErr ? 'daftar-akun-telp-error' : undefined}
                       style={{ borderColor: akunShown && phoneErr ? '#c0402a' : '#dcdddd' }}
                     />
                     <span className="rg-hint">
@@ -658,34 +714,42 @@ export function DaftarPage() {
                         ? 'Google tidak memberikan nomor handphone, jadi isi di sini. Nomor ini dipakai admin dan coach untuk menghubungi soal sesi coba, jadwal, dan iuran.'
                         : 'Dipakai admin dan coach untuk menghubungi soal sesi coba, jadwal, dan iuran.'}
                     </span>
-                    <span className="rg-err">{akunShown ? phoneErr : ''}</span>
+                    <span id="daftar-akun-telp-error" className="rg-err" aria-live="polite">{akunShown ? phoneErr : ''}</span>
                   </div>
                   {via === 'manual' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                      <label className="rg-lbl">
+                      <label className="rg-lbl" htmlFor="daftar-akun-email">
                         Email
                         <input
+                          id="daftar-akun-email"
+                          ref={akunEmailRef}
                           className="rg-fld"
                           type="email"
                           autoComplete="email"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="nama@email.com"
+                          aria-invalid={akunShown && !!emailErr}
+                          aria-describedby={akunShown && emailErr ? 'daftar-akun-email-error' : undefined}
                           style={{ borderColor: akunShown && emailErr ? '#c0402a' : '#dcdddd' }}
                         />
                         <span className="rg-hint">Kami kirim tautan verifikasi ke email ini.</span>
-                        <span className="rg-err">{akunShown ? emailErr : ''}</span>
+                        <span id="daftar-akun-email-error" className="rg-err" aria-live="polite">{akunShown ? emailErr : ''}</span>
                       </label>
-                      <label className="rg-lbl">
+                      <label className="rg-lbl" htmlFor="daftar-akun-sandi">
                         Kata sandi
                         <span style={{ position: 'relative', display: 'block' }}>
                           <input
+                            id="daftar-akun-sandi"
+                            ref={akunPwRef}
                             className="rg-fld"
                             type={showPw ? 'text' : 'password'}
                             autoComplete="new-password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="Minimal 8 karakter"
+                            aria-invalid={akunShown && !!pwErr}
+                            aria-describedby={akunShown && pwErr ? 'daftar-akun-sandi-error' : undefined}
                             style={{ paddingRight: 90, borderColor: akunShown && pwErr ? '#c0402a' : '#dcdddd' }}
                           />
                           <button
@@ -697,7 +761,7 @@ export function DaftarPage() {
                             {showPw ? 'Sembunyi' : 'Lihat'}
                           </button>
                         </span>
-                        <span className="rg-err">{akunShown ? pwErr : ''}</span>
+                        <span id="daftar-akun-sandi-error" className="rg-err" aria-live="polite">{akunShown ? pwErr : ''}</span>
                       </label>
                     </div>
                   )}
@@ -772,25 +836,55 @@ export function DaftarPage() {
                     <section className="rg-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                       <h2 className="rg-h3">Data diri</h2>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                        <label className="rg-lbl">
+                        <label className="rg-lbl" htmlFor="daftar-anak-nama">
                           Nama lengkap
-                          <input className="rg-fld" type="text" value={cur.name} onChange={(e) => setCur({ ...c, name: e.target.value })} placeholder="Sesuai akta lahir" style={{ borderColor: kidTried && kidNameErr ? '#c0402a' : '#dcdddd' }} />
-                          <span className="rg-err">{kidTried ? kidNameErr : ''}</span>
+                          <input
+                            id="daftar-anak-nama"
+                            ref={kidNameRef}
+                            className="rg-fld"
+                            type="text"
+                            value={cur.name}
+                            onChange={(e) => setCur({ ...c, name: e.target.value })}
+                            placeholder="Sesuai akta lahir"
+                            aria-invalid={kidTried && !!kidNameErr}
+                            aria-describedby={kidTried && kidNameErr ? 'daftar-anak-nama-error' : undefined}
+                            style={{ borderColor: kidTried && kidNameErr ? '#c0402a' : '#dcdddd' }}
+                          />
+                          <span id="daftar-anak-nama-error" className="rg-err" aria-live="polite">{kidTried ? kidNameErr : ''}</span>
                         </label>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                          <label className="rg-lbl" style={{ flex: '1 1 170px' }}>
+                          <label className="rg-lbl" htmlFor="daftar-anak-dob" style={{ flex: '1 1 170px' }}>
                             Tanggal lahir
-                            <input className="rg-fld" type="date" value={cur.dob} onChange={(e) => setCur({ ...c, dob: e.target.value })} style={{ borderColor: kidTried && dobErr ? '#c0402a' : '#dcdddd' }} />
-                            <span className="rg-err">{kidTried ? dobErr : ''}</span>
+                            <input
+                              id="daftar-anak-dob"
+                              ref={kidDobRef}
+                              className="rg-fld"
+                              type="date"
+                              value={cur.dob}
+                              onChange={(e) => setCur({ ...c, dob: e.target.value })}
+                              aria-invalid={kidTried && !!dobErr}
+                              aria-describedby={kidTried && dobErr ? 'daftar-anak-dob-error' : undefined}
+                              style={{ borderColor: kidTried && dobErr ? '#c0402a' : '#dcdddd' }}
+                            />
+                            <span id="daftar-anak-dob-error" className="rg-err" aria-live="polite">{kidTried ? dobErr : ''}</span>
                           </label>
-                          <label className="rg-lbl" style={{ flex: '1 1 150px' }}>
+                          <label className="rg-lbl" htmlFor="daftar-anak-sex" style={{ flex: '1 1 150px' }}>
                             Jenis kelamin
-                            <select className="rg-fld" value={cur.sex} onChange={(e) => setCur({ ...c, sex: e.target.value as 'L' | 'P' | '' })} style={{ borderColor: kidTried && sexErr ? '#c0402a' : '#dcdddd' }}>
+                            <select
+                              id="daftar-anak-sex"
+                              ref={kidSexRef}
+                              className="rg-fld"
+                              value={cur.sex}
+                              onChange={(e) => setCur({ ...c, sex: e.target.value as 'L' | 'P' | '' })}
+                              aria-invalid={kidTried && !!sexErr}
+                              aria-describedby={kidTried && sexErr ? 'daftar-anak-sex-error' : undefined}
+                              style={{ borderColor: kidTried && sexErr ? '#c0402a' : '#dcdddd' }}
+                            >
                               <option value="">Pilih</option>
                               <option value="L">Laki-laki</option>
                               <option value="P">Perempuan</option>
                             </select>
-                            <span className="rg-err">{kidTried ? sexErr : ''}</span>
+                            <span id="daftar-anak-sex-error" className="rg-err" aria-live="polite">{kidTried ? sexErr : ''}</span>
                           </label>
                         </div>
                         {ca !== null && ca >= 0 && (
@@ -814,10 +908,20 @@ export function DaftarPage() {
                         ))}
                       </div>
                       {cur.exp === 'club' && (
-                        <label className="rg-lbl">
+                        <label className="rg-lbl" htmlFor="daftar-anak-klub">
                           Nama klub sebelumnya
-                          <input className="rg-fld" type="text" value={cur.club} onChange={(e) => setCur({ ...c, club: e.target.value })} style={{ borderColor: kidTried && clubErr ? '#c0402a' : '#dcdddd' }} />
-                          <span className="rg-err">{kidTried ? clubErr : ''}</span>
+                          <input
+                            id="daftar-anak-klub"
+                            ref={kidClubRef}
+                            className="rg-fld"
+                            type="text"
+                            value={cur.club}
+                            onChange={(e) => setCur({ ...c, club: e.target.value })}
+                            aria-invalid={kidTried && !!clubErr}
+                            aria-describedby={kidTried && clubErr ? 'daftar-anak-klub-error' : undefined}
+                            style={{ borderColor: kidTried && clubErr ? '#c0402a' : '#dcdddd' }}
+                          />
+                          <span id="daftar-anak-klub-error" className="rg-err" aria-live="polite">{kidTried ? clubErr : ''}</span>
                         </label>
                       )}
                     </section>
@@ -867,15 +971,36 @@ export function DaftarPage() {
                         )}
                         {ecNeeded && (
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                            <label className="rg-lbl" style={{ flex: '1 1 220px' }}>
+                            <label className="rg-lbl" htmlFor="daftar-anak-ecnama" style={{ flex: '1 1 220px' }}>
                               Nama kontak darurat
-                              <input className="rg-fld" type="text" value={cur.ecName} onChange={(e) => setCur({ ...c, ecName: e.target.value })} style={{ borderColor: kidTried && ecNameErr ? '#c0402a' : '#dcdddd' }} />
-                              <span className="rg-err">{kidTried ? ecNameErr : ''}</span>
+                              <input
+                                id="daftar-anak-ecnama"
+                                ref={kidEcNameRef}
+                                className="rg-fld"
+                                type="text"
+                                value={cur.ecName}
+                                onChange={(e) => setCur({ ...c, ecName: e.target.value })}
+                                aria-invalid={kidTried && !!ecNameErr}
+                                aria-describedby={kidTried && ecNameErr ? 'daftar-anak-ecnama-error' : undefined}
+                                style={{ borderColor: kidTried && ecNameErr ? '#c0402a' : '#dcdddd' }}
+                              />
+                              <span id="daftar-anak-ecnama-error" className="rg-err" aria-live="polite">{kidTried ? ecNameErr : ''}</span>
                             </label>
-                            <label className="rg-lbl" style={{ flex: '1 1 200px' }}>
+                            <label className="rg-lbl" htmlFor="daftar-anak-ectelp" style={{ flex: '1 1 200px' }}>
                               Nomor telepon
-                              <input className="rg-fld" type="tel" value={cur.ecWa} onChange={(e) => setCur({ ...c, ecWa: e.target.value })} placeholder="08xx" style={{ borderColor: kidTried && ecWaErr ? '#c0402a' : '#dcdddd' }} />
-                              <span className="rg-err">{kidTried ? ecWaErr : ''}</span>
+                              <input
+                                id="daftar-anak-ectelp"
+                                ref={kidEcWaRef}
+                                className="rg-fld"
+                                type="tel"
+                                value={cur.ecWa}
+                                onChange={(e) => setCur({ ...c, ecWa: e.target.value })}
+                                placeholder="08xx"
+                                aria-invalid={kidTried && !!ecWaErr}
+                                aria-describedby={kidTried && ecWaErr ? 'daftar-anak-ectelp-error' : undefined}
+                                style={{ borderColor: kidTried && ecWaErr ? '#c0402a' : '#dcdddd' }}
+                              />
+                              <span id="daftar-anak-ectelp-error" className="rg-err" aria-live="polite">{kidTried ? ecWaErr : ''}</span>
                             </label>
                           </div>
                         )}
@@ -884,7 +1009,15 @@ export function DaftarPage() {
 
                     <section className="rg-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                       <h2 className="rg-h3">Minat program</h2>
-                      <div role="radiogroup" aria-label="Program" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 8 }}>
+                      <div
+                        ref={kidProgramRef}
+                        role="radiogroup"
+                        aria-label="Program"
+                        tabIndex={-1}
+                        aria-invalid={kidTried && !!programErr}
+                        aria-describedby={kidTried && programErr ? 'daftar-anak-program-error' : undefined}
+                        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 8 }}
+                      >
                         {(programsQuery.data ?? []).map((p) => (
                           <label key={p.id} className="rg-opt" style={{ border: `1.5px solid ${cur.program === p.id ? '#1b1c1e' : '#e2e3e3'}` }}>
                             <input type="radio" name="prog" checked={cur.program === p.id} onChange={() => setCur({ ...c, program: p.id })} style={{ width: 18, height: 18, margin: '1px 0 0', accentColor: '#1b1c1e' }} />
@@ -895,7 +1028,7 @@ export function DaftarPage() {
                           </label>
                         ))}
                       </div>
-                      <span className="rg-err">{kidTried ? programErr : ''}</span>
+                      <span id="daftar-anak-program-error" className="rg-err" aria-live="polite">{kidTried ? programErr : ''}</span>
                       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', background: '#f4f4f4', borderRadius: 12, padding: '12px 14px', fontSize: 13, lineHeight: 1.5, color: '#4a4c4e' }}>
                         <span>
                           <b style={{ color: '#1b1c1e' }}>Level tidak perlu dipilih.</b> Coach menentukan level awal (Swift, Canopus, atau Sirius) setelah sesi coba, supaya {kind === 'parent' ? 'anak' : 'kamu'} tidak masuk kelas yang terlalu tinggi atau terlalu rendah.
@@ -1080,6 +1213,10 @@ function SetujuStep({
   ]
   const names2 = names.length <= 1 ? names[0] ?? '—' : names.slice(0, -1).join(', ') + ' dan ' + names[names.length - 1]
   const missing = tried && !(consents.aturan && consents.risiko && consents.data)
+  const missingAlertRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (missing) missingAlertRef.current?.focus()
+  }, [missing])
   return (
     <form onSubmit={onSubmit} noValidate style={{ maxWidth: 720, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1087,7 +1224,11 @@ function SetujuStep({
         <h1 className="rg-h1" style={{ fontSize: 34 }}>Persetujuan</h1>
         <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: '#6c6e70' }}>Berlaku untuk {names2}.</p>
       </div>
-      {missing && <div role="alert" style={{ background: '#fdece8', color: '#a2321d', borderRadius: 12, padding: '12px 14px', fontSize: 13 }}>Centang ketiga persetujuan wajib untuk melanjutkan.</div>}
+      {missing && (
+        <div ref={missingAlertRef} role="alert" tabIndex={-1} style={{ background: '#fdece8', color: '#a2321d', borderRadius: 12, padding: '12px 14px', fontSize: 13 }}>
+          Centang ketiga persetujuan wajib untuk melanjutkan.
+        </div>
+      )}
       <div className="rg-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <h2 className="rg-h3">Wajib</h2>
@@ -1161,6 +1302,10 @@ function RingkasStep({
 }) {
   const draftAthletes = me.athletes.filter((a) => a.status === 'draft')
   const needVerify = !me.email_verified
+  const blockedAlertRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (tried && needVerify) blockedAlertRef.current?.focus()
+  }, [tried, needVerify])
   return (
     <div style={{ maxWidth: 1040, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -1225,7 +1370,11 @@ function RingkasStep({
             <span>Publikasi foto/video: {consents.media ? 'diizinkan' : 'tidak diizinkan'}</span>
           </div>
           {formError && <div role="alert" style={{ background: '#fdece8', color: '#a2321d', borderRadius: 10, padding: '10px 12px', fontSize: 12 }}>{formError}</div>}
-          {tried && needVerify && <div role="alert" style={{ background: '#fdece8', color: '#a2321d', borderRadius: 10, padding: '10px 12px', fontSize: 12 }}>Verifikasi email dulu sebelum mengirim.</div>}
+          {tried && needVerify && (
+            <div ref={blockedAlertRef} role="alert" tabIndex={-1} style={{ background: '#fdece8', color: '#a2321d', borderRadius: 10, padding: '10px 12px', fontSize: 12 }}>
+              Verifikasi email dulu sebelum mengirim.
+            </div>
+          )}
           <button type="button" className="rg-btn" style={{ background: '#d8452a', color: '#ffffff' }} disabled={submitting || !draftAthletes.length} onClick={onSubmit}>
             {submitting && <Loader2 className="h-4 w-4 animate-spin" style={{ marginRight: 8 }} />}
             {draftAthletes.length > 1 ? `Kirim pendaftaran ${draftAthletes.length} ${kind === 'parent' ? 'anak' : 'atlet'}` : 'Kirim pendaftaran'}

@@ -32,6 +32,19 @@ export function usePermission(slug: string): boolean {
 }
 
 /**
+ * Where a freshly authenticated user lands next.
+ *
+ * Staff accounts hold `dashboard.read`; parents and athletes never do, so
+ * sending them to /dashboard would just bounce them straight to /forbidden.
+ * Shared by the login form and the OAuth callback (src/pages/login,
+ * src/pages/oauth-callback) so the rule can't drift between the two entry
+ * points into the app.
+ */
+export function postAuthDestination(user: unknown): string {
+  return evaluatePermission(user, 'dashboard.read') ? '/dashboard' : '/daftar'
+}
+
+/**
  * Shape a /auth/me payload for the auth store.
  *
  * Copying only id/name/email/status silently dropped `roles` and
