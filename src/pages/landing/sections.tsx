@@ -20,7 +20,7 @@ export function Partners() {
 
 export function About() {
   return (
-    <section id="tentang" className="lp-about">
+    <section id="tentang" className="lp-about" aria-labelledby="tentang-heading">
       <div className="lp-about__text">
         <div className="lp-about__kicker">
           <span className="lp-label">01</span>
@@ -29,7 +29,7 @@ export function About() {
             LEBIH DARI SEKADAR SKATING
           </span>
         </div>
-        <h2 className="lp-display">
+        <h2 id="tentang-heading" className="lp-display">
           MELATIH NYALI
           <br />
           DI <span className="lp-muted">SETIAP</span>
@@ -85,8 +85,8 @@ function PhotoTile({
 
 export function Progress() {
   return (
-    <section id="progres" className="lp-block">
-      <SectionHead no="02" title="PROGRES MURID" />
+    <section id="progres" className="lp-block" aria-labelledby="progres-heading">
+      <SectionHead no="02" title="PROGRES MURID" id="progres-heading" />
       <div className="lp-grid-3">
         <div className="lp-card lp-progress-stat">
           <div className="lp-card__kicker">
@@ -124,10 +124,10 @@ export function Progress() {
 
 export function Coach() {
   return (
-    <section id="coach" className="lp-block">
+    <section id="coach" className="lp-block" aria-labelledby="coach-heading">
       <div className="lp-split-head">
         <div>
-          <SectionHead no="03" title="JAJARAN COACH" />
+          <SectionHead no="03" title="JAJARAN COACH" id="coach-heading" />
           <p className="lp-display lp-section-lead">
             PELATIH yang <span className="lp-accent">berpengalaman</span>
           </p>
@@ -188,10 +188,10 @@ export function Coach() {
 
 export function Facilities() {
   return (
-    <section id="fasilitas" className="lp-block">
+    <section id="fasilitas" className="lp-block" aria-labelledby="fasilitas-heading">
       <div className="lp-split-head">
         <div>
-          <SectionHead no="04" title="FASILITAS & SISTEM" />
+          <SectionHead no="04" title="FASILITAS & SISTEM" id="fasilitas-heading" />
           <p className="lp-display lp-section-lead">
             Fasilitas lengkap, <span className="lp-accent">progres terpantau</span>
           </p>

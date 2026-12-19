@@ -102,7 +102,7 @@ function HeroMain() {
           LIHAT PROGRAM
         </a>
       </div>
-      <dl className="lp-stats lp-enter lp-enter--4" style={{ gridTemplateColumns: `repeat(${stats.length}, 160px)` }}>
+      <dl className="lp-stats lp-enter lp-enter--4">
         {stats.map((s) => (
           <div key={s.label}>
             <dt>{s.value}</dt>

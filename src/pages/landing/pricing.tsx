@@ -44,10 +44,10 @@ function ScheduleCardView({ s }: { s: (typeof schedules)[number] }) {
 
 export function Schedule() {
   return (
-    <section id="jadwal" className="lp-block">
+    <section id="jadwal" className="lp-block" aria-labelledby="jadwal-heading">
       <div className="lp-split-head">
         <div>
-          <SectionHead no="06" title="JADWAL LATIHAN" />
+          <SectionHead no="06" title="JADWAL LATIHAN" id="jadwal-heading" />
           <h3 className="lp-display lp-h3">
             PILIH HARI,
             <br />
@@ -116,7 +116,7 @@ function PlanCard({ plan }: { plan: (typeof plans)[number] }) {
  */
 export function Pricing() {
   return (
-    <section id="paket" className="lp-pricing">
+    <section id="paket" className="lp-pricing" aria-labelledby="paket-heading">
       <img
         className="lp-pricing__bg"
         src="/landing/paket-bg-350.webp"
@@ -128,7 +128,7 @@ export function Pricing() {
       <div className="lp-pricing__shade" aria-hidden="true" />
       <div className="lp-split-head lp-pricing__content">
         <div>
-          <SectionHead no="07" title="PAKET LATIHAN" />
+          <SectionHead no="07" title="PAKET LATIHAN" id="paket-heading" />
           <h3 className="lp-display lp-h3">
             PILIH KELAS
             <br />
@@ -149,9 +149,9 @@ export function Pricing() {
 
 export function Join() {
   return (
-    <section id="kontak" className="lp-join">
+    <section id="kontak" className="lp-join" aria-labelledby="kontak-heading">
       <div>
-        <SectionHead no="08" title="GABUNG" />
+        <SectionHead no="08" title="GABUNG" id="kontak-heading" />
         <h3 className="lp-display">
           AYO MELUNCUR
           <br />

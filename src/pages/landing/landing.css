@@ -316,8 +316,8 @@ html:has(.lp) {
 }
 .lp-stats {
   margin: 24px 0 0;
-  width: max-content;
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   row-gap: 8px;
   max-width: 640px;
   border-top: 1px solid var(--line-dark);

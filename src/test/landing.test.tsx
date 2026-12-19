@@ -43,6 +43,17 @@ describe('LandingPage', () => {
     expect([...container.querySelectorAll('.lp-plan li')].filter((li) => /8 sesi per bulan/i.test(li.textContent ?? ''))).toHaveLength(2)
   })
 
+  it('lays out the stats grid in CSS, not an inline fixed-px column template (clips at 390px otherwise)', () => {
+    const { container } = renderLanding()
+    const stats = container.querySelector('.lp-stats') as HTMLElement
+    // The grid must size itself from the stylesheet (auto-fit/minmax), so it
+    // can never force a fixed total width wider than its hidden-overflow
+    // ancestor (.lp-hero) at narrow viewports. A hardcoded `repeat(N, 160px)`
+    // inline style previously clipped the last stat(s) off-screen at 390px.
+    expect(stats.getAttribute('style') ?? '').not.toMatch(/grid-template-columns/)
+    expect(stats.style.gridTemplateColumns).toBe('')
+  })
+
   it('shows the mitra row as the design mockup (6 placeholder boxes)', () => {
     const { container } = renderLanding()
     expect(container.querySelector('[aria-label="Mitra"]')).not.toBeNull()
@@ -222,6 +233,31 @@ describe('LandingPage', () => {
     renderLanding()
     const year = new Date().getFullYear()
     expect(screen.getByText(new RegExp(`© ${year} ALLSTAR AKADEMI`))).toBeInTheDocument()
+  })
+
+  it('labels every section with a visible heading via aria-labelledby pointing to that heading', () => {
+    const { container } = renderLanding()
+    const sections: [string, string][] = [
+      ['tentang', 'MELATIH NYALI'],
+      ['progres', 'PROGRES MURID'],
+      ['coach', 'JAJARAN COACH'],
+      ['fasilitas', 'FASILITAS & SISTEM'],
+      ['jadwal', 'JADWAL LATIHAN'],
+      ['paket', 'PAKET LATIHAN'],
+      ['kontak', 'GABUNG'],
+    ]
+    for (const [id, text] of sections) {
+      const section = container.querySelector(`#${id}`)!
+      const labelledby = section.getAttribute('aria-labelledby')
+      expect(labelledby, id).toBeTruthy()
+      const heading = container.querySelector(`#${labelledby}`)
+      expect(heading, `${id} -> #${labelledby}`).not.toBeNull()
+      expect(heading!.textContent, id).toContain(text)
+    }
+    // Testimonials (no static id on the <section>) already wires its own
+    // heading; keep it as the reference pattern.
+    const testi = document.getElementById('lp-testimoni')!
+    expect(testi.closest('section')).toHaveAttribute('aria-labelledby', 'lp-testimoni')
   })
 })
 

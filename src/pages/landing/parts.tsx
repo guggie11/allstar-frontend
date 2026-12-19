@@ -66,11 +66,11 @@ export function PinIcon() {
 }
 
 /** Label bernomor di atas judul bagian: "02  PROGRES MURID  ——". */
-export function SectionHead({ no, title }: { no: string; title: string }) {
+export function SectionHead({ no, title, id }: { no: string; title: string; id?: string }) {
   return (
     <div className="lp-section-head">
       <span className="lp-label">{no}</span>
-      <h2>{title}</h2>
+      <h2 id={id}>{title}</h2>
       <span className="lp-rule" aria-hidden="true" />
     </div>
   )
