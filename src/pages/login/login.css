@@ -434,11 +434,15 @@ html:has(.au) {
   }
 }
 
-/* Target sentuh ≥44px pada perangkat layar sentuh. */
+/* Target sentuh ≥44px pada perangkat layar sentuh. Catatan penyimpangan:
+ * desain memakai tinggi tab 42px (sama di semua ukuran); di sini dinaikkan
+ * ke 44px khusus pointer:coarse supaya target sentuh tetap terpenuhi tanpa
+ * mengubah tampilan di layar non-sentuh (mouse/trackpad). */
 @media (pointer: coarse) {
   .au-forgot-link,
   .au-pw-toggle,
-  .au-back {
+  .au-back,
+  .au-tab {
     min-height: 44px;
   }
 }
