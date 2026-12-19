@@ -11,6 +11,13 @@ html:has(.au) {
   background: #e9eaea;
   color: #1b1c1e;
   font-family: Geist, Helvetica, Arial, sans-serif;
+  /* Desain tidak menyatakan line-height di elemen manapun (judul, label,
+   * tombol) — ia bergantung pada nilai bawaan peramban (~1.2), bukan reset
+   * global aplikasi `html, body { line-height: 1.5 }` (src/app/index.css).
+   * Tanpa ini, judul dua baris seperti "Selamat datang kembali" melebar
+   * jauh melebihi jarak baris desain. Elemen yang memang butuh line-height
+   * lain (paragraf hero, alert, status) tetap pakai nilainya sendiri. */
+  line-height: 1.2;
   display: flex;
   flex-wrap: wrap;
   padding: 16px;
@@ -78,6 +85,12 @@ html:has(.au) {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  /* Lantai jarak minimum antara blok logo dan blok judul/jadwal: tanpa ini,
+   * saat kontennya lebih tinggi dari min-height (umum di layar sempit),
+   * panel menciut pas konten dan justify-content:space-between tidak lagi
+   * punya ruang kosong untuk dibagi — logo dan judul jadi bersentuhan.
+   * gap menjamin jarak itu sementara tetap membiarkan panel tumbuh. */
+  gap: 24px;
   padding: 28px;
   box-sizing: border-box;
 }
@@ -231,9 +244,11 @@ html:has(.au) {
 }
 .au-pw-row {
   display: flex;
+  align-items: center;
   justify-content: space-between;
 }
 .au-forgot-link {
+  position: relative; /* titik acuan untuk area sentuh ::after */
   border: 0;
   background: none;
   padding: 0;
@@ -254,7 +269,12 @@ html:has(.au) {
 .au-pw-toggle {
   position: absolute;
   right: 6px;
-  top: 6px;
+  /* top:50%+translateY(-50%) agar tetap center vertikal di input berapa
+   * pun tinggi tombolnya (termasuk saat pointer:coarse menaikkan tinggi
+   * demi target sentuh) — top tetap (angka pasti) akan salah pusat begitu
+   * tingginya berubah. */
+  top: 50%;
+  transform: translateY(-50%);
   height: 36px;
   padding: 0 12px;
   border: 0;
@@ -442,10 +462,19 @@ html:has(.au) {
  * ke 44px khusus pointer:coarse supaya target sentuh tetap terpenuhi tanpa
  * mengubah tampilan di layar non-sentuh (mouse/trackpad). */
 @media (pointer: coarse) {
-  .au-forgot-link,
   .au-pw-toggle,
   .au-back,
   .au-tab {
     min-height: 44px;
+  }
+  /* "Lupa kata sandi?" duduk sebaris dengan label "Kata sandi": menaikkan
+   * min-height elemen itu sendiri (seperti kontrol lain di atas) membuat
+   * baris jadi tinggi dan menyisakan celah besar sebelum isian sandi.
+   * Area sentuh ditambah lewat ::after yang diposisikan absolut (tidak
+   * ikut alur tata letak) sehingga teks & jarak baris tetap seperti desain. */
+  .au-forgot-link::after {
+    content: '';
+    position: absolute;
+    inset: -14px -8px;
   }
 }
