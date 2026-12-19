@@ -3,8 +3,8 @@ import { useThemeStore } from '@/shared/config/theme'
 import '@/shared/styles/brand.css'
 import './landing.css'
 import { Hero, MobileMenu } from './hero'
-import { Footer, Join, Pricing } from './pricing'
-import { About, Partners, Progress, Testimonials } from './sections'
+import { Footer, Join, Pricing, Schedule } from './pricing'
+import { About, Coach, Facilities, Partners, Progress, Testimonials } from './sections'
 
 const TITLE = 'ALLSTAR Akademi Inline Skate · Kelas inline skate anak sampai dewasa'
 
@@ -49,7 +49,10 @@ export function LandingPage() {
           <Partners />
           <About />
           <Progress />
+          <Coach />
+          <Facilities />
           <Testimonials />
+          <Schedule />
           <Pricing />
           <Join />
         </main>

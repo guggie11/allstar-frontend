@@ -1,7 +1,7 @@
 import { useEffect, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
-import { contact, contactHref, headCoach, navLinks, stats } from './content'
-import { ArrowRight, ArrowUpRight, CloseIcon, MenuIcon, PlayIcon } from './parts'
+import { headCoach, navLinks, stats } from './content'
+import { ArrowRight, ArrowUpRight, CloseIcon, MenuIcon } from './parts'
 
 export function MobileMenu({ onClose }: { onClose: (returnFocus: boolean) => void }) {
   useEffect(() => {
@@ -28,9 +28,6 @@ export function MobileMenu({ onClose }: { onClose: (returnFocus: boolean) => voi
           </a>
         ))}
       </nav>
-      <Link to="/login" className="lp-btn lp-btn--ghost">
-        MASUK ANGGOTA
-      </Link>
     </div>
   )
 }
@@ -54,9 +51,6 @@ export function Header({ menuOpen, onOpenMenu, menuButtonRef }: MenuProps) {
           </a>
         ))}
       </nav>
-      <Link to="/login" className="lp-btn lp-btn--ghost lp-header__login">
-        MASUK
-      </Link>
       <button
         ref={menuButtonRef}
         type="button"
@@ -73,6 +67,7 @@ export function Header({ menuOpen, onOpenMenu, menuButtonRef }: MenuProps) {
 }
 
 function HeroMain() {
+  const visibleStats = stats.filter((s) => s.value !== null)
   return (
     <div className="lp-hero__main">
       <div className="lp-eyebrow lp-label lp-enter lp-enter--2">
@@ -92,18 +87,18 @@ function HeroMain() {
         Pelatih berpengalaman, kurikulum bertahap, dan suasana latihan yang aman, untuk membantu anak sampai dewasa meluncur lebih percaya diri.
       </p>
       <div className="lp-actions lp-enter lp-enter--3">
-        <a href="#kontak" className="lp-btn lp-btn--accent lp-btn--pill">
+        <Link to="/daftar" className="lp-btn lp-btn--accent lp-btn--pill">
           DAFTAR SEKARANG
           <span className="lp-btn__circle" aria-hidden="true">
             <ArrowRight width={14} />
           </span>
-        </a>
+        </Link>
         <a href="#paket" className="lp-btn lp-btn--ghost">
           LIHAT PROGRAM
         </a>
       </div>
-      <dl className="lp-stats lp-enter lp-enter--4">
-        {stats.map((s) => (
+      <dl className="lp-stats lp-enter lp-enter--4" style={{ gridTemplateColumns: `repeat(${visibleStats.length}, 160px)` }}>
+        {visibleStats.map((s) => (
           <div key={s.label}>
             <dt>{s.value}</dt>
             <dd>{s.label}</dd>
@@ -117,32 +112,14 @@ function HeroMain() {
 function HeroSide() {
   return (
     <div className="lp-hero__side lp-enter lp-enter--4">
-      <a href={contact.instagram} target="_blank" rel="noopener noreferrer" className="lp-film-card" aria-label="Tonton video latihan murid di Instagram">
-        <div className="lp-frame">
-          <img src="/landing/murid-barisan-290.webp" alt="Barisan murid berdiri dengan sepatu inline skate" width={290} height={218} loading="lazy" />
-          <span className="lp-play" aria-hidden="true">
-            <PlayIcon />
-          </span>
-        </div>
-        <div className="lp-film-card__foot">
-          <span>
-            MURID NYATA
-            <br />
-            PROGRES NYATA
-          </span>
-          <ArrowUpRight />
-        </div>
-      </a>
-      <a href={contactHref} target="_blank" rel="noopener noreferrer" className="lp-coach-card">
-        <span className="lp-coach-card__avatar" aria-hidden="true">
-          {headCoach.initials}
+      <a href="#kontak" className="lp-coach-promo">
+        <img className="lp-coach-promo__avatar" src="/landing/coach-kresna-avatar-160.webp" alt={headCoach.avatarAlt} width={56} height={56} />
+        <span className="lp-coach-promo__text">
+          <span className="lp-coach-promo__small">Ayo latihan bareng</span>
+          <span className="lp-coach-promo__name">{headCoach.name}</span>
+          <span className="lp-coach-promo__small">{headCoach.role}</span>
         </span>
-        <span className="lp-coach-card__text">
-          <span className="lp-coach-card__small">Ayo latihan bareng</span>
-          <span className="lp-coach-card__name">{headCoach.name}</span>
-          <span className="lp-coach-card__small">{headCoach.role}</span>
-        </span>
-        <span className="lp-coach-card__go" aria-hidden="true">
+        <span className="lp-coach-promo__go" aria-hidden="true">
           <ArrowUpRight />
         </span>
       </a>
@@ -156,12 +133,12 @@ export function Hero(props: MenuProps) {
     <div id="beranda" className="lp-hero">
       <img
         className="lp-hero__photo"
-        src="/landing/hero-skater-1200.webp"
-        srcSet="/landing/hero-skater-800.webp 800w, /landing/hero-skater-1200.webp 1200w"
+        src="/landing/hero-landing-1200.webp"
+        srcSet="/landing/hero-landing-700.webp 700w, /landing/hero-landing-1200.webp 1200w"
         sizes="100vw"
-        alt="Skater muda meluncur rendah dengan satu kaki terangkat di depan gedung kaca"
+        alt="Atlet Allstar berjersey hitam meluncur rendah dengan satu kaki terangkat di depan gedung kaca"
         width={1200}
-        height={800}
+        height={799}
         fetchPriority="high"
       />
       <div className="lp-hero__shade" aria-hidden="true" />

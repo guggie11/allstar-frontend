@@ -1,107 +1,210 @@
 /**
  * Isi landing page ALLSTAR Akademi Inline Skate.
+ * Sumber: allstar-design pages/Main.dc.html (commit 60ea7c2).
  *
- * PROTOTYPE: nilai bertanda `// CONTOH` adalah isian sementara (angka, nama,
- * harga, testimoni, mitra, lokasi). Ganti dengan data asli klub sebelum
- * landing page dipromosikan. Tautan yang kosong ('') tidak ditampilkan.
+ * Nilai bertanda `// BELUM ADA: ...` adalah data yang belum tersedia di desain
+ * (ditandai dengan placeholder berkurung siku `[...]`). Item bernilai `null`
+ * sengaja tidak ditampilkan di halaman; isi nanti saat datanya ada.
  */
 
 export const contact = {
   instagram: 'https://instagram.com/allstarinlineskate',
-  // Diisi nomor WhatsApp admin (format wa.me, mis. https://wa.me/62812...).
+  // BELUM ADA: nomor WhatsApp admin (format wa.me, mis. https://wa.me/62812...).
   // Selama kosong, tombol kontak mengarah ke Instagram.
   whatsapp: '',
   tiktok: '',
   youtube: '',
-  /** Lokasi dan jadwal latihan. */
-  schedule: 'Lapangan Banteng, Jakarta Pusat · Sabtu & Minggu, 07.00–09.00', // CONTOH
+  // BELUM ADA: nomor telepon klub untuk tautan "TELEPON" di footer.
+  telepon: '',
+  schedule: 'LUCKY SQUARE LT. 5, BANDUNG · PARKIR P2 TRANS STUDIO MALL',
 }
 
-/** Tujuan tombol daftar/hubungi: WhatsApp bila ada, selain itu Instagram. */
+/** Tujuan tombol "hubungi": WhatsApp bila ada, selain itu Instagram. */
 export const contactHref = contact.whatsapp || contact.instagram
 
-export const stats = [
-  { value: '350+', label: 'Murid terlatih' }, // CONTOH
-  { value: '8+', label: 'Tahun pengalaman' }, // CONTOH
-  { value: '12', label: 'Pelatih' }, // CONTOH
-  { value: '92%', label: 'Murid naik level' }, // CONTOH
+/** Statistik hero. value null = disembunyikan (datanya belum ada). */
+export const stats: { value: string | null; label: string }[] = [
+  { value: null, label: 'Murid terlatih' }, // BELUM ADA: jumlah murid terlatih
+  { value: '5+', label: 'Tahun pengalaman' },
+  { value: '5', label: 'Pelatih' },
+  { value: null, label: 'Murid naik level' }, // BELUM ADA: persentase murid naik level
 ]
 
 export const headCoach = {
-  name: 'Coach Raka Pratama', // CONTOH
-  initials: 'RP',
-  role: 'Pelatih Kepala Allstar',
+  name: 'Kresnadea Saraga',
+  role: 'Head Coach Allstar',
+  avatarAlt: 'Kresnadea Saraga, head coach Allstar',
 }
 
-export const partners = [
-  'Roda Sport', // CONTOH
-  'Arena Gerak', // CONTOH
-  'Kinetic Wheels', // CONTOH
-  'Juara Cup', // CONTOH
-  'Satu Langkah Kids', // CONTOH
-  'Lintas Kota', // CONTOH
+/** Mitra: desain belum menyertakan logo asli, hanya kotak placeholder "LOGO MITRA". */
+export const partners = Array.from({ length: 6 }, () => 'LOGO MITRA') // BELUM ADA: logo mitra sebenarnya
+
+export const trainingYears = '5 tahun'
+export const foundedNote = 'Berdiri sejak tahun 2021'
+
+export const satisfaction = '93%'
+
+/**
+ * Testimoni murid/orang tua: desain menyiapkan dua kartu kutipan dengan
+ * placeholder rating/kutipan/nama, jadi disembunyikan sampai datanya ada.
+ */
+export const testimonials: { rating: string; quote: string; name: string; detail: string }[] = [
+  // BELUM ADA: testimoni murid asli (rating, kutipan, nama) — dua kartu di
+  // desain masih placeholder [RATING]/5, [Kutipan…], [NAMA MURID]/[NAMA ORANG TUA].
 ]
 
-export const trainingHours = '12K+' // CONTOH
-export const satisfaction = '96%' // CONTOH
+export interface Coach {
+  name: string
+  role: string
+  desc: string
+  levels: string
+  photo: string
+  alt: string
+}
 
-export const testimonials = [
+/**
+ * Jajaran coach. Di desain, nama tampil dan foto beberapa coach tidak cocok
+ * (mis. foto coach-sandri.jpg berlabel "Vicky"). Atas konfirmasi pemilik,
+ * nama tampil di sini mengikuti berkas foto masing-masing; urutan kartu,
+ * jabatan, deskripsi, dan level tetap persis desain.
+ */
+export const coaches: Coach[] = [
   {
-    rating: '5.0', // CONTOH
-    quote:
-      'Awalnya takut jatuh terus. Sekarang sudah berani meluncur sendiri dan belajar berhenti dengan benar. Coach-nya sabar banget.', // CONTOH
-    name: 'Nadia, 9 tahun', // CONTOH
-    initials: 'N',
-    detail: 'Kelas Pemula',
+    name: 'Sandri',
+    role: 'Coach · Freestyle Slide',
+    desc: 'Membangun kontrol cone, ritme kaki, dan keseimbangan satu kaki sampai trik slalom terasa mengalir.',
+    levels: 'CANOPUS 1–3',
+    photo: 'coach-sandri',
+    alt: 'Coach Sandri, memberi salam tiga jari, memakai jersey Allstar',
   },
   {
-    rating: '4.9', // CONTOH
-    quote:
-      'Anak saya jadi lebih percaya diri, bukan cuma saat skating. Laporan progresnya rutin, jadi kami tahu apa yang sedang dilatih.', // CONTOH
-    name: 'Ibu Rina', // CONTOH
-    initials: 'R',
-    detail: 'Orang tua murid Kelas Anak',
+    name: 'Vicky',
+    role: 'Coach · Classic Slalom',
+    desc: 'Melatih kecepatan dan ketepatan footwork dengan catatan waktu, untuk atlet yang mulai serius ikut lomba.',
+    levels: 'CANOPUS 3 · SIRIUS',
+    photo: 'coach-vicky',
+    alt: 'Coach Vicky, berdiri menatap kamera, memakai jersey Allstar',
+  },
+  {
+    name: 'Dani',
+    role: 'Coach · Kelas Pemula',
+    desc: 'Mendampingi murid baru dan anak-anak: cara jatuh yang aman, meluncur, berbelok, dan berhenti.',
+    levels: 'SWIFT',
+    photo: 'coach-dani',
+    alt: 'Coach Dani, tersenyum sambil membentuk hati dengan jari, memakai jersey Allstar',
+  },
+  {
+    name: 'Helmi',
+    role: 'Coach · Kelas Pemula',
+    desc: 'Mengajarkan slide dan pengereman lanjutan secara bertahap, dengan pelindung lengkap di setiap sesi.',
+    levels: 'CANOPUS · SIRIUS',
+    photo: 'coach-helmi',
+    alt: 'Coach Helmi, bersedekap memakai topi, memakai jersey Allstar',
   },
 ]
 
-export type Period = 'bulan' | 'sesi'
+export interface Facility {
+  label: string
+  title: string
+  desc: string
+}
+
+export const facilities: Facility[] = [
+  { label: 'ARENA LATIHAN', title: 'Lucky Square Lt. 5, Bandung', desc: 'Kelas weekend dan weekday di satu tempat.' },
+  { label: 'LATIHAN BERSAMA', title: 'Parkir P2 Trans Studio Mall', desc: 'Sesi gabungan semua kelas setiap Rabu malam.' },
+  { label: 'PERLENGKAPAN', title: 'Cone, rintangan slalom & timing', desc: 'Untuk latihan slalom, battle slide, dan speed.' },
+  { label: 'PINJAMAN PEMULA', title: 'Sepatu & pelindung', desc: 'Tersedia untuk kelas percobaan, jadi tidak perlu beli dulu.' },
+]
+
+export const systemFeatures = [
+  'Progres per materi kurikulum, dari belajar sampai mahir',
+  'Kehadiran, catatan, dan penilaian dari coach',
+  'Syarat dan kemajuan menuju level berikutnya',
+  'Jadwal latihan dan status iuran dalam satu akun',
+]
+
+export interface ScheduleCard {
+  tag: string
+  tagStyle: 'solid' | 'outline' | 'accent'
+  period: string
+  location: string
+  rows: { label: string; time: string }[]
+  note: string
+  mapsHref: string
+  dark?: boolean
+  bigTime?: { day: string; time: string }
+}
+
+export const schedules: ScheduleCard[] = [
+  {
+    tag: 'KELAS WEEKEND',
+    tagStyle: 'solid',
+    period: 'SABTU & MINGGU',
+    location: 'Lucky Square Lt. 5, Bandung',
+    rows: [
+      { label: 'Swift', time: '10.00–12.00' },
+      { label: 'Canopus & Sirius', time: '10.00–14.00' },
+    ],
+    note: '',
+    mapsHref: 'https://www.google.com/maps/search/?api=1&query=Lucky+Square+Bandung',
+  },
+  {
+    tag: 'KELAS WEEKDAY',
+    tagStyle: 'outline',
+    period: 'SENIN & KAMIS',
+    location: 'Lucky Square Lt. 5, Bandung',
+    rows: [{ label: 'Swift (beginner)', time: '' }],
+    note: 'Cocok untuk murid yang ingin latihan sepulang sekolah atau kerja.',
+    mapsHref: 'https://www.google.com/maps/search/?api=1&query=Lucky+Square+Bandung',
+  },
+  {
+    tag: 'SEMUA KELAS',
+    tagStyle: 'accent',
+    period: 'LATIHAN BERSAMA',
+    location: 'Parkir P2 Trans Studio Mall',
+    rows: [],
+    note: 'Semua kelas, Swift, Canopus, Sirius, weekday dan weekend, berlatih bersama di satu tempat.',
+    mapsHref: 'https://www.google.com/maps/search/?api=1&query=Parkir+P2+Trans+Studio+Mall+Bandung',
+    dark: true,
+    bigTime: { day: 'RABU', time: '18.30–20.30' },
+  },
+]
 
 export interface Plan {
   eyebrow: string
   name: string
-  price: Record<Period, string>
+  price: string
   features: string[]
   featured?: boolean
+  cta: string
 }
 
+/**
+ * Paket latihan. Baris "[JUMLAH] sesi per bulan" di desain dihapus (brief
+ * §Isi 1): jumlah sesi belum ditentukan.
+ */
 export const plans: Plan[] = [
   {
     eyebrow: 'UNTUK YANG BARU MULAI',
     name: 'KELAS PEMULA',
-    price: { bulan: '450.000', sesi: '65.000' }, // CONTOH
-    features: [
-      'Teknik berdiri, meluncur, dan berhenti',
-      'Cara jatuh yang aman',
-      '8 sesi per bulan', // CONTOH
-    ],
+    price: '350.000',
+    features: ['Teknik berdiri, meluncur, dan berhenti', 'Cara jatuh yang aman'],
+    cta: 'PILIH PAKET',
   },
   {
     eyebrow: 'PALING DIMINATI',
-    name: 'KELAS REGULER',
-    price: { bulan: '650.000', sesi: '60.000' }, // CONTOH
-    features: [
-      'Kontrol, tikungan, dan crossover',
-      'Pilihan jalur speed atau slalom',
-      'Laporan progres berkala',
-      '12 sesi per bulan', // CONTOH
-    ],
+    name: 'KELAS BEGINNER-ELITE-PRO',
+    price: '450.000',
+    features: ['Kontrol, tikungan, dan crossover', 'Pilihan jalur speed atau slalom', 'Laporan progres berkala'],
     featured: true,
+    cta: 'PILIH PAKET',
   },
   {
     eyebrow: 'PENDAMPINGAN PENUH',
     name: 'LATIHAN PRIVAT',
-    price: { bulan: '1.200.000', sesi: '325.000' }, // CONTOH
+    price: 'Call us',
     features: ['Satu murid, satu pelatih', 'Target latihan pribadi', 'Persiapan lomba', 'Jadwal fleksibel'],
+    cta: 'Call us',
   },
 ]
 
@@ -110,6 +213,9 @@ export const navLinks = [
   { href: '#tentang', label: 'TENTANG' },
   { href: '#paket', label: 'PROGRAM' },
   { href: '#progres', label: 'PROGRES MURID' },
+  { href: '#coach', label: 'COACH' },
+  { href: '#fasilitas', label: 'FASILITAS' },
+  { href: '#jadwal', label: 'JADWAL' },
   { href: '#kontak', label: 'KONTAK' },
 ]
 
@@ -117,5 +223,5 @@ export const socialLinks = [
   { label: 'INSTAGRAM', href: contact.instagram },
   { label: 'TIKTOK', href: contact.tiktok },
   { label: 'YOUTUBE', href: contact.youtube },
-  { label: 'WHATSAPP', href: contact.whatsapp },
+  { label: 'TELEPON', href: contact.telepon ? `tel:${contact.telepon}` : '' },
 ].filter((l) => l.href !== '')
