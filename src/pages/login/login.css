@@ -17,7 +17,9 @@ html:has(.au) {
   box-sizing: border-box;
   gap: 16px;
 }
-.au a {
+/* :where() keeps this at element weight, like the design's `a{color:inherit}`,
+   so link classes (.au-forgot-link, .au-note-link, .au-tab) keep their colour. */
+:where(.au) a {
   color: inherit;
 }
 .au a:focus-visible,
@@ -330,6 +332,7 @@ html:has(.au) {
   font-size: 14px;
   font-weight: 600;
   color: #b53a22;
+  text-decoration: underline;
 }
 .au-footer {
   margin: 0;
