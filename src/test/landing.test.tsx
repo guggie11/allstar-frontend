@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { LandingPage } from '@/pages/landing'
 import { useThemeStore } from '@/shared/config/theme'
-import { navLinks } from '@/pages/landing/content'
+import { contact, navLinks } from '@/pages/landing/content'
 
 function renderLanding() {
   return render(
@@ -31,16 +31,33 @@ describe('LandingPage', () => {
     expect(container.textContent).not.toMatch(/\[[^\]]*\]/)
   })
 
-  it('hides stats, testimonial quotes and plan session counts that have no real data yet', () => {
+  it('shows all four hero stats, two testimonial quotes and the per-month session count', () => {
     const { container } = renderLanding()
     const stats = within(container.querySelector('.lp-stats')!).getAllByRole('term')
-    expect(stats.map((dt) => dt.textContent)).toEqual(['5+', '5'])
-    expect(screen.queryByText('Murid terlatih')).toBeNull()
-    expect(screen.queryByText('Murid naik level')).toBeNull()
-    // Hanya satu kartu testimoni (kepuasan murid): dua kartu kutipan disembunyikan.
-    expect(container.querySelectorAll('.lp-quote')).toHaveLength(0)
+    expect(stats.map((dt) => dt.textContent)).toEqual(['150+', '5+', '5', '85%'])
+    expect(screen.getByText('Murid terlatih')).toBeInTheDocument()
+    expect(screen.getByText('Murid naik level')).toBeInTheDocument()
+    expect(container.querySelectorAll('.lp-quote')).toHaveLength(2)
     expect(screen.getByText('93%')).toBeInTheDocument()
-    expect(container.textContent).not.toMatch(/sesi per bulan/i)
+    expect(container.querySelectorAll('.lp-plan')).toHaveLength(3)
+    expect([...container.querySelectorAll('.lp-plan li')].filter((li) => /8 sesi per bulan/i.test(li.textContent ?? ''))).toHaveLength(2)
+  })
+
+  it('shows the mitra row as the design mockup (6 placeholder boxes)', () => {
+    const { container } = renderLanding()
+    expect(container.querySelector('[aria-label="Mitra"]')).not.toBeNull()
+    expect(screen.getAllByText('LOGO MITRA')).toHaveLength(6)
+  })
+
+  it('renders the video tile like the design but as a non-interactive element', () => {
+    const { container } = renderLanding()
+    const tile = container.querySelector('#video')!
+    expect(tile).not.toBeNull()
+    expect(tile.tagName).not.toBe('A')
+    expect(tile.tagName).not.toBe('BUTTON')
+    expect(tile).not.toHaveAttribute('href')
+    expect(tile).not.toHaveAttribute('role', 'button')
+    expect(within(tile as HTMLElement).getByText(/Murid Nyata/)).toBeInTheDocument()
   })
 
   it('shows a single static BULANAN price label, not a toggle with one button', () => {
@@ -52,6 +69,28 @@ describe('LandingPage', () => {
     expect(container.textContent).toMatch(/Rp\.350\.000/)
     expect(container.textContent).toMatch(/Rp\.450\.000/)
     expect(within(pricing).getAllByText('Call us')).toHaveLength(2)
+  })
+
+  it('renders the pricing background photo and shade behind the plan cards', () => {
+    const { container } = renderLanding()
+    const section = container.querySelector('#paket')!
+    const bg = section.querySelector('.lp-pricing__bg') as HTMLImageElement
+    expect(bg).not.toBeNull()
+    expect(bg.getAttribute('src')).toMatch(/paket-bg-350\.webp$/)
+    expect(section.querySelector('.lp-pricing__shade')).not.toBeNull()
+  })
+
+  it('sends the private plan "Call us" button to WhatsApp, not the contact anchor', () => {
+    const { container } = renderLanding()
+    const pricing = document.getElementById('paket')!
+    const ctas = within(pricing)
+      .getAllByText('Call us')
+      .map((el) => el.closest('a'))
+      .filter((a): a is HTMLAnchorElement => a !== null)
+    const button = ctas.find((a) => a.getAttribute('href') === contact.whatsapp)
+    expect(button).toBeDefined()
+    expect(button).toHaveAttribute('target', '_blank')
+    void container
   })
 
   it('shows each coach as one object with a name matching their own photo', () => {
@@ -81,6 +120,30 @@ describe('LandingPage', () => {
       expect(el.closest('a')).toHaveAttribute('href', '/daftar')
     }
     expect(screen.getByText('MASUK KE SISTEM').closest('a')).toHaveAttribute('href', '/login')
+  })
+
+  it('offers a MASUK button in the header (desktop) and at the end of the mobile menu, both to /login', async () => {
+    renderLanding()
+    const header = screen.getByRole('banner')
+    const headerMasuk = within(header).getByText('MASUK')
+    expect(headerMasuk.closest('a')).toHaveAttribute('href', '/login')
+
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Buka menu' }))
+    const dialog = screen.getByRole('dialog', { name: 'Menu' })
+    const menuMasuk = within(dialog).getByText('MASUK')
+    expect(menuMasuk.closest('a')).toHaveAttribute('href', '/login')
+  })
+
+  it('points "HUBUNGI KAMI" and the footer phone entry to the real WhatsApp number', () => {
+    const { container } = renderLanding()
+    const hubungi = screen.getByText('HUBUNGI KAMI').closest('a')
+    expect(hubungi).toHaveAttribute('href', contact.whatsapp)
+    expect(hubungi).toHaveAttribute('target', '_blank')
+
+    const footer = container.querySelector('.lp-footer')!
+    const phone = within(footer).getByText(contact.whatsappDisplay)
+    expect(phone.closest('a')).toHaveAttribute('href', contact.whatsapp)
   })
 
   it('keeps the privacy and terms links as plain static anchors, not router links', () => {

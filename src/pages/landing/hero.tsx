@@ -28,6 +28,9 @@ export function MobileMenu({ onClose }: { onClose: (returnFocus: boolean) => voi
           </a>
         ))}
       </nav>
+      <Link to="/login" className="lp-btn lp-btn--ghost">
+        MASUK
+      </Link>
     </div>
   )
 }
@@ -51,6 +54,9 @@ export function Header({ menuOpen, onOpenMenu, menuButtonRef }: MenuProps) {
           </a>
         ))}
       </nav>
+      <Link to="/login" className="lp-btn lp-btn--ghost lp-header__login">
+        MASUK
+      </Link>
       <button
         ref={menuButtonRef}
         type="button"
@@ -67,7 +73,6 @@ export function Header({ menuOpen, onOpenMenu, menuButtonRef }: MenuProps) {
 }
 
 function HeroMain() {
-  const visibleStats = stats.filter((s) => s.value !== null)
   return (
     <div className="lp-hero__main">
       <div className="lp-eyebrow lp-label lp-enter lp-enter--2">
@@ -97,8 +102,8 @@ function HeroMain() {
           LIHAT PROGRAM
         </a>
       </div>
-      <dl className="lp-stats lp-enter lp-enter--4" style={{ gridTemplateColumns: `repeat(${visibleStats.length}, 160px)` }}>
-        {visibleStats.map((s) => (
+      <dl className="lp-stats lp-enter lp-enter--4" style={{ gridTemplateColumns: `repeat(${stats.length}, 160px)` }}>
+        {stats.map((s) => (
           <div key={s.label}>
             <dt>{s.value}</dt>
             <dd>{s.label}</dd>

@@ -95,7 +95,13 @@ function PlanCard({ plan }: { plan: (typeof plans)[number] }) {
           </li>
         ))}
       </ul>
-      <a href="#kontak" className={`lp-btn ${plan.featured ? 'lp-btn--accent' : 'lp-btn--ghost'}`} aria-label={`Pilih paket ${plan.name.toLowerCase()}`}>
+      <a
+        href={plan.href ?? '#kontak'}
+        target={plan.external ? '_blank' : undefined}
+        rel={plan.external ? 'noopener noreferrer' : undefined}
+        className={`lp-btn ${plan.featured ? 'lp-btn--accent' : 'lp-btn--ghost'}`}
+        aria-label={`Pilih paket ${plan.name.toLowerCase()}`}
+      >
         {plan.cta}
       </a>
     </div>
@@ -111,7 +117,16 @@ function PlanCard({ plan }: { plan: (typeof plans)[number] }) {
 export function Pricing() {
   return (
     <section id="paket" className="lp-pricing">
-      <div className="lp-split-head">
+      <img
+        className="lp-pricing__bg"
+        src="/landing/paket-bg-350.webp"
+        alt=""
+        aria-hidden="true"
+        width={350}
+        height={525}
+      />
+      <div className="lp-pricing__shade" aria-hidden="true" />
+      <div className="lp-split-head lp-pricing__content">
         <div>
           <SectionHead no="07" title="PAKET LATIHAN" />
           <h3 className="lp-display lp-h3">
@@ -123,7 +138,7 @@ export function Pricing() {
         </div>
         <span className="lp-period-label lp-label">BULANAN</span>
       </div>
-      <div className="lp-grid-3">
+      <div className="lp-grid-3 lp-pricing__content">
         {plans.map((p) => (
           <PlanCard key={p.name} plan={p} />
         ))}
@@ -145,7 +160,7 @@ export function Join() {
         <p className="lp-join__where">{contact.schedule}</p>
       </div>
       <div className="lp-actions">
-        <a href={contact.instagram} target="_blank" rel="noopener noreferrer" className="lp-btn lp-btn--ink">
+        <a href={contact.whatsapp} target="_blank" rel="noopener noreferrer" className="lp-btn lp-btn--ink">
           HUBUNGI KAMI <ArrowRight />
         </a>
         <Link to="/daftar" className="lp-btn lp-btn--accent">

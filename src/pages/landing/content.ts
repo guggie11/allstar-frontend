@@ -2,32 +2,30 @@
  * Isi landing page ALLSTAR Akademi Inline Skate.
  * Sumber: allstar-design pages/Main.dc.html (commit 60ea7c2).
  *
- * Nilai bertanda `// BELUM ADA: ...` adalah data yang belum tersedia di desain
- * (ditandai dengan placeholder berkurung siku `[...]`). Item bernilai `null`
- * sengaja tidak ditampilkan di halaman; isi nanti saat datanya ada.
+ * Nilai bertanda `// CONTOH: ganti dengan data asli` adalah isian sementara
+ * (angka, kutipan, nama) — placeholder berkurung siku `[...]` di desain
+ * ditampilkan dengan angka/teks contoh yang masuk akal, bukan disembunyikan,
+ * supaya layout tetap seperti desain. Ganti dengan data asli saat tersedia.
  */
 
 export const contact = {
   instagram: 'https://instagram.com/allstarinlineskate',
-  // BELUM ADA: nomor WhatsApp admin (format wa.me, mis. https://wa.me/62812...).
-  // Selama kosong, tombol kontak mengarah ke Instagram.
-  whatsapp: '',
+  whatsapp: 'https://wa.me/6281224461907',
+  whatsappDisplay: '+62 812-2446-1907',
   tiktok: '',
   youtube: '',
-  // BELUM ADA: nomor telepon klub untuk tautan "TELEPON" di footer.
-  telepon: '',
   schedule: 'LUCKY SQUARE LT. 5, BANDUNG · PARKIR P2 TRANS STUDIO MALL',
 }
 
-/** Tujuan tombol "hubungi": WhatsApp bila ada, selain itu Instagram. */
-export const contactHref = contact.whatsapp || contact.instagram
+/** Tujuan tombol "hubungi": WhatsApp admin. */
+export const contactHref = contact.whatsapp
 
-/** Statistik hero. value null = disembunyikan (datanya belum ada). */
-export const stats: { value: string | null; label: string }[] = [
-  { value: null, label: 'Murid terlatih' }, // BELUM ADA: jumlah murid terlatih
+/** Statistik hero. */
+export const stats: { value: string; label: string }[] = [
+  { value: '150+', label: 'Murid terlatih' }, // CONTOH: ganti dengan data asli
   { value: '5+', label: 'Tahun pengalaman' },
   { value: '5', label: 'Pelatih' },
-  { value: null, label: 'Murid naik level' }, // BELUM ADA: persentase murid naik level
+  { value: '85%', label: 'Murid naik level' }, // CONTOH: ganti dengan data asli
 ]
 
 export const headCoach = {
@@ -36,8 +34,12 @@ export const headCoach = {
   avatarAlt: 'Kresnadea Saraga, head coach Allstar',
 }
 
-/** Mitra: desain belum menyertakan logo asli, hanya kotak placeholder "LOGO MITRA". */
-export const partners = Array.from({ length: 6 }, () => 'LOGO MITRA') // BELUM ADA: logo mitra sebenarnya
+/**
+ * Mitra: desain belum menyertakan logo asli, hanya kotak placeholder
+ * "LOGO MITRA" — ditampilkan apa adanya seperti desain (mockup), ganti tiap
+ * kotak dengan logo asli saat tersedia.
+ */
+export const partners = Array.from({ length: 6 }, () => 'LOGO MITRA') // CONTOH: ganti dengan logo mitra asli
 
 export const trainingYears = '5 tahun'
 export const foundedNote = 'Berdiri sejak tahun 2021'
@@ -45,12 +47,29 @@ export const foundedNote = 'Berdiri sejak tahun 2021'
 export const satisfaction = '93%'
 
 /**
- * Testimoni murid/orang tua: desain menyiapkan dua kartu kutipan dengan
- * placeholder rating/kutipan/nama, jadi disembunyikan sampai datanya ada.
+ * Video "Murid Nyata · Progres Nyata": desain menyiapkan kartu video tapi
+ * belum ada videonya. Tampilan kartu (ikon putar dsb.) dipertahankan persis
+ * desain, tapi dirender sebagai elemen statis (bukan tautan/tombol) supaya
+ * tombol putar yang tidak memutar apa pun tidak menyesatkan pengguna.
  */
+export const hasVideoPlaceholder = true // CONTOH: pasang video asli lalu ganti kartu ini jadi tautan
+
+/** Testimoni murid/orang tua. */
 export const testimonials: { rating: string; quote: string; name: string; detail: string }[] = [
-  // BELUM ADA: testimoni murid asli (rating, kutipan, nama) — dua kartu di
-  // desain masih placeholder [RATING]/5, [Kutipan…], [NAMA MURID]/[NAMA ORANG TUA].
+  {
+    rating: '5', // CONTOH: ganti dengan data asli
+    quote:
+      'Awalnya takut jatuh terus. Sekarang sudah berani meluncur sendiri dan belajar berhenti dengan benar. Coach-nya sabar banget.', // CONTOH: ganti dengan data asli
+    name: 'Nadia, 9 tahun', // CONTOH: ganti dengan data asli
+    detail: 'Kelas Pemula',
+  },
+  {
+    rating: '5', // CONTOH: ganti dengan data asli
+    quote:
+      'Anak saya jadi lebih percaya diri, bukan cuma saat skating. Laporan progresnya rutin, jadi kami tahu apa yang sedang dilatih.', // CONTOH: ganti dengan data asli
+    name: 'Ibu Rina', // CONTOH: ganti dengan data asli
+    detail: 'Orang tua murid Kelas Anak',
+  },
 ]
 
 export interface Coach {
@@ -177,25 +196,24 @@ export interface Plan {
   features: string[]
   featured?: boolean
   cta: string
+  /** Tujuan tombol; default '#kontak'. Latihan privat mengarah ke WhatsApp. */
+  href?: string
+  external?: boolean
 }
 
-/**
- * Paket latihan. Baris "[JUMLAH] sesi per bulan" di desain dihapus (brief
- * §Isi 1): jumlah sesi belum ditentukan.
- */
 export const plans: Plan[] = [
   {
     eyebrow: 'UNTUK YANG BARU MULAI',
     name: 'KELAS PEMULA',
     price: '350.000',
-    features: ['Teknik berdiri, meluncur, dan berhenti', 'Cara jatuh yang aman'],
+    features: ['Teknik berdiri, meluncur, dan berhenti', 'Cara jatuh yang aman', '8 sesi per bulan'], // CONTOH: ganti dengan data asli
     cta: 'PILIH PAKET',
   },
   {
     eyebrow: 'PALING DIMINATI',
     name: 'KELAS BEGINNER-ELITE-PRO',
     price: '450.000',
-    features: ['Kontrol, tikungan, dan crossover', 'Pilihan jalur speed atau slalom', 'Laporan progres berkala'],
+    features: ['Kontrol, tikungan, dan crossover', 'Pilihan jalur speed atau slalom', 'Laporan progres berkala', '8 sesi per bulan'], // CONTOH: ganti dengan data asli
     featured: true,
     cta: 'PILIH PAKET',
   },
@@ -205,6 +223,8 @@ export const plans: Plan[] = [
     price: 'Call us',
     features: ['Satu murid, satu pelatih', 'Target latihan pribadi', 'Persiapan lomba', 'Jadwal fleksibel'],
     cta: 'Call us',
+    href: contact.whatsapp,
+    external: true,
   },
 ]
 
@@ -223,5 +243,5 @@ export const socialLinks = [
   { label: 'INSTAGRAM', href: contact.instagram },
   { label: 'TIKTOK', href: contact.tiktok },
   { label: 'YOUTUBE', href: contact.youtube },
-  { label: 'TELEPON', href: contact.telepon ? `tel:${contact.telepon}` : '' },
+  { label: contact.whatsappDisplay, href: contact.whatsapp },
 ].filter((l) => l.href !== '')

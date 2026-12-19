@@ -1,14 +1,4 @@
-import {
-  coaches,
-  contact,
-  facilities,
-  foundedNote,
-  partners,
-  satisfaction,
-  systemFeatures,
-  testimonials,
-  trainingYears,
-} from './content'
+import { coaches, facilities, foundedNote, hasVideoPlaceholder, partners, satisfaction, systemFeatures, testimonials, trainingYears } from './content'
 import { Asterisk, PlayIcon, SectionHead } from './parts'
 
 export function Partners() {
@@ -305,19 +295,24 @@ export function Testimonials() {
         {testimonials.map((t) => (
           <Quote key={t.name} t={t} />
         ))}
-        <a id="video" href={contact.instagram} target="_blank" rel="noopener noreferrer" className="lp-video-tile" aria-label="Tonton video murid di Instagram">
-          <div className="lp-video-tile__bg" aria-hidden="true" />
-          <div className="lp-video-tile__over">
-            <span className="lp-play" aria-hidden="true">
-              <PlayIcon size={16} />
-            </span>
-            <span>
-              Murid Nyata
-              <br />
-              Progres Nyata
-            </span>
+        {hasVideoPlaceholder && (
+          // Belum ada video asli: kartu ditampilkan persis desain (ikon putar,
+          // teks) tapi sebagai elemen statis, bukan tautan/tombol yang bisa
+          // diklik — ikon putar yang tidak memutar apa pun akan menyesatkan.
+          <div id="video" className="lp-video-tile">
+            <div className="lp-video-tile__bg" aria-hidden="true" />
+            <div className="lp-video-tile__over">
+              <span className="lp-play" aria-hidden="true">
+                <PlayIcon size={16} />
+              </span>
+              <span>
+                Murid Nyata
+                <br />
+                Progres Nyata
+              </span>
+            </div>
           </div>
-        </a>
+        )}
       </div>
     </section>
   )
