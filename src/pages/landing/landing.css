@@ -1,5 +1,5 @@
 /* Landing page ALLSTAR Akademi Inline Skate.
- * Nilai diambil dari desain "Landing page Allstar Akademi Inline Skate" (kanvas 1440).
+ * Nilai diambil dari allstar-design pages/Main.dc.html (commit 60ea7c2, kanvas 1440).
  * Semua kelas berawalan .lp agar tidak bocor ke aplikasi. */
 
 html:has(.lp) {
@@ -13,6 +13,9 @@ html:has(.lp) {
 
 .lp a {
   color: inherit;
+}
+.lp a:hover {
+  color: var(--red-dark);
 }
 .lp a:focus-visible,
 .lp button:focus-visible {
@@ -90,6 +93,11 @@ html:has(.lp) {
   margin: 0;
   font-size: 14px;
   line-height: 22px;
+}
+.lp-section-lead {
+  font-size: clamp(40px, 5vw, 72px);
+  line-height: 0.9;
+  text-transform: uppercase;
 }
 
 /* ---------- tombol ---------- */
@@ -172,8 +180,8 @@ html:has(.lp) {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 55% 40%;
-  filter: grayscale(1) contrast(1.1);
+  object-position: 62% 35%;
+  filter: contrast(1.05);
 }
 .lp-hero__shade {
   position: absolute;
@@ -196,8 +204,9 @@ html:has(.lp) {
 }
 .lp-header {
   position: relative;
-  z-index: 3;
+  z-index: 4;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 24px;
   padding: 24px 40px;
@@ -247,19 +256,19 @@ html:has(.lp) {
 .lp-nav a[aria-current='true'] {
   color: var(--white);
 }
-.lp-header__login {
-  min-height: 44px;
-  padding: 10px 20px;
-}
 .lp-menu-btn {
-  display: none;
   width: 44px;
   height: 44px;
   border: 0;
   background: none;
   color: var(--white);
   cursor: pointer;
+  display: grid;
   place-items: center;
+}
+.lp-header__login {
+  min-height: 44px;
+  padding: 0 20px;
 }
 .lp-hero__body {
   position: relative;
@@ -290,7 +299,7 @@ html:has(.lp) {
   height: 10px;
 }
 .lp-hero h1 {
-  font-size: clamp(56px, 6.6vw, 96px);
+  font-size: clamp(44px, 6.6vw, 96px);
   line-height: 0.9;
   color: var(--white);
 }
@@ -308,17 +317,17 @@ html:has(.lp) {
 .lp-stats {
   margin: 24px 0 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  row-gap: 8px;
   max-width: 640px;
   border-top: 1px solid var(--line-dark);
 }
 .lp-stats > div {
-  padding: 16px 16px 0;
-  border-left: 1px solid var(--line-dark);
+  padding: 16px 16px 0 0;
 }
-.lp-stats > div:first-child {
-  padding-left: 0;
-  border-left: 0;
+.lp-stats > div:not(:first-child) {
+  padding-left: 16px;
+  border-left: 1px solid var(--line-dark);
 }
 .lp-stats dt {
   font-family: var(--display);
@@ -336,60 +345,10 @@ html:has(.lp) {
   max-width: 320px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 24px;
 }
-.lp-film-card {
-  display: block;
-  background: var(--paper);
-  color: var(--ink) !important;
-  padding: 8px;
-  text-decoration: none;
-  transition: transform 0.2s ease;
-}
-.lp-film-card:hover {
-  transform: translateY(-2px);
-}
-.lp-frame {
-  position: relative;
-  overflow: hidden;
-}
-.lp-frame img {
-  display: block;
-  width: 100%;
-  transition: transform 0.4s ease;
-}
-a:hover > .lp-frame img,
-a:hover .lp-frame img {
-  transform: scale(1.03);
-}
-.lp-film-card .lp-frame img {
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  filter: grayscale(1);
-}
-.lp-play {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  background: var(--white);
-  display: grid;
-  place-items: center;
-}
-.lp-film-card__foot {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  padding: 12px 4px 4px;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 800;
-}
-.lp-coach-card {
+.lp-coach-promo {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -400,39 +359,36 @@ a:hover .lp-frame img {
   text-decoration: none;
   transition: border-color 0.2s ease;
 }
-.lp-coach-card:hover {
+.lp-coach-promo:hover {
   border-color: var(--paper);
 }
-.lp-coach-card__avatar {
+.lp-coach-promo__avatar {
   width: 56px;
   height: 56px;
   flex: none;
-  background: var(--grey-700);
-  color: var(--paper);
-  display: grid;
-  place-items: center;
-  font-family: var(--display);
-  font-size: 22px;
+  display: block;
+  object-fit: cover;
+  background: var(--ink);
 }
-.lp-coach-card__text {
+.lp-coach-promo__text {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
-.lp-coach-card__small,
-.lp-coach-card__name {
-  display: block;
+.lp-coach-promo__small {
   font-size: 11px;
   line-height: 14px;
   color: var(--paper);
 }
-.lp-coach-card__name {
+.lp-coach-promo__name {
   margin-top: 4px;
   font-size: 14px;
   line-height: 18px;
   font-weight: 800;
   color: var(--white);
 }
-.lp-coach-card__go {
+.lp-coach-promo__go {
   width: 36px;
   height: 36px;
   flex: none;
@@ -440,6 +396,14 @@ a:hover .lp-frame img {
   color: var(--ink);
   display: grid;
   place-items: center;
+}
+.lp-play {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--white);
 }
 
 /* ---------- mitra ---------- */
@@ -460,14 +424,14 @@ a:hover .lp-frame img {
   letter-spacing: 0.08em;
 }
 .lp-partners ul {
-  flex: 1;
+  flex: 1 1 280px;
   min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 24px;
+  gap: 16px 24px;
 }
 .lp-partners li {
   height: 40px;
@@ -476,9 +440,9 @@ a:hover .lp-frame img {
   place-items: center;
   padding: 0 8px;
   text-align: center;
-  font-family: var(--display);
-  font-size: 15px;
-  letter-spacing: 0.04em;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  font-weight: 600;
   color: var(--grey-700);
 }
 
@@ -506,6 +470,9 @@ a:hover .lp-frame img {
 .lp-testi__intro {
   max-width: 26em;
 }
+.lp-coach__intro {
+  max-width: 380px;
+}
 .lp-tag {
   display: inline-flex;
   align-items: center;
@@ -514,7 +481,7 @@ a:hover .lp-frame img {
   background: var(--paper-200);
 }
 .lp-about h2.lp-display {
-  font-size: clamp(52px, 6vw, 88px);
+  font-size: clamp(40px, 6vw, 88px);
   line-height: 0.92;
 }
 .lp-about__lead {
@@ -560,11 +527,6 @@ a:hover .lp-frame img {
 .lp-grid-3 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
-}
-.lp-grid-4 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 16px;
 }
 .lp-card {
@@ -631,7 +593,7 @@ a:hover .lp-frame img {
   color: var(--white);
 }
 
-/* ---------- 03 testimoni ---------- */
+/* ---------- 03 coach ---------- */
 .lp-split-head {
   display: flex;
   flex-wrap: wrap;
@@ -647,6 +609,219 @@ a:hover .lp-frame img {
 .lp-h3 {
   font-size: clamp(40px, 4.4vw, 64px);
   line-height: 0.92;
+}
+.lp-coach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: stretch;
+}
+.lp-coach-head {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--ink);
+  color: var(--paper);
+}
+.lp-coach-head__photo {
+  flex: 0 1 320px;
+  height: 400px;
+  max-width: 100%;
+  display: block;
+  object-fit: cover;
+  background: var(--paper-200);
+}
+.lp-coach-head__body {
+  flex: 1 1 300px;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+}
+.lp-coach-head__badge {
+  align-self: flex-start;
+  padding: 6px 10px;
+}
+.lp-coach-head__info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lp-coach-head__info h3 {
+  font-size: clamp(44px, 6vw, 88px);
+  line-height: 0.9;
+  text-transform: uppercase;
+  color: var(--white);
+}
+.lp-coach-head__info p {
+  margin: 0;
+  max-width: 520px;
+  font-size: 15px;
+  line-height: 22px;
+}
+.lp-coach-head__levels {
+  color: #a9a59c;
+}
+.lp-coach-card {
+  flex: 1 1 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.lp-coach-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  background: var(--paper-200);
+}
+.lp-coach-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lp-coach-card__name {
+  font-size: 28px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.lp-coach-card__role {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 800;
+}
+.lp-coach-card__desc {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--grey-700);
+}
+.lp-coach-card__levels {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+}
+
+/* ---------- 04 fasilitas ---------- */
+.lp-facilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: stretch;
+}
+.lp-facility-grid {
+  flex: 1 1 420px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 16px;
+}
+.lp-facility-card {
+  padding: 20px;
+  gap: 10px;
+}
+.lp-facility-card__title {
+  font-size: 18px;
+  line-height: 22px;
+  font-weight: 800;
+}
+.lp-facility-card__desc {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--grey-700);
+}
+.lp-system {
+  flex: 1 1 100%;
+  min-width: 0;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 32px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  align-items: center;
+}
+.lp-system__text {
+  flex: 1 1 280px;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.lp-system__badge {
+  align-self: flex-start;
+  padding: 6px 10px;
+}
+.lp-system__text h3 {
+  font-size: clamp(36px, 4vw, 56px);
+  line-height: 0.9;
+  text-transform: uppercase;
+  color: var(--white);
+}
+.lp-system__text > p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.lp-system__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lp-system__list li {
+  display: flex;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.lp-system__list li span {
+  flex: none;
+  width: 10px;
+  height: 2px;
+  background: var(--accent);
+  margin-top: 9px;
+}
+.lp-system__cta {
+  margin-top: auto;
+  align-self: flex-start;
+}
+.lp-system__figure {
+  flex: 2 1 520px;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lp-system__figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--line-dark);
+}
+.lp-system__figure figcaption {
+  color: #a9a59c;
+}
+
+/* ---------- 05 testimoni ---------- */
+.lp-testi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
 }
 .lp-satisfaction .lp-display {
   font-size: 72px;
@@ -684,11 +859,6 @@ a:hover .lp-frame img {
   border-radius: 999px;
   background: var(--paper-200);
   flex: none;
-  display: grid;
-  place-items: center;
-  font-family: var(--display);
-  font-size: 16px;
-  color: var(--grey-700);
 }
 .lp-quote__name,
 .lp-quote__detail {
@@ -713,14 +883,10 @@ a:hover .lp-frame img {
   text-decoration: none;
   overflow: hidden;
 }
-.lp-video-tile .lp-frame {
+.lp-video-tile__bg {
   position: absolute;
   inset: 0;
-}
-.lp-video-tile .lp-frame img {
-  height: 100%;
-  object-fit: cover;
-  filter: grayscale(1);
+  background: var(--grey-700);
 }
 .lp-video-tile__over {
   position: absolute;
@@ -730,22 +896,139 @@ a:hover .lp-frame img {
   align-items: center;
   justify-content: center;
   gap: 16px;
-  background: rgba(14, 14, 14, 0.55);
+  background: rgba(14, 14, 14, 0.4);
   text-align: center;
   pointer-events: none;
   font-size: 16px;
   line-height: 22px;
   font-weight: 800;
 }
-.lp-video-tile .lp-play {
-  position: static;
-  transform: none;
-  width: 56px;
-  height: 56px;
+
+/* ---------- 06 jadwal ---------- */
+.lp-schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 16px;
+}
+.lp-schedule-card {
+  background: var(--white);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.lp-schedule-card--dark {
+  background: var(--ink);
+  color: var(--paper);
+}
+.lp-schedule-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lp-schedule-card__period {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--grey-700);
+}
+.lp-schedule-card--dark .lp-schedule-card__period {
+  color: var(--paper);
+}
+.lp-schedule__tag {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  padding: 6px 10px;
+}
+.lp-schedule__tag--solid {
+  background: var(--ink);
+  color: var(--white);
+}
+.lp-schedule__tag--outline {
+  border: 1px solid var(--ink);
+}
+.lp-schedule__tag--accent {
+  background: var(--accent);
+  color: var(--white);
+}
+.lp-schedule-card__loc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--grey-700);
+}
+.lp-schedule-card--dark .lp-schedule-card__loc {
+  color: var(--white);
+}
+.lp-schedule-card__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lp-schedule-card__rows li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 800;
+}
+.lp-schedule-card__rows li:first-child {
+  border-top: 1px solid var(--ink);
+}
+.lp-schedule-card__rows li .lp-display {
+  font-size: 26px;
+  line-height: 1;
+}
+.lp-schedule-card__big {
+  border-top: 1px solid var(--grey-700);
+  padding-top: 16px;
+}
+.lp-schedule-card__day {
+  font-size: 72px;
+  line-height: 0.9;
+  color: var(--white);
+}
+.lp-schedule-card__time {
+  margin-top: 8px;
+  font-size: 32px;
+  line-height: 1;
+  color: var(--white);
+}
+.lp-schedule-card__note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--grey-700);
+}
+.lp-schedule-card--dark .lp-schedule-card__note {
+  color: var(--paper);
+}
+.lp-schedule-card__link {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-decoration: none;
 }
 
-/* ---------- 04 paket ---------- */
+/* ---------- 07 paket ---------- */
 .lp-pricing {
+  position: relative;
+  overflow: hidden;
   background: var(--ink);
   color: var(--paper);
   padding: 56px 40px;
@@ -757,33 +1040,38 @@ a:hover .lp-frame img {
 .lp-pricing .lp-h3 {
   color: var(--white);
 }
+.lp-pricing__bg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(52%, 720px);
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 15%;
+  opacity: 0.6;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 45%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 45%);
+}
+.lp-pricing__shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(14, 14, 14, 0.6) 40%, rgba(14, 14, 14, 0.3) 100%);
+  pointer-events: none;
+}
+.lp-pricing__content {
+  position: relative;
+  z-index: 1;
+}
 .lp-pricing__intro {
   max-width: 30em;
 }
-.lp-toggle {
+.lp-period-label {
   display: inline-flex;
-  border: 1px solid var(--grey-500);
-  padding: 4px;
-  gap: 4px;
-}
-.lp-toggle button {
-  min-height: 44px;
-  padding: 0 20px;
-  border: 0;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  background: transparent;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 4px;
   color: var(--paper);
-  transition:
-    background-color 0.18s ease,
-    color 0.18s ease;
-}
-.lp-toggle button[aria-pressed='true'] {
-  background: var(--paper);
-  color: var(--ink);
 }
 .lp-plan {
   border: 1px solid var(--grey-700);
@@ -852,7 +1140,7 @@ a:hover .lp-frame img {
   margin-top: auto;
 }
 
-/* ---------- 05 kontak & footer ---------- */
+/* ---------- 08 kontak & footer ---------- */
 .lp-join {
   display: flex;
   flex-wrap: wrap;
@@ -868,7 +1156,7 @@ a:hover .lp-frame img {
   gap: 16px;
 }
 .lp-join .lp-display {
-  font-size: clamp(52px, 6vw, 88px);
+  font-size: clamp(40px, 6vw, 88px);
   line-height: 0.9;
 }
 .lp-join__where {
@@ -921,7 +1209,7 @@ a:hover .lp-frame img {
   color: var(--paper);
   display: flex;
   flex-direction: column;
-  padding: 24px;
+  padding: 8px 16px 16px;
 }
 .lp-menu__top {
   display: flex;
@@ -929,25 +1217,29 @@ a:hover .lp-frame img {
   justify-content: space-between;
 }
 .lp-menu nav {
-  margin-top: 48px;
+  margin-top: 0;
+  padding: 8px 0 0;
   display: flex;
   flex-direction: column;
 }
 .lp-menu nav a {
-  font-family: var(--display);
-  font-size: 44px;
-  line-height: 1.25;
+  font-size: 13px;
+  line-height: 52px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-decoration: none;
   color: var(--white);
+  border-bottom: 1px solid var(--line-dark);
+}
+.lp-menu nav a:last-child {
+  border-bottom: 0;
 }
 .lp-menu nav a:hover {
   color: var(--accent);
 }
-.lp-menu .lp-menu-btn--close {
-  display: grid;
-}
-.lp-menu .lp-btn {
+.lp-menu > .lp-btn {
   margin-top: auto;
+  align-self: flex-start;
 }
 
 /* ---------- gerak masuk hero (sekali saat dimuat) ---------- */
@@ -984,18 +1276,17 @@ a:hover .lp-frame img {
   }
 }
 
-/* ---------- responsif ---------- */
+/* ---------- responsif (seperti media query desain) ---------- */
 @media (max-width: 1023px) {
   .lp-nav,
   .lp-header__login {
     display: none;
   }
-  .lp-menu-btn {
-    display: grid;
-    margin-left: auto;
-  }
   .lp-hero__body {
-    padding-top: 80px;
+    padding: 72px 32px 32px;
+  }
+  .lp-header {
+    padding: 16px 32px;
   }
   .lp-hero__side {
     max-width: none;
@@ -1004,102 +1295,56 @@ a:hover .lp-frame img {
   }
   .lp-hero__side > * {
     flex: 1 1 0;
+    min-width: 0;
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 720px) {
+  .lp-coach-card {
+    flex-basis: 100%;
+  }
+  .lp-coach-card img {
+    height: 360px;
+  }
+}
+@media (max-width: 640px) {
   .lp-page {
     padding: 12px;
-    gap: 16px;
+    gap: 12px;
   }
   .lp-header {
-    padding: 16px 20px;
+    padding: 12px 16px;
   }
   .lp-header__logo img {
-    height: 52px;
-  }
-  .lp-hero {
-    min-height: 0;
-  }
-  .lp-hero__word {
-    top: 96px;
+    height: 48px;
   }
   .lp-hero__body {
-    padding: 64px 20px 24px;
-    gap: 32px;
+    padding: 40px 16px 20px;
+    gap: 28px;
   }
   .lp-hero__side {
     flex-direction: column;
     align-items: stretch;
   }
-  .lp-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .lp-stats > div:nth-child(odd) {
-    padding-left: 0;
+  .lp-stats > div:not(:first-child) {
     border-left: 0;
+    padding-left: 0;
   }
-  .lp-stats > div:nth-child(n + 3) {
-    border-top: 1px solid var(--line-dark);
-    margin-top: 16px;
-  }
-  .lp-actions .lp-btn {
-    flex: 1 1 100%;
-  }
-  .lp-btn--pill {
-    justify-content: space-between;
-  }
-  .lp-partners {
-    padding: 16px 4px;
-    gap: 16px;
-  }
-  .lp-partners__title {
-    border-right: 0;
-    padding-right: 0;
-  }
-  .lp-partners ul {
-    flex-basis: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
+  .lp-block,
   .lp-about,
+  .lp-partners,
   .lp-join {
-    padding: 40px 4px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .lp-pricing {
+    padding: 40px 16px;
   }
   .lp-about__star {
     display: none;
   }
-  .lp-about__photo {
-    max-width: none;
-    margin-left: 12px;
-  }
-  .lp-about__lead {
-    font-size: 16px;
-    line-height: 26px;
-  }
-  .lp-block {
-    padding: 0 4px 40px;
-  }
-  .lp-pricing {
-    padding: 40px 20px;
-  }
-  .lp-toggle {
-    width: 100%;
-    box-sizing: border-box;
-  }
-  .lp-toggle button {
-    flex: 1;
-  }
-  .lp-join > div:last-child,
-  .lp-join .lp-btn {
-    width: 100%;
-  }
-  .lp-join > div:last-child {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .lp-footer {
-    padding: 8px 4px 16px;
+  .lp-partners__title {
+    border-right: 0;
+    padding-right: 0;
   }
   .lp-footer__copy {
     margin-left: 0;
