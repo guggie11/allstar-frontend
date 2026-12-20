@@ -3,11 +3,15 @@ import { apiClient } from '@/shared/api/client'
 import type { ApiSuccess } from '@/shared/api/types'
 import type {
   Coach,
+  CapacityPayload,
+  CreateTrialSlotPayload,
   RegistrationDetail,
   RegistrationListData,
   ReviewChecks,
+  SchedulePayload,
   StageFilter,
   TrialSlot,
+  Venue,
 } from './types'
 
 const BASE = '/admin/registrations'
@@ -74,7 +78,7 @@ export function useTrialSlots(athleteId: string | null) {
 export function useUpdateCapacity(athleteId: string | null) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (payload: { program_slot_id: string; date: string; capacity: number }) => {
+    mutationFn: async (payload: CapacityPayload) => {
       const res = await apiClient.put<ApiSuccess<TrialSlot>>(`${BASE}/trial-slots/capacity`, payload)
       return res.data.data
     },
@@ -88,11 +92,49 @@ export function useUpdateCapacity(athleteId: string | null) {
 export function useScheduleTrial(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (payload: { program_slot_id: string; date: string; coach_id: string; contacted: boolean }) => {
+    mutationFn: async (payload: SchedulePayload) => {
       const res = await apiClient.post<ApiSuccess<RegistrationDetail>>(`${BASE}/${id}/schedule`, payload)
       return res.data.data
     },
     onSuccess: () => invalidate(queryClient, id),
+  })
+}
+
+// GET /admin/registrations/venues
+export function useVenues() {
+  return useQuery({
+    queryKey: ['admin-registrations', 'venues'],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiSuccess<Venue[]>>(`${BASE}/venues`)
+      return res.data.data
+    },
+  })
+}
+
+// POST /admin/registrations/trial-sessions — bikin slot sesi coba khusus (semua program).
+export function useCreateTrialSlot(athleteId: string | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: CreateTrialSlotPayload) => {
+      const res = await apiClient.post<ApiSuccess<TrialSlot>>(`${BASE}/trial-sessions`, payload)
+      return res.data.data
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-registrations', 'trial-slots', athleteId] })
+    },
+  })
+}
+
+// DELETE /admin/registrations/trial-sessions/{id} — hanya slot khusus & booked = 0.
+export function useDeleteTrialSlot(athleteId: string | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (trialSessionId: string) => {
+      await apiClient.delete(`${BASE}/trial-sessions/${trialSessionId}`)
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-registrations', 'trial-slots', athleteId] })
+    },
   })
 }
 

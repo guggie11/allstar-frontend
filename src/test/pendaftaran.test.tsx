@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -53,8 +53,13 @@ let checkPutFails = false
 let capacityFailKey: string | null = null
 let listCallCount = 0
 
-let SLOTS: Array<{ key: string; program_slot_id: string; date: string; weekday: number; start: string; end: string; venue: string; level_name: string | null; capacity: number; booked: number; full: boolean }> = []
+let SLOTS: Array<{ key: string; program_slot_id: string | null; date: string; weekday: number; start: string; end: string; venue: string; level_name: string | null; capacity: number; booked: number; full: boolean; custom: boolean; trial_session_id: string | null }> = []
 const COACHES = [{ id: 'c1', name: 'Dani', specialization: 'Kelas Pemula', position: 'Coach' }]
+const VENUES = [{ id: 'v1', name: 'Lucky Square Lt. 5' }, { id: 'v2', name: 'GOR Senayan' }]
+let createSlotCalls: Array<unknown> = []
+let deleteSlotCalls: string[] = []
+let nextCreateFails: { status: number; code: string; message: string } | null = null
+let nextDeleteFails: { status: number; code: string; message: string } | null = null
 
 function renderPage(url = '/pendaftaran') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -71,8 +76,8 @@ function renderPage(url = '/pendaftaran') {
 
 beforeEach(() => {
   SLOTS = [
-    { key: 'ps1:2026-12-26', program_slot_id: 'ps1', date: '2026-12-26', weekday: 5, start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 5, full: false },
-    { key: 'ps1:2027-01-02', program_slot_id: 'ps1', date: '2027-01-02', weekday: 5, start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 6, full: true },
+    { key: 'ps1:2026-12-26', program_slot_id: 'ps1', date: '2026-12-26', weekday: 5, start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 5, full: false, custom: false, trial_session_id: null },
+    { key: 'ps1:2027-01-02', program_slot_id: 'ps1', date: '2027-01-02', weekday: 5, start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 6, full: true, custom: false, trial_session_id: null },
   ]
   athletes = [
     athlete({ id: 'a1', name: 'Kirana Dewi', stage: 'baru', waiting_days: 2 }),
@@ -99,6 +104,10 @@ beforeEach(() => {
   checkPutFails = false
   capacityFailKey = null
   listCallCount = 0
+  createSlotCalls = []
+  deleteSlotCalls = []
+  nextCreateFails = null
+  nextDeleteFails = null
 
   server.use(
     http.get(`${BASE}/`, ({ request }) => {
@@ -122,9 +131,11 @@ beforeEach(() => {
     // yang sama, dan msw memakai pencocokan pertama yang terdaftar.
     http.get(`${BASE}/trial-slots`, () => HttpResponse.json({ data: SLOTS, message: 'OK' })),
     http.put(`${BASE}/trial-slots/capacity`, async ({ request }) => {
-      const body = (await request.json()) as { program_slot_id: string; date: string; capacity: number }
+      const body = (await request.json()) as { program_slot_id?: string; date?: string; trial_session_id?: string; capacity: number }
       capacityCalls.push(body)
-      const slot = SLOTS.find((s) => s.program_slot_id === body.program_slot_id && s.date === body.date)!
+      const slot = body.trial_session_id
+        ? SLOTS.find((s) => s.trial_session_id === body.trial_session_id)!
+        : SLOTS.find((s) => s.program_slot_id === body.program_slot_id && s.date === body.date)!
       if (capacityFailKey === slot.key) {
         return HttpResponse.json(
           { error: { code: 'TRIAL_CAPACITY_BELOW_BOOKED', message: `Kapasitas tidak boleh kurang dari ${slot.booked} anak yang sudah terdaftar di slot ini.`, details: [], request_id: 'x' } },
@@ -133,6 +144,37 @@ beforeEach(() => {
       }
       slot.capacity = body.capacity
       return HttpResponse.json({ data: slot, message: 'OK' })
+    }),
+    http.get(`${BASE}/venues`, () => HttpResponse.json({ data: VENUES, message: 'OK' })),
+    http.post(`${BASE}/trial-sessions`, async ({ request }) => {
+      const body = (await request.json()) as { date: string; start: string; end: string; venue_id: string; capacity: number }
+      createSlotCalls.push(body)
+      if (nextCreateFails) {
+        return HttpResponse.json(
+          { error: { code: nextCreateFails.code, message: nextCreateFails.message, details: [], request_id: 'x' } },
+          { status: nextCreateFails.status },
+        )
+      }
+      const venue = VENUES.find((v) => v.id === body.venue_id)
+      const id = `ts-custom-${createSlotCalls.length}`
+      const slot = {
+        key: `custom:${id}`, program_slot_id: null, date: body.date, weekday: new Date(body.date).getDay(),
+        start: `${body.start}:00`, end: `${body.end}:00`, venue: venue?.name ?? '?', level_name: null,
+        capacity: body.capacity, booked: 0, full: false, custom: true, trial_session_id: id,
+      }
+      SLOTS.push(slot)
+      return HttpResponse.json({ data: slot, message: 'Slot khusus dibuat' }, { status: 201 })
+    }),
+    http.delete(`${BASE}/trial-sessions/:id`, ({ params }) => {
+      deleteSlotCalls.push(String(params.id))
+      if (nextDeleteFails) {
+        return HttpResponse.json(
+          { error: { code: nextDeleteFails.code, message: nextDeleteFails.message, details: [], request_id: 'x' } },
+          { status: nextDeleteFails.status },
+        )
+      }
+      SLOTS = SLOTS.filter((s) => s.trial_session_id !== params.id)
+      return new HttpResponse(null, { status: 204 })
     }),
     http.get(`${BASE}/coaches`, () => HttpResponse.json({ data: COACHES, message: 'OK' })),
     http.get(`${BASE}/:id`, ({ params }) => {
@@ -159,14 +201,16 @@ beforeEach(() => {
       return HttpResponse.json({ data: {}, message: 'OK' })
     }),
     http.post(`${BASE}/:id/schedule`, async ({ params, request }) => {
-      const body = (await request.json()) as { program_slot_id: string; date: string; coach_id: string; contacted: boolean }
+      const body = (await request.json()) as { program_slot_id?: string; date?: string; trial_session_id?: string; coach_id: string; contacted: boolean }
       scheduleCalls.push({ id: String(params.id), body })
       const a = athletes.find((x) => x.id === params.id)
       if (a) a.stage = 'jadwal'
-      const slot = SLOTS.find((s) => s.program_slot_id === body.program_slot_id && s.date === body.date)
+      const slot = body.trial_session_id
+        ? SLOTS.find((s) => s.trial_session_id === body.trial_session_id)
+        : SLOTS.find((s) => s.program_slot_id === body.program_slot_id && s.date === body.date)
       const coach = COACHES.find((c) => c.id === body.coach_id) ?? null
       trialById[String(params.id)] = {
-        session_id: 'ts-new', date: body.date, start: slot?.start ?? '10:00:00', end: slot?.end ?? '12:00:00', venue: slot?.venue ?? 'Lucky Square Lt. 5',
+        session_id: 'ts-new', date: slot?.date ?? body.date ?? '', start: slot?.start ?? '10:00:00', end: slot?.end ?? '12:00:00', venue: slot?.venue ?? 'Lucky Square Lt. 5',
         coach, contacted: body.contacted, attended: null, absences: 0, scheduled_at: new Date().toISOString(),
       }
       return HttpResponse.json({ data: {}, message: 'Sesi coba dijadwalkan' })
@@ -407,6 +451,144 @@ describe('Tahap jadwal — ubah jadwal (reschedule)', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('dijadwalkan')
     // Panel kembali ke tampilan jadwal (bukan lagi slot picker).
     expect(await screen.findByRole('heading', { name: 'Sesi coba terjadwal' })).toBeInTheDocument()
+  })
+})
+
+describe('"+ Tambah slot" — slot sesi coba khusus', () => {
+  function tomorrowISO(): string {
+    return new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString().slice(0, 10)
+  }
+
+  async function openForm(user: ReturnType<typeof userEvent.setup>) {
+    renderPage('/pendaftaran?id=a2')
+    await waitFor(() => expect(screen.getAllByText(/Lucky Square Lt\. 5/).length).toBeGreaterThan(0))
+    await user.click(screen.getByRole('button', { name: /Tambah slot/ }))
+    expect(await screen.findByLabelText('Tempat')).toBeInTheDocument()
+  }
+
+  /** input[type=date|time|number] tidak andal dengan userEvent.type di jsdom — set lewat fireEvent.change. */
+  function fillSlot({ date, start, end, venueId, capacity }: { date?: string; start?: string; end?: string; venueId?: string; capacity?: number }) {
+    if (date !== undefined) fireEvent.change(screen.getByLabelText('Tanggal'), { target: { value: date } })
+    if (start !== undefined) fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: start } })
+    if (end !== undefined) fireEvent.change(screen.getByLabelText('Jam selesai'), { target: { value: end } })
+    if (venueId !== undefined) fireEvent.change(screen.getByLabelText('Tempat'), { target: { value: venueId } })
+    if (capacity !== undefined) fireEvent.change(screen.getByLabelText('Kapasitas'), { target: { value: String(capacity) } })
+  }
+
+  it('kirim payload sesuai kontrak, pilih slot baru otomatis, tutup form, tampilkan flash', async () => {
+    const user = userEvent.setup()
+    await openForm(user)
+    const date = tomorrowISO()
+    fillSlot({ date, start: '09:00', end: '11:00', venueId: 'v2', capacity: 8 })
+    await user.click(screen.getByRole('button', { name: 'Simpan slot' }))
+
+    await waitFor(() => expect(createSlotCalls).toEqual([{ date, start: '09:00', end: '11:00', venue_id: 'v2', capacity: 8 }]))
+    // Flash sukses tampil.
+    expect(await screen.findByRole('status')).toHaveTextContent('Slot khusus dibuat.')
+    // Form ditutup, tombol "+ Tambah slot" tampil lagi.
+    expect(screen.queryByLabelText('Tempat')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Tambah slot/ })).toBeInTheDocument()
+    // Pill "SLOT KHUSUS" tampil pada slot baru, dan radio-nya otomatis terpilih.
+    expect(screen.getByText('SLOT KHUSUS')).toBeInTheDocument()
+    const radios = screen.getAllByRole('radio') as HTMLInputElement[]
+    const checked = radios.find((r) => r.checked)
+    expect(checked).toBeTruthy()
+  })
+
+  it('validasi klien: tanggal/jam kosong tampil error Indonesia dan TIDAK memanggil server', async () => {
+    const user = userEvent.setup()
+    await openForm(user)
+    await user.click(screen.getByRole('button', { name: 'Simpan slot' }))
+    expect(await screen.findByText('Pilih tanggal sesi.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Tanggal')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Tanggal')).toHaveFocus()
+    expect(createSlotCalls).toHaveLength(0)
+  })
+
+  it('validasi klien: jam selesai harus setelah jam mulai', async () => {
+    const user = userEvent.setup()
+    await openForm(user)
+    fillSlot({ date: tomorrowISO(), start: '10:00', end: '09:00', venueId: 'v1' })
+    await user.click(screen.getByRole('button', { name: 'Simpan slot' }))
+    expect(await screen.findByText('Jam selesai harus setelah jam mulai.')).toBeInTheDocument()
+    expect(createSlotCalls).toHaveLength(0)
+  })
+
+  it('409 TRIAL_SESSION_EXISTS dari server tampil apa adanya (bukan pesan umum)', async () => {
+    const user = userEvent.setup()
+    await openForm(user)
+    nextCreateFails = { status: 409, code: 'TRIAL_SESSION_EXISTS', message: 'Slot khusus dengan tanggal, jam, dan tempat yang sama sudah ada.' }
+    fillSlot({ date: tomorrowISO(), start: '09:00', end: '11:00', venueId: 'v1' })
+    await user.click(screen.getByRole('button', { name: 'Simpan slot' }))
+    expect(await screen.findByText('Slot khusus dengan tanggal, jam, dan tempat yang sama sudah ada.')).toBeInTheDocument()
+  })
+
+  it('422 dari server (mis. TRIAL_TIME_PASSED) tampil apa adanya', async () => {
+    const user = userEvent.setup()
+    await openForm(user)
+    nextCreateFails = { status: 422, code: 'TRIAL_TIME_PASSED', message: 'Jam mulai sudah lewat untuk hari ini.' }
+    fillSlot({ date: tomorrowISO(), start: '09:00', end: '11:00', venueId: 'v1' })
+    await user.click(screen.getByRole('button', { name: 'Simpan slot' }))
+    expect(await screen.findByText('Jam mulai sudah lewat untuk hari ini.')).toBeInTheDocument()
+  })
+
+  it('Batal menutup form tanpa memanggil server', async () => {
+    const user = userEvent.setup()
+    await openForm(user)
+    await user.click(screen.getByRole('button', { name: 'Batal' }))
+    expect(screen.queryByLabelText('Tempat')).not.toBeInTheDocument()
+    expect(createSlotCalls).toHaveLength(0)
+  })
+
+  it('hapus hanya muncul saat booked = 0, perlu konfirmasi, lalu memanggil DELETE dengan trial_session_id', async () => {
+    const user = userEvent.setup()
+    await openForm(user)
+    fillSlot({ date: tomorrowISO(), start: '09:00', end: '11:00', venueId: 'v1' })
+    await user.click(screen.getByRole('button', { name: 'Simpan slot' }))
+    await waitFor(() => expect(createSlotCalls).toHaveLength(1))
+
+    // Slot program (booked > 0) TIDAK punya tombol hapus; slot khusus baru (booked 0) punya.
+    const deleteBtn = await screen.findByRole('button', { name: /Hapus slot khusus/ })
+    expect(deleteBtn).toBeInTheDocument()
+
+    await user.click(deleteBtn)
+    expect(screen.getByText(/Yakin hapus slot khusus ini/)).toBeInTheDocument()
+    expect(deleteSlotCalls).toHaveLength(0) // belum terkonfirmasi
+
+    await user.click(screen.getByRole('button', { name: 'Ya, hapus' }))
+    await waitFor(() => expect(deleteSlotCalls).toEqual(['ts-custom-1']))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Hapus slot khusus/ })).not.toBeInTheDocument())
+  })
+
+  it('slot program dengan booked > 0 tidak punya tombol hapus', async () => {
+    renderPage('/pendaftaran?id=a2')
+    await waitFor(() => expect(screen.getAllByText(/Lucky Square Lt\. 5/).length).toBeGreaterThan(0))
+    expect(screen.queryByRole('button', { name: /Hapus slot khusus/ })).not.toBeInTheDocument()
+  })
+
+  it('jadwal ke slot khusus mengirim trial_session_id (bukan program_slot_id+date)', async () => {
+    const user = userEvent.setup()
+    await openForm(user)
+    fillSlot({ date: tomorrowISO(), start: '09:00', end: '11:00', venueId: 'v1' })
+    await user.click(screen.getByRole('button', { name: 'Simpan slot' }))
+    await waitFor(() => expect(createSlotCalls).toHaveLength(1))
+
+    await user.selectOptions(screen.getByLabelText('Coach penilai'), 'c1')
+    await user.click(screen.getByRole('button', { name: 'Simpan jadwal sesi coba' }))
+    await waitFor(() => expect(scheduleCalls).toHaveLength(1))
+    expect(scheduleCalls[0].body).toEqual({ trial_session_id: 'ts-custom-1', coach_id: 'c1', contacted: false })
+  })
+
+  it('ubah kapasitas slot khusus mengirim trial_session_id (bukan program_slot_id+date)', async () => {
+    const user = userEvent.setup()
+    await openForm(user)
+    fillSlot({ date: tomorrowISO(), start: '09:00', end: '11:00', venueId: 'v1' })
+    await user.click(screen.getByRole('button', { name: 'Simpan slot' }))
+    await waitFor(() => expect(createSlotCalls).toHaveLength(1))
+
+    const plusButtons = screen.getAllByRole('button', { name: 'Tambah kapasitas' })
+    await user.click(plusButtons[plusButtons.length - 1])
+    await waitFor(() => expect(capacityCalls).toContainEqual({ trial_session_id: 'ts-custom-1', capacity: 7 }))
   })
 })
 

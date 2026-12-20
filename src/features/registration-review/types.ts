@@ -125,7 +125,8 @@ export interface RegistrationDetail {
 
 export interface TrialSlot {
   key: string
-  program_slot_id: string
+  /** null untuk slot khusus (lihat `custom`). */
+  program_slot_id: string | null
   date: string
   /** 0 = Senin … 6 = Minggu (seperti program_slots). Tampilan memakai `date`. */
   weekday: number
@@ -136,6 +137,15 @@ export interface TrialSlot {
   capacity: number
   booked: number
   full: boolean
+  /** Slot sesi coba admin (bukan dari jadwal latihan program). */
+  custom: boolean
+  /** Selalu terisi untuk slot khusus; terisi untuk slot program bila sesinya sudah ada. */
+  trial_session_id: string | null
+}
+
+export interface Venue {
+  id: string
+  name: string
 }
 
 export interface Coach {
@@ -143,6 +153,24 @@ export interface Coach {
   name: string
   specialization: string | null
   position: string | null
+}
+
+/** Payload kapasitas: salah satu dari dua bentuk (slot khusus vs slot program) — lihat kontrak. */
+export type CapacityPayload =
+  | { trial_session_id: string; capacity: number }
+  | { program_slot_id: string; date: string; capacity: number }
+
+/** Payload jadwal sesi coba: salah satu dari dua bentuk (slot khusus vs slot program). */
+export type SchedulePayload =
+  | { trial_session_id: string; coach_id: string; contacted: boolean }
+  | { program_slot_id: string; date: string; coach_id: string; contacted: boolean }
+
+export interface CreateTrialSlotPayload {
+  date: string
+  start: string
+  end: string
+  venue_id: string
+  capacity: number
 }
 
 export const REJECT_REASONS = [

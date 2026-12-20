@@ -112,6 +112,112 @@ textarea.pa-fld {
 }
 .pa-capacity-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
+/* Pill "SLOT KHUSUS" pada kartu slot sesi coba admin (bukan dari jadwal
+   latihan program) — ukuran sama seperti pill tahap lain. */
+.pa-pill-custom {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #eef1fd;
+  color: #39507a;
+  white-space: nowrap;
+}
+
+/* Tombol hapus slot khusus (hanya tampil saat booked = 0): kompak di
+   desktop, >=44px di layar sentuh seperti kontrol kapasitas. */
+.pa-slot-delete {
+  flex: none;
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #f0cfc6;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #b53a22;
+  cursor: pointer;
+}
+.pa-slot-delete:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Baris satu slot: kartu sekarang jadi SATU elemen (.pa-slot-row) yang
+   membungkus label (radio + teks) DAN kelompok kontrol (stepper +
+   hapus) — bukan dua elemen terpisah seperti sebelumnya, supaya saat
+   dipecah ke kolom (lihat container query di bawah) kontrolnya tetap
+   di DALAM kartu yang sama (bukan lepas ke luar kartu).
+   .pa-slot-item adalah query container (container-type:inline-size):
+   ukurannya (bukan ukuran viewport) yang menentukan kapan baris ini
+   berubah dari satu baris (teks | kontrol sejajar) jadi kolom (teks di
+   atas, kontrol di bawah rata kanan) — penting karena kartu langkah 2
+   bisa jauh lebih sempit dari viewport (mis. ~330px di 1440 saat
+   berdampingan dengan kartu "Cek data"). */
+.pa-slot-item {
+  container-type: inline-size;
+  container-name: pa-slot;
+}
+
+.pa-slot-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  border-radius: 12px;
+}
+
+.pa-slot-label {
+  min-height: 44px;
+}
+
+.pa-slot-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+/* Judul slot (tanggal · jam): TIDAK PERNAH dipotong (admin harus selalu
+   bisa membaca tanggal & jam penuh) — tidak ada ellipsis/nowrap di
+   sini. Spasi tak-putus di dalam tanggal & rentang jam (lihat
+   model.slotTitle) membuat satu-satunya titik potong yang mungkin ada
+   di spasi biasa setelah "·", jadi kalau harus turun baris, turunnya
+   persis antara tanggal dan jam — bukan di tengah kata/angka. */
+.pa-slot-title {
+  display: inline;
+}
+
+/* Di bawah ~440px (lebar KARTU, bukan lebar layar — lihat
+   .pa-slot-item di atas), teks tidak lagi cukup berbagi baris dengan
+   kelompok kontrol: kartu berubah jadi kolom (teks di atas, kontrol di
+   bawah rata kanan), TETAP di dalam .pa-slot-row yang sama — bukan
+   kontrol lepas ke luar kartu seperti bug sebelumnya. */
+@container pa-slot (max-width: 440px) {
+  .pa-slot-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pa-slot-controls {
+    align-self: flex-end;
+  }
+}
+
+/* Tombol sekunder dengan ikon + teks (mis. "+ Tambah slot"): inline-flex
+   supaya ikon svg (yang di beberapa reset CSS bawaannya display:block)
+   selalu sebaris dengan teksnya, bukan bertumpuk di atasnya. */
+.pa-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Field tak valid (validasi klien form "+ Tambah slot"): batas merah,
+   mengikuti pesan di bawahnya (role=alert + aria-describedby). */
+.pa-fld[aria-invalid='true'] {
+  border-color: #c0402a;
+}
+
 @media (max-width: 720px) {
   .pa-main { padding: 16px !important; }
 }
@@ -153,6 +259,10 @@ textarea.pa-fld {
     min-height: 44px;
   }
   .pa-capacity-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .pa-slot-delete {
     min-height: 44px;
     min-width: 44px;
   }
