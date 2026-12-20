@@ -43,9 +43,9 @@ async function loginAs(permissions: string[]) {
     ),
   )
   const user = userEvent.setup()
-  await user.type(screen.getByLabelText('EMAIL'), 'a@b.com')
-  await user.type(screen.getByLabelText('PASSWORD'), 'secret')
-  await user.click(screen.getByRole('button', { name: /MASUK/ }))
+  await user.type(screen.getByLabelText('Email'), 'a@b.com')
+  await user.type(screen.getByLabelText('Kata sandi'), 'secret')
+  await user.click(screen.getByRole('button', { name: /^masuk$/i }))
 }
 
 describe('post-login redirect by permission', () => {
