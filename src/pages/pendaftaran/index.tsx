@@ -260,9 +260,9 @@ function DetailPanel({
           const done = i < si
           const now = i === si || (detail.stage === 'baru' && i === 1)
           return (
-            <li key={label} aria-current={now ? 'step' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <li key={label} aria-current={now ? 'step' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
               <span style={{ height: 4, borderRadius: 999, background: done ? '#2e9e6b' : now ? '#d8452a' : '#dcdddd' }} />
-              <span style={{ fontSize: 12, fontWeight: now ? 600 : 400, color: done || now ? '#1b1c1e' : '#6c6e70' }}>
+              <span className="pa-step-label" style={{ fontSize: 12, fontWeight: now ? 600 : 400, color: done || now ? '#1b1c1e' : '#6c6e70', overflowWrap: 'break-word' }}>
                 <span className="pa-mono" style={{ fontSize: 10 }}>{String(i + 1).padStart(2, '0')}</span> {label}
               </span>
             </li>

@@ -75,6 +75,16 @@ textarea.pa-fld {
   .pa-main { padding: 16px !important; }
 }
 
+/* Lima label tahap (Cek data…Laporan) berdesak di layar sempit: "Keputusan"
+   (kata terpanjang) tidak muat 1 baris di kolom ~70px pada 390px. Kecilkan
+   di layar sempit supaya tidak pecah per-huruf (overflow-wrap: break-word
+   di komponen tetap jadi jaring pengaman terakhir). */
+@media (max-width: 480px) {
+  .pa-step-label {
+    font-size: 10.5px !important;
+  }
+}
+
 /* Target sentuh >= 44px di layar sentuh: tab, chip, dan kontrol kecil di
    desain desktop lebih pendek dari itu (32-40px), jadi dibesarkan khusus
    untuk pointer:coarse tanpa mengubah tampilan desktop. */

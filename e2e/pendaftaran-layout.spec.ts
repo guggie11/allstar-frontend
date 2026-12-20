@@ -1,0 +1,188 @@
+import { test, expect, type Page } from '@playwright/test'
+
+/**
+ * Tata letak halaman admin /pendaftaran (Tahap A, desain papan 5.2) —
+ * API dipalsukan lewat page.route (CI tidak punya backend berjalan).
+ * Diuji di 1440 (desktop), 820 (tablet, hasTouch) dan 390 (mobile,
+ * isMobile): tidak ada teks terpotong/bertumpuk, tidak ada scroll
+ * horizontal, dan target sentuh utama >=44px di pointer:coarse.
+ */
+
+const WIDTHS: Array<{ name: string; width: number; height: number; hasTouch: boolean; isMobile: boolean }> = [
+  { name: '1440', width: 1440, height: 900, hasTouch: false, isMobile: false },
+  { name: '820', width: 820, height: 1180, hasTouch: true, isMobile: false },
+  { name: '390', width: 390, height: 844, hasTouch: true, isMobile: true },
+]
+
+const SLOTS = [
+  { key: 'ps1:2026-12-26', program_slot_id: 'ps1', date: '2026-12-26', weekday: 'Sabtu', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 5, full: false },
+  { key: 'ps1:2027-01-02', program_slot_id: 'ps1', date: '2027-01-02', weekday: 'Sabtu', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 6, full: true },
+]
+const COACHES = [{ id: 'c1', name: 'Dani', specialization: 'Kelas Pemula', position: 'Coach' }]
+
+const ATHLETES: Record<string, Record<string, unknown>> = {
+  a1: {
+    id: 'a1', reg_no: 'REG-2612-0051', name: 'Kirana Dewi', age: 7, age_category: 'Anak (7–9)',
+    program: { id: 'p1', name: 'Reguler Weekend' }, parent_name: 'Rina Dewi', stage: 'baru', status: 'pending',
+    submitted_at: '2026-12-17T03:00:00Z', waiting_days: 2, trial: null, decision_reason: null,
+  },
+  a2: {
+    id: 'a2', reg_no: 'REG-2612-0052', name: 'Bima Santoso', age: 9, age_category: 'Anak (7–9)',
+    program: { id: 'p1', name: 'Reguler Weekday' }, parent_name: 'Agus Santoso', stage: 'baru', status: 'pending',
+    submitted_at: '2026-12-18T03:00:00Z', waiting_days: 8, trial: null, decision_reason: null,
+  },
+  a3: {
+    id: 'a3', reg_no: 'REG-2612-0042', name: 'Nadia Putri', age: 13, age_category: 'Pra-remaja (10–12)',
+    program: { id: 'p1', name: 'Reguler Weekend' }, parent_name: 'Sari Wulandari', stage: 'jadwal', status: 'trial',
+    submitted_at: '2026-12-12T03:00:00Z', waiting_days: 7,
+    trial: { date: '2026-12-12', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }, decision_reason: null,
+  },
+  a5: {
+    id: 'a5', reg_no: 'REG-2612-0039', name: 'Dimas Arya', age: 11, age_category: 'Pra-remaja (10–12)',
+    program: { id: 'p1', name: 'Reguler Weekend' }, parent_name: 'Hendra Arya', stage: 'asesmen', status: 'trial',
+    submitted_at: '2026-12-08T03:00:00Z', waiting_days: 0,
+    trial: { date: '2026-12-13', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }, decision_reason: null,
+  },
+  a8: {
+    id: 'a8', reg_no: 'REG-2611-0028', name: 'Fajar Hidayat', age: 12, age_category: 'Pra-remaja (10–12)',
+    program: { id: 'p1', name: 'Fun Holiday' }, parent_name: 'Yuni Hidayat', stage: 'selesai', status: 'declined',
+    submitted_at: '2026-11-20T03:00:00Z', waiting_days: 0, trial: null, decision_reason: 'Tidak hadir sesi coba 2 kali',
+  },
+}
+
+const DETAIL: Record<string, Record<string, unknown>> = {
+  a1: {
+    id: 'a1', reg_no: 'REG-2612-0051', name: 'Kirana Dewi', birth_date: '2019-03-03', age: 7, age_category: 'Anak (7–9)', sex: 'P',
+    program: { id: 'p1', name: 'Reguler Weekend', kind: 'weekend' }, experience: 'none', previous_club: null, gear: 'advice',
+    health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+    media_consent: false, submitted_at: '2026-12-17T03:00:00Z', waiting_days: 2, stage: 'baru', status: 'pending',
+    parent: { name: 'Rina Dewi', relation: 'Ibu', phone: '0812 1111 2201', email: 'rina@test.com', kind: 'parent' },
+    checks: { data: false, setuju: false, kontak: false, sehat: false }, trial: null, decision: null,
+  },
+  a3: {
+    id: 'a3', reg_no: 'REG-2612-0042', name: 'Nadia Putri', birth_date: '2013-08-14', age: 13, age_category: 'Pra-remaja (10–12)', sex: 'P',
+    program: { id: 'p1', name: 'Reguler Weekend', kind: 'weekend' }, experience: 'club', previous_club: 'Klub Roda Jaya', gear: 'complete',
+    health_condition: null, allergy: null, injury: 'Keseleo pergelangan kaki, 2025', emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+    media_consent: false, submitted_at: '2026-12-12T03:00:00Z', waiting_days: 7, stage: 'jadwal', status: 'trial',
+    parent: { name: 'Sari Wulandari', relation: 'Ibu', phone: '0812 3456 7890', email: 'sari@test.com', kind: 'parent' },
+    checks: { data: true, setuju: true, kontak: true, sehat: true },
+    trial: { session_id: 'ts1', date: '2026-12-12', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach: { id: 'c1', name: 'Dani', specialization: 'Kelas Pemula' }, contacted: true, attended: null, absences: 0, scheduled_at: '2026-12-10T03:00:00Z' },
+    decision: null,
+  },
+  a5: {
+    id: 'a5', reg_no: 'REG-2612-0039', name: 'Dimas Arya', birth_date: '2015-05-02', age: 11, age_category: 'Pra-remaja (10–12)', sex: 'L',
+    program: { id: 'p1', name: 'Reguler Weekend', kind: 'weekend' }, experience: 'self_taught', previous_club: null, gear: 'complete',
+    health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+    media_consent: false, submitted_at: '2026-12-08T03:00:00Z', waiting_days: 0, stage: 'asesmen', status: 'trial',
+    parent: { name: 'Hendra Arya', relation: 'Ayah', phone: '0821 4444 8821', email: 'hendra@test.com', kind: 'parent' },
+    checks: { data: true, setuju: true, kontak: true, sehat: true },
+    trial: { session_id: 'ts0', date: '2026-12-13', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach: { id: 'c1', name: 'Dani', specialization: 'Kelas Pemula' }, contacted: true, attended: true, absences: 0, scheduled_at: '2026-12-01T03:00:00Z' },
+    decision: null,
+  },
+  a8: {
+    id: 'a8', reg_no: 'REG-2611-0028', name: 'Fajar Hidayat', birth_date: '2014-02-15', age: 12, age_category: 'Pra-remaja (10–12)', sex: 'L',
+    program: { id: 'p1', name: 'Fun Holiday', kind: 'holiday' }, experience: 'self_taught', previous_club: null, gear: 'complete',
+    health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+    media_consent: false, submitted_at: '2026-11-20T03:00:00Z', waiting_days: 0, stage: 'selesai', status: 'declined',
+    parent: { name: 'Yuni Hidayat', relation: 'Ibu', phone: '0815 6666 3307', email: 'yuni@test.com', kind: 'parent' },
+    checks: { data: true, setuju: true, kontak: true, sehat: true }, trial: null,
+    decision: { reason: 'Tidak hadir sesi coba 2 kali', note: 'Silakan daftar lagi untuk periode berikutnya.', decided_at: '2026-11-25T03:00:00Z', decided_by_name: 'Admin' },
+  },
+}
+
+async function mockBackend(page: Page) {
+  await page.route('**/api/v1/auth/refresh', (route) =>
+    route.fulfill({ json: { data: { access_token: 'test-token' }, message: 'OK' } }),
+  )
+  await page.route('**/api/v1/auth/me', (route) =>
+    route.fulfill({ json: { data: { id: 'u1', name: 'Admin', email: 'admin@test.com', status: 'active', roles: [{ slug: 'super-admin', name: 'Super Admin' }], permissions: ['registration.review'] }, message: 'OK' } }),
+  )
+  await page.route('**/api/v1/settings/public', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
+  await page.route('**/api/v1/menus/my-menu**', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
+  await page.route('**/api/v1/notifications/unread-count', (route) => route.fulfill({ json: { data: { count: 0 }, message: 'OK' } }))
+  await page.route('**/api/v1/notifications/**', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
+
+  // Satu handler untuk GET list (path persis ".../registrations" atau
+  // ".../registrations/") dan GET detail (".../registrations/<id>"), supaya
+  // tidak ada ambiguitas glob antara keduanya. Didaftarkan LEBIH DULU supaya
+  // trial-slots & coaches (lebih spesifik, didaftarkan sesudahnya) menang —
+  // Playwright menjalankan handler yang didaftarkan TERAKHIR lebih dulu.
+  await page.route('**/api/v1/admin/registrations/**', (route) => {
+    const url = new URL(route.request().url())
+    const rest = url.pathname.split('/admin/registrations')[1] ?? ''
+    const id = rest.replace(/^\//, '').replace(/\/$/, '')
+    if (!id) {
+      const items = Object.values(ATHLETES)
+      const counts = {
+        semua: items.length,
+        baru: items.filter((a) => a.stage === 'baru').length,
+        jadwal: items.filter((a) => a.stage === 'jadwal').length,
+        asesmen: items.filter((a) => a.stage === 'asesmen').length,
+        selesai: items.filter((a) => a.stage === 'selesai').length,
+        baru_menunggu_2_hari: items.filter((a) => a.stage === 'baru' && (a.waiting_days as number) >= 2).length,
+      }
+      return route.fulfill({ json: { data: { items, counts, total: items.length, page: 1, per_page: 50 }, message: 'OK' } })
+    }
+    const detail = DETAIL[id]
+    if (!detail) return route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: 'Tidak ditemukan', details: [], request_id: 'x' } } })
+    return route.fulfill({ json: { data: detail, message: 'OK' } })
+  })
+  await page.route('**/api/v1/admin/registrations/trial-slots**', (route) => route.fulfill({ json: { data: SLOTS, message: 'OK' } }))
+  await page.route('**/api/v1/admin/registrations/coaches', (route) => route.fulfill({ json: { data: COACHES, message: 'OK' } }))
+}
+
+async function noOverflow(page: Page) {
+  const hasHScroll = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)
+  expect(hasHScroll, 'tidak boleh ada scroll horizontal').toBe(false)
+}
+
+for (const w of WIDTHS) {
+  test.describe(`tata letak /pendaftaran @ ${w.name}`, () => {
+    test.use({ viewport: { width: w.width, height: w.height }, hasTouch: w.hasTouch, isMobile: w.isMobile })
+
+    test(`tahap baru (${w.name}): tidak ada scroll horizontal, kartu rapi`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/pendaftaran?id=a1')
+      await expect(page.getByRole('heading', { name: 'Kirana Dewi' })).toBeVisible()
+      await expect(page.getByText('1 · Cek data pendaftaran')).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`tahap jadwal (${w.name}): kartu jadwal & kehadiran tanpa tumpang tindih`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/pendaftaran?id=a3')
+      await expect(page.getByRole('heading', { name: 'Nadia Putri' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Sesi coba terjadwal' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Kehadiran sesi coba' })).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`tahap asesmen (${w.name}): teks menunggu Tahap B tampil`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/pendaftaran?id=a5')
+      await expect(page.getByRole('heading', { name: 'Dimas Arya' })).toBeVisible()
+      await expect(page.getByText('Asesmen oleh coach dan keputusan Head Coach menyusul di tahap berikutnya.')).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`tahap selesai/ditolak (${w.name}): laporan penolakan tampil`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/pendaftaran?id=a8')
+      await expect(page.getByRole('heading', { name: 'Laporan hasil pendaftaran' }).or(page.getByText('Laporan hasil pendaftaran'))).toBeVisible()
+      await expect(page.getByText('Tidak hadir sesi coba 2 kali')).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`target sentuh >=44px pada kontrol utama (${w.name})`, async ({ page }) => {
+      test.skip(!w.hasTouch, 'hanya relevan di pointer:coarse')
+      await mockBackend(page)
+      await page.goto('/pendaftaran?id=a1')
+      await expect(page.getByRole('heading', { name: 'Kirana Dewi' })).toBeVisible()
+      for (const sel of ['button:has-text("Tolak pendaftaran")', 'button:has-text("Simpan jadwal sesi coba")']) {
+        const box = await page.locator(sel).first().boundingBox()
+        expect(box, `${sel} harus punya bounding box`).not.toBeNull()
+        if (box) expect(box.height, `${sel} < 44px: ${box.height}`).toBeGreaterThanOrEqual(44)
+      }
+    })
+  })
+}
