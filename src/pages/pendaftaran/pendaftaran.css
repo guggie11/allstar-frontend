@@ -112,6 +112,42 @@ textarea.pa-fld {
 }
 .pa-capacity-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
+/* Pill "SLOT KHUSUS" pada kartu slot sesi coba admin (bukan dari jadwal
+   latihan program) — ukuran sama seperti pill tahap lain. */
+.pa-pill-custom {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #eef1fd;
+  color: #39507a;
+  white-space: nowrap;
+}
+
+/* Tombol hapus slot khusus (hanya tampil saat booked = 0): kompak di
+   desktop, >=44px di layar sentuh seperti kontrol kapasitas. */
+.pa-slot-delete {
+  flex: none;
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #f0cfc6;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #b53a22;
+  cursor: pointer;
+}
+.pa-slot-delete:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Field tak valid (validasi klien form "+ Tambah slot"): batas merah,
+   mengikuti pesan di bawahnya (role=alert + aria-describedby). */
+.pa-fld[aria-invalid='true'] {
+  border-color: #c0402a;
+}
+
 @media (max-width: 720px) {
   .pa-main { padding: 16px !important; }
 }
@@ -153,6 +189,10 @@ textarea.pa-fld {
     min-height: 44px;
   }
   .pa-capacity-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .pa-slot-delete {
     min-height: 44px;
     min-width: 44px;
   }

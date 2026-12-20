@@ -138,6 +138,85 @@ export function todayLabelWIB(d = new Date()): string {
   return `${DAY_LONG[local.getDay()].toUpperCase()}, ${day} ${MONTHS[m - 1].slice(0, 3).toUpperCase()} ${y}`
 }
 
+/** "2026-12-19" — tanggal hari ini WIB sebagai ISO (untuk input type=date min/validasi). */
+export function todayISOWIB(d = new Date()): string {
+  const { y, m, day } = jakartaYMD(d)
+  return `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+/** Tanggal maksimum (hari ini WIB + `days` hari) sebagai ISO. */
+export function maxDateISOWIB(d = new Date(), days = 90): string {
+  const { y, m, day } = jakartaYMD(d)
+  const dt = new Date(Date.UTC(y, m - 1, day))
+  dt.setUTCDate(dt.getUTCDate() + days)
+  return dt.toISOString().slice(0, 10)
+}
+
+/** "14:05" — jam sekarang WIB (untuk validasi "hari ini, jam mulai > sekarang"). */
+export function nowHMWIB(d = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(d)
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '00'
+  return `${get('hour')}:${get('minute')}`
+}
+
+export interface SlotFormValues {
+  date: string
+  start: string
+  end: string
+  venueId: string
+  capacity: number
+}
+
+export type SlotFormErrors = Partial<Record<'date' | 'start' | 'end' | 'venueId' | 'capacity', string>>
+
+/**
+ * Validasi klien untuk form "+ Tambah slot", mencerminkan aturan server
+ * (lihat pendaftaran-slot-khusus.md): tanggal hari ini..+90 hari WIB, jam
+ * selesai > jam mulai, dan bila tanggal = hari ini maka jam mulai harus
+ * lebih besar dari jam sekarang WIB. Urutan kunci menentukan field mana
+ * yang mendapat fokus duluan saat ada beberapa error (lihat `firstErrorKey`).
+ */
+export function validateSlotForm(values: SlotFormValues, now = new Date()): SlotFormErrors {
+  const errors: SlotFormErrors = {}
+  const today = todayISOWIB(now)
+  const max = maxDateISOWIB(now)
+
+  if (!values.date) {
+    errors.date = 'Pilih tanggal sesi.'
+  } else if (values.date < today || values.date > max) {
+    errors.date = 'Tanggal harus hari ini sampai 90 hari ke depan.'
+  }
+
+  if (!values.start) errors.start = 'Isi jam mulai.'
+  if (!values.end) errors.end = 'Isi jam selesai.'
+  if (!errors.start && !errors.end && values.end <= values.start) {
+    errors.end = 'Jam selesai harus setelah jam mulai.'
+  }
+  if (!errors.date && !errors.start && values.date === today && values.start <= nowHMWIB(now)) {
+    errors.start = 'Untuk hari ini, jam mulai harus setelah jam sekarang.'
+  }
+
+  if (!values.venueId) errors.venueId = 'Pilih tempat.'
+
+  if (!Number.isFinite(values.capacity) || values.capacity < 1 || values.capacity > 30) {
+    errors.capacity = 'Kapasitas harus 1–30.'
+  }
+
+  return errors
+}
+
+export const SLOT_FORM_FIELD_ORDER: Array<keyof SlotFormErrors> = ['date', 'start', 'end', 'venueId', 'capacity']
+
+/** Field pertama (sesuai urutan form) yang punya error — untuk pindah fokus. */
+export function firstErrorKey(errors: SlotFormErrors): keyof SlotFormErrors | null {
+  return SLOT_FORM_FIELD_ORDER.find((k) => errors[k]) ?? null
+}
+
 export function healthSummary(h: { health_condition: string | null; allergy: string | null; injury: string | null }): string {
   const parts = [
     h.health_condition,

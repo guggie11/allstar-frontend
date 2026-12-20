@@ -15,10 +15,12 @@ const WIDTHS: Array<{ name: string; width: number; height: number; hasTouch: boo
 ]
 
 const SLOTS = [
-  { key: 'ps1:2026-12-26', program_slot_id: 'ps1', date: '2026-12-26', weekday: 5, start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 5, full: false },
-  { key: 'ps1:2027-01-02', program_slot_id: 'ps1', date: '2027-01-02', weekday: 5, start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 6, full: true },
+  { key: 'ps1:2026-12-26', program_slot_id: 'ps1', date: '2026-12-26', weekday: 5, start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 5, full: false, custom: false, trial_session_id: null },
+  { key: 'ps1:2027-01-02', program_slot_id: 'ps1', date: '2027-01-02', weekday: 5, start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 6, full: true, custom: false, trial_session_id: null },
+  { key: 'custom:ts9', program_slot_id: null, date: '2026-12-28', weekday: 1, start: '09:00:00', end: '10:30:00', venue: 'GOR Senayan', level_name: null, capacity: 4, booked: 0, full: false, custom: true, trial_session_id: 'ts9' },
 ]
 const COACHES = [{ id: 'c1', name: 'Dani', specialization: 'Kelas Pemula', position: 'Coach' }]
+const VENUES = [{ id: 'v1', name: 'Lucky Square Lt. 5' }, { id: 'v2', name: 'GOR Senayan' }]
 
 const ATHLETES: Record<string, Record<string, unknown>> = {
   a1: {
@@ -129,6 +131,21 @@ async function mockBackend(page: Page) {
   })
   await page.route('**/api/v1/admin/registrations/trial-slots**', (route) => route.fulfill({ json: { data: SLOTS, message: 'OK' } }))
   await page.route('**/api/v1/admin/registrations/coaches', (route) => route.fulfill({ json: { data: COACHES, message: 'OK' } }))
+  await page.route('**/api/v1/admin/registrations/venues', (route) => route.fulfill({ json: { data: VENUES, message: 'OK' } }))
+  await page.route('**/api/v1/admin/registrations/trial-sessions', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    return route.fulfill({
+      status: 201,
+      json: {
+        data: { key: 'custom:ts-new', program_slot_id: null, date: '2026-12-29', weekday: 2, start: '09:00:00', end: '10:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 0, full: false, custom: true, trial_session_id: 'ts-new' },
+        message: 'Slot khusus dibuat',
+      },
+    })
+  })
+  await page.route('**/api/v1/admin/registrations/trial-sessions/**', (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback()
+    return route.fulfill({ status: 204, body: '' })
+  })
 }
 
 async function noOverflow(page: Page) {
@@ -158,6 +175,35 @@ for (const w of WIDTHS) {
       await page.goto('/pendaftaran?id=a1')
       await expect(page.getByRole('heading', { name: 'Kirana Dewi' })).toBeVisible()
       await expect(page.getByText('1 · Cek data pendaftaran')).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`slot khusus & form "+ Tambah slot" (${w.name}): tampil rapi, tidak ada scroll horizontal`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/pendaftaran?id=a1')
+      await expect(page.getByRole('heading', { name: 'Kirana Dewi' })).toBeVisible()
+      // Slot khusus pre-existing (dari mock) tampil dengan pill & tombol hapus (booked = 0).
+      await expect(page.getByText('SLOT KHUSUS')).toBeVisible()
+      await expect(page.getByRole('button', { name: /Hapus slot khusus/ })).toBeVisible()
+      await noOverflow(page)
+
+      // Buka form "+ Tambah slot".
+      await page.getByRole('button', { name: /Tambah slot/ }).click()
+      await expect(page.getByLabel('Tanggal')).toBeVisible()
+      await expect(page.getByLabel('Jam mulai')).toBeVisible()
+      await expect(page.getByLabel('Jam selesai')).toBeVisible()
+      await expect(page.getByLabel('Tempat')).toBeVisible()
+      await expect(page.getByLabel('Kapasitas', { exact: true })).toBeVisible()
+      await noOverflow(page)
+
+      // Simpan slot baru end-to-end (mock POST /trial-sessions) — flash & pill baru tampil.
+      await page.getByLabel('Tanggal').fill('2026-12-29')
+      await page.getByLabel('Jam mulai').fill('09:00')
+      await page.getByLabel('Jam selesai').fill('10:00')
+      await page.getByLabel('Tempat').selectOption('v1')
+      await page.getByRole('button', { name: 'Simpan slot' }).click()
+      await expect(page.getByRole('status')).toHaveText('Slot khusus dibuat.')
+      await expect(page.getByLabel('Tempat')).not.toBeVisible()
       await noOverflow(page)
     })
 
@@ -200,10 +246,16 @@ for (const w of WIDTHS) {
         '.pa-check-row',
         '.pa-capacity-btn',
         '.pa-slot-label',
+        '.pa-slot-delete',
         'select.pa-fld',
         'button.pa-btn',
         'button.pa-btn2',
       ])
+
+      // Form "+ Tambah slot" terbuka: field & tombolnya juga harus >=44px.
+      await page.getByRole('button', { name: /Tambah slot/ }).click()
+      await expect(page.getByLabel('Tempat')).toBeVisible()
+      await assertTouchTargets(page, ['input.pa-fld', 'select.pa-fld', 'button.pa-btn', 'button.pa-btn2'])
 
       // Tahap jadwal: baris centang "sudah dihubungi" + tombol kehadiran/tolak.
       await page.goto('/pendaftaran?id=a3')

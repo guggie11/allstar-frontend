@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import axios from 'axios'
-import { Loader2, Search } from 'lucide-react'
+import { Loader2, Plus, Search, Trash2 } from 'lucide-react'
 import type { ApiErrorBody } from '@/shared/api/types'
 import {
+  useCreateTrialSlot,
+  useDeleteTrialSlot,
   useRecordAttendance,
   useRegistrationDetail,
   useRegistrationList,
@@ -14,6 +16,7 @@ import {
   useUpdateCapacity,
   useUpdateChecks,
   useUpdateTrialContact,
+  useVenues,
 } from '@/features/registration-review/queries'
 import {
   REQUIRED_CHECKS,
@@ -22,16 +25,22 @@ import {
   dateReached,
   dateShort,
   experienceLabel,
+  firstErrorKey,
   gearLabel,
   healthSummary,
+  hm,
   initials,
+  maxDateISOWIB,
   metaLine,
   pillOf,
   stepState,
   timeRange,
+  todayISOWIB,
   todayLabelWIB,
+  validateSlotForm,
   waitLabel,
 } from '@/features/registration-review/model'
+import type { SlotFormValues } from '@/features/registration-review/model'
 import { REJECT_REASONS } from '@/features/registration-review/types'
 import type { RegistrationDetail, RejectReason, ReviewChecks, StageFilter, TrialSlot } from '@/features/registration-review/types'
 import './pendaftaran.css'
@@ -320,23 +329,41 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
   const [scheduleErr, setScheduleErr] = useState('')
   const [capacityErr, setCapacityErr] = useState<Record<string, string>>({})
   const [capacityPending, setCapacityPending] = useState<Record<string, boolean>>({})
+  const [addSlotOpen, setAddSlotOpen] = useState(false)
+  const [deleteErr, setDeleteErr] = useState<Record<string, string>>({})
+  const [deleteConfirmKey, setDeleteConfirmKey] = useState<string | null>(null)
 
   const slotsQuery = useTrialSlots(detail.id)
   const coachesQuery = useReviewCoaches()
   const capacityMutation = useUpdateCapacity(detail.id)
   const scheduleMutation = useScheduleTrial(detail.id)
+  const deleteSlotMutation = useDeleteTrialSlot(detail.id)
   const scheduleErrRef = useFocusOnChange<HTMLDivElement>(scheduleErr)
 
   function changeCapacity(s: TrialSlot, next: number) {
     setCapacityErr((e) => ({ ...e, [s.key]: '' }))
     setCapacityPending((p) => ({ ...p, [s.key]: true }))
-    capacityMutation.mutate(
-      { program_slot_id: s.program_slot_id, date: s.date, capacity: next },
-      {
-        onError: (err) => setCapacityErr((e) => ({ ...e, [s.key]: apiMessage(err, 'Kapasitas gagal diubah. Coba lagi.') })),
-        onSettled: () => setCapacityPending((p) => ({ ...p, [s.key]: false })),
+    const payload = s.custom
+      ? { trial_session_id: s.trial_session_id!, capacity: next }
+      : { program_slot_id: s.program_slot_id!, date: s.date, capacity: next }
+    capacityMutation.mutate(payload, {
+      onError: (err) => setCapacityErr((e) => ({ ...e, [s.key]: apiMessage(err, 'Kapasitas gagal diubah. Coba lagi.') })),
+      onSettled: () => setCapacityPending((p) => ({ ...p, [s.key]: false })),
+    })
+  }
+
+  function deleteSlot(s: TrialSlot) {
+    setDeleteErr((e) => ({ ...e, [s.key]: '' }))
+    deleteSlotMutation.mutate(s.trial_session_id!, {
+      onSuccess: () => {
+        setDeleteConfirmKey(null)
+        if (slotKey === s.key) setSlotKey('')
       },
-    )
+      onError: (err) => {
+        setDeleteConfirmKey(null)
+        setDeleteErr((e) => ({ ...e, [s.key]: apiMessage(err, 'Slot gagal dihapus. Coba lagi.') }))
+      },
+    })
   }
 
   async function toggleCheck(key: keyof ReviewChecks) {
@@ -367,8 +394,11 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
     const slot = (slotsQuery.data ?? []).find((s) => s.key === slotKey)
     if (!slot) return
     setScheduleErr('')
+    const payload = slot.custom
+      ? { trial_session_id: slot.trial_session_id!, coach_id: coachId, contacted }
+      : { program_slot_id: slot.program_slot_id!, date: slot.date, coach_id: coachId, contacted }
     try {
-      await scheduleMutation.mutateAsync({ program_slot_id: slot.program_slot_id, date: slot.date, coach_id: coachId, contacted })
+      await scheduleMutation.mutateAsync(payload)
       onFlash(`Sesi coba ${detail.name.split(' ')[0]} dijadwalkan ${dateShort(slot.date)} · ${timeRange(slot.start, slot.end)}. Jadwal tampil di akun orang tua; hubungi lewat telepon untuk konfirmasi.`)
     } catch (err) {
       setScheduleErr(apiMessage(err, 'Jadwal gagal disimpan. Coba lagi.'))
@@ -411,12 +441,14 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
           {(slotsQuery.data ?? []).map((s) => {
             const on = slotKey === s.key
             const min = Math.max(1, s.booked)
+            const canDelete = s.custom && s.booked === 0
+            const confirming = deleteConfirmKey === s.key
             return (
               <div key={s.key} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <label
                     className="pa-slot-label"
-                    style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '8px 12px', boxSizing: 'border-box', borderRadius: 12, border: `1.5px solid ${on ? '#1b1c1e' : '#e2e3e3'}`, background: on ? '#f4f4f4' : '#ffffff', cursor: s.full ? 'not-allowed' : 'pointer', opacity: s.full ? 0.5 : 1 }}
+                    style={{ flex: '1 1 220px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '8px 12px', boxSizing: 'border-box', borderRadius: 12, border: `1.5px solid ${on ? '#1b1c1e' : '#e2e3e3'}`, background: on ? '#f4f4f4' : '#ffffff', cursor: s.full ? 'not-allowed' : 'pointer', opacity: s.full ? 0.5 : 1 }}
                   >
                     <input
                       type="radio"
@@ -427,7 +459,12 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
                       style={{ width: 17, height: 17, accentColor: '#1b1c1e' }}
                     />
                     <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                      <span style={{ fontSize: 14, fontWeight: 600 }}>{dateShort(s.date)} · {timeRange(s.start, s.end)}</span>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 14, fontWeight: 600 }}>{dateShort(s.date)} · {timeRange(s.start, s.end)}</span>
+                        {s.custom && (
+                          <span className="pa-pill-custom">SLOT KHUSUS</span>
+                        )}
+                      </span>
                       <span style={{ fontSize: 12, color: '#6c6e70' }}>{s.venue}{s.level_name ? ` · ${s.level_name}` : ''}</span>
                     </span>
                     <span className="pa-mono" style={{ fontSize: 11, color: s.full ? '#c0402a' : '#6c6e70' }}>{s.booked}/{s.capacity}</span>
@@ -438,15 +475,50 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
                     disabled={capacityPending[s.key]}
                     onChange={(cap) => changeCapacity(s, cap)}
                   />
+                  {canDelete && !confirming && (
+                    <button
+                      type="button"
+                      className="pa-slot-delete"
+                      aria-label={`Hapus slot khusus ${dateShort(s.date)} ${hm(s.start)}`}
+                      onClick={() => setDeleteConfirmKey(s.key)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                 </div>
+                {confirming && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fdf6f4', borderRadius: 10, padding: '8px 10px' }}>
+                    <span style={{ fontSize: 12, flex: 1 }}>Yakin hapus slot khusus ini?</span>
+                    <button type="button" onClick={() => deleteSlot(s)} disabled={deleteSlotMutation.isPending} className="pa-btn2" style={{ color: '#b53a22', borderColor: '#f0cfc6' }}>Ya, hapus</button>
+                    <button type="button" onClick={() => setDeleteConfirmKey(null)} className="pa-btn2">Batal</button>
+                  </div>
+                )}
                 {capacityErr[s.key] && (
                   <span role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{capacityErr[s.key]}</span>
+                )}
+                {deleteErr[s.key] && (
+                  <span role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{deleteErr[s.key]}</span>
                 )}
               </div>
             )
           })}
           {!slotsQuery.isLoading && (slotsQuery.data ?? []).length === 0 && (
             <span style={{ fontSize: 13, color: '#6c6e70' }}>Tidak ada slot sesi coba tersedia 28 hari ke depan untuk program ini.</span>
+          )}
+          {addSlotOpen ? (
+            <AddSlotForm
+              onCancel={() => setAddSlotOpen(false)}
+              onCreated={(slot) => {
+                setSlotKey(slot.key)
+                setAddSlotOpen(false)
+                onFlash('Slot khusus dibuat.')
+              }}
+              athleteId={detail.id}
+            />
+          ) : (
+            <button type="button" className="pa-btn2" style={{ alignSelf: 'flex-start' }} onClick={() => setAddSlotOpen(true)}>
+              <Plus size={14} style={{ marginRight: 6, verticalAlign: -2 }} /> Tambah slot
+            </button>
           )}
         </fieldset>
         <label className="pa-lbl" htmlFor="pa-coach">Coach penilai
@@ -479,6 +551,167 @@ function CapacityStepper({ capacity, min, onChange, disabled }: { capacity: numb
       <button type="button" aria-label="Kurangi kapasitas" disabled={disabled || capacity <= min} onClick={() => onChange(Math.max(min, capacity - 1))} className="pa-capacity-btn">−</button>
       <span className="pa-mono" style={{ fontSize: 11, minWidth: 18, textAlign: 'center' }}>{capacity}</span>
       <button type="button" aria-label="Tambah kapasitas" disabled={disabled || capacity >= 30} onClick={() => onChange(Math.min(30, capacity + 1))} className="pa-capacity-btn">+</button>
+    </div>
+  )
+}
+
+/**
+ * Form inline "+ Tambah slot" — bikin slot sesi coba khusus (berlaku untuk
+ * SEMUA program, bukan hanya pendaftar yang sedang dibuka). Validasi klien
+ * mencerminkan kontrak server (lihat model.validateSlotForm); error server
+ * (409 kembar, 422 lain) ditampilkan apa adanya dari `error.message`.
+ */
+function AddSlotForm({
+  athleteId,
+  onCreated,
+  onCancel,
+}: {
+  athleteId: string
+  onCreated: (slot: TrialSlot) => void
+  onCancel: () => void
+}) {
+  const venuesQuery = useVenues()
+  const createMutation = useCreateTrialSlot(athleteId)
+  const [values, setValues] = useState<SlotFormValues>({ date: '', start: '', end: '', venueId: '', capacity: 6 })
+  const [errors, setErrors] = useState<ReturnType<typeof validateSlotForm>>({})
+  const [serverErr, setServerErr] = useState('')
+
+  const dateRef = useRef<HTMLInputElement>(null)
+  const startRef = useRef<HTMLInputElement>(null)
+  const endRef = useRef<HTMLInputElement>(null)
+  const venueRef = useRef<HTMLSelectElement>(null)
+  const capacityRef = useRef<HTMLInputElement>(null)
+  const serverErrRef = useFocusOnChange<HTMLDivElement>(serverErr)
+  const fieldRefs: Record<string, RefObject<HTMLInputElement | HTMLSelectElement | null>> = {
+    date: dateRef,
+    start: startRef,
+    end: endRef,
+    venueId: venueRef,
+    capacity: capacityRef,
+  }
+
+  function set<K extends keyof SlotFormValues>(key: K, value: SlotFormValues[K]) {
+    setValues((v) => ({ ...v, [key]: value }))
+    setErrors((e) => ({ ...e, [key]: undefined }))
+  }
+
+  async function submit() {
+    const nextErrors = validateSlotForm(values)
+    setErrors(nextErrors)
+    const first = firstErrorKey(nextErrors)
+    if (first) {
+      fieldRefs[first]?.current?.focus()
+      return
+    }
+    setServerErr('')
+    try {
+      const slot = await createMutation.mutateAsync({
+        date: values.date,
+        start: values.start,
+        end: values.end,
+        venue_id: values.venueId,
+        capacity: values.capacity,
+      })
+      onCreated(slot)
+    } catch (err) {
+      setServerErr(apiMessage(err, 'Slot gagal dibuat. Coba lagi.'))
+    }
+  }
+
+  const today = todayISOWIB()
+  const max = maxDateISOWIB()
+
+  return (
+    <div className="pa-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-label="Tambah slot sesi coba khusus">
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <label className="pa-lbl" htmlFor="pa-slot-date" style={{ flex: '1 1 140px' }}>Tanggal
+          <input
+            ref={dateRef}
+            id="pa-slot-date"
+            type="date"
+            className="pa-fld"
+            min={today}
+            max={max}
+            value={values.date}
+            onChange={(e) => set('date', e.target.value)}
+            aria-invalid={Boolean(errors.date)}
+            aria-describedby={errors.date ? 'pa-slot-date-err' : undefined}
+          />
+        </label>
+        <label className="pa-lbl" htmlFor="pa-slot-start" style={{ flex: '1 1 110px' }}>Jam mulai
+          <input
+            ref={startRef}
+            id="pa-slot-start"
+            type="time"
+            step={900}
+            className="pa-fld"
+            value={values.start}
+            onChange={(e) => set('start', e.target.value)}
+            aria-invalid={Boolean(errors.start)}
+            aria-describedby={errors.start ? 'pa-slot-start-err' : undefined}
+          />
+        </label>
+        <label className="pa-lbl" htmlFor="pa-slot-end" style={{ flex: '1 1 110px' }}>Jam selesai
+          <input
+            ref={endRef}
+            id="pa-slot-end"
+            type="time"
+            step={900}
+            className="pa-fld"
+            value={values.end}
+            onChange={(e) => set('end', e.target.value)}
+            aria-invalid={Boolean(errors.end)}
+            aria-describedby={errors.end ? 'pa-slot-end-err' : undefined}
+          />
+        </label>
+      </div>
+      {errors.date && <span id="pa-slot-date-err" role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{errors.date}</span>}
+      {errors.start && <span id="pa-slot-start-err" role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{errors.start}</span>}
+      {errors.end && <span id="pa-slot-end-err" role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{errors.end}</span>}
+
+      <label className="pa-lbl" htmlFor="pa-slot-venue">Tempat
+        <select
+          ref={venueRef}
+          id="pa-slot-venue"
+          className="pa-fld"
+          value={values.venueId}
+          onChange={(e) => set('venueId', e.target.value)}
+          aria-invalid={Boolean(errors.venueId)}
+          aria-describedby={errors.venueId ? 'pa-slot-venue-err' : undefined}
+        >
+          <option value="">Pilih tempat</option>
+          {(venuesQuery.data ?? []).map((v) => (
+            <option key={v.id} value={v.id}>{v.name}</option>
+          ))}
+        </select>
+      </label>
+      {errors.venueId && <span id="pa-slot-venue-err" role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{errors.venueId}</span>}
+
+      <label className="pa-lbl" htmlFor="pa-slot-capacity" style={{ maxWidth: 140 }}>Kapasitas
+        <input
+          ref={capacityRef}
+          id="pa-slot-capacity"
+          type="number"
+          min={1}
+          max={30}
+          className="pa-fld"
+          value={values.capacity}
+          onChange={(e) => set('capacity', Number(e.target.value))}
+          aria-invalid={Boolean(errors.capacity)}
+          aria-describedby={errors.capacity ? 'pa-slot-capacity-err' : undefined}
+        />
+      </label>
+      {errors.capacity && <span id="pa-slot-capacity-err" role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{errors.capacity}</span>}
+
+      {serverErr && <div ref={serverErrRef} tabIndex={-1} role="alert" style={{ background: '#fdece8', color: '#a2321d', borderRadius: 10, padding: '10px 12px', fontSize: 13 }}>{serverErr}</div>}
+
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" onClick={() => void submit()} disabled={createMutation.isPending} className="pa-btn" style={{ background: '#1b1c1e', color: '#ffffff' }}>
+          {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" style={{ marginRight: 8 }} />}
+          Simpan slot
+        </button>
+        <button type="button" onClick={onCancel} className="pa-btn2">Batal</button>
+      </div>
     </div>
   )
 }
