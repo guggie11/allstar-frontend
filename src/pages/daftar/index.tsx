@@ -20,6 +20,7 @@ import {
 import { clearDraft, loadDraft, saveDraft } from '@/features/registration/draft'
 import { ageCategory, ageOf, initials, isEmail, isPhone, passwordError } from '@/features/registration/validation'
 import type { AthleteOut, Experience, Gear, Relation } from '@/features/registration/types'
+import { dateLong, timeRange } from '@/features/registration-review/model'
 import './daftar.css'
 
 type Stage = 'pilih' | 'akun' | 'anak' | 'setuju' | 'ringkas' | 'status'
@@ -1403,7 +1404,7 @@ const STATUS_PILL: Record<string, [string, string, string]> = {
 const STATUS_RANK: Record<string, number> = { pending: 1, trial: 2, accepted: 3, active: 4, declined: 1 }
 const STATUS_BODY: Record<string, string> = {
   pending: 'Terkirim. Admin akan meninjau data ini dan mengabari lewat email.',
-  trial: 'Sesi coba sudah dijadwalkan. Admin akan mengabari lewat email.',
+  trial: 'Sesi coba sudah dijadwalkan. Detailnya di bawah dan juga sudah dikirim ke email Anda.',
   accepted: 'Diterima. Admin akan mengabari lewat email soal latihan pertama.',
   active: 'Sudah mulai latihan. Jadwal dan progres bisa dipantau dari akun.',
   declined: 'Admin akan menghubungi untuk menjelaskan dan memberi pilihan lain.',
@@ -1449,6 +1450,24 @@ function StatusStep({ me, kind, onAddKid }: { me: NonNullable<ReturnType<typeof 
             <div style={{ background: '#f4f4f4', borderRadius: 14, padding: '14px 16px', fontSize: 14, lineHeight: 1.5, color: '#4a4c4e' }}>
               {STATUS_BODY[a.status] ?? STATUS_BODY.pending}
             </div>
+            {a.status === 'trial' && a.trial && (
+              <div style={{ background: '#eaf1f7', borderRadius: 14, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: '#2f5370' }}>Sesi coba</span>
+                <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 16px', margin: 0, fontSize: 13 }}>
+                  <dt style={{ color: '#4a4c4e' }}>Waktu</dt><dd style={{ margin: 0 }}>{dateLong(a.trial.date)} · {timeRange(a.trial.start, a.trial.end)}</dd>
+                  <dt style={{ color: '#4a4c4e' }}>Tempat</dt><dd style={{ margin: 0 }}>{a.trial.venue}</dd>
+                  <dt style={{ color: '#4a4c4e' }}>Coach</dt><dd style={{ margin: 0 }}>{a.trial.coach_name}</dd>
+                  <dt style={{ color: '#4a4c4e' }}>Perlengkapan</dt><dd style={{ margin: 0 }}>Sepatu inline skate, helm, pelindung lutut, siku, dan pergelangan tangan</dd>
+                </dl>
+              </div>
+            )}
+            {a.status === 'declined' && a.decision && (
+              <div style={{ background: '#fdf6f4', borderRadius: 14, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: '#a2321d' }}>Ditolak</span>
+                <span style={{ fontSize: 13 }}><b>Alasan:</b> {a.decision.reason}</span>
+                {a.decision.note && <span style={{ fontSize: 13 }}><b>Saran:</b> {a.decision.note}</span>}
+              </div>
+            )}
           </section>
         )
       })}

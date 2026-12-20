@@ -1,0 +1,159 @@
+/* Halaman Proses pendaftaran (admin, Tahap A) — papan 5.2 PendaftaranAdmin.dc.html.
+   Kelas dasar (pa-card/pa-lbl/pa-fld/pa-btn/pa-btn2/pa-kv/pa-mono) meniru
+   kelas generik desain (.card/.lbl/.fld/.btn/.btn2/.kv/.mono), diberi prefix
+   supaya tidak bentrok dengan halaman lain (roles.css pakai rz-, daftar pakai rg-). */
+
+.pa-mono { font-family: 'Geist Mono', monospace; }
+
+.pa-card {
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 16px;
+  padding: 18px;
+}
+
+.pa-lbl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pa-fld {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid #dcdddd;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  background: #ffffff;
+  color: #1b1c1e;
+}
+textarea.pa-fld {
+  padding: 10px 12px;
+  min-height: 72px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.pa-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pa-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.pa-btn2 {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid #dcdddd;
+  border-radius: 12px;
+  background: #ffffff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1b1c1e;
+}
+.pa-btn2:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.pa-kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
+.pa-kv dt { color: #6c6e70; }
+.pa-kv dd { margin: 0; }
+
+.pa-item:hover { background: #fafafa; }
+
+/* Tab chip daftar pendaftar (sebelumnya height inline 32px — pindah ke
+   kelas supaya @media(pointer:coarse) di bawah bisa menimpanya; inline
+   style SELALU menang atas aturan CSS apa pun, termasuk media query). */
+.pa-tab {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Baris centang/pilihan (checkbox & radio dibungkus <label>): tinggi dasar
+   mengikuti desain, dibesarkan ke >=44px di layar sentuh lewat media query
+   di bawah — jangan beri inline minHeight pada elemen ini. */
+.pa-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  cursor: pointer;
+  min-height: 28px;
+}
+
+/* Tombol -/+ kapasitas slot: kompak di desktop, >=44px di layar sentuh. */
+.pa-capacity-btn {
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0;
+  font-size: 14px;
+  border: 1.5px solid #dcdddd;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1b1c1e;
+  cursor: pointer;
+  font-family: inherit;
+}
+.pa-capacity-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+@media (max-width: 720px) {
+  .pa-main { padding: 16px !important; }
+}
+
+/* Lima label tahap (Cek data…Laporan) berdesak di layar sempit: "Keputusan"
+   (kata terpanjang) tidak muat 1 baris di kolom ~70px pada 390px. Kecilkan
+   di layar sempit supaya tidak pecah per-huruf (overflow-wrap: break-word
+   di komponen tetap jadi jaring pengaman terakhir). */
+@media (max-width: 480px) {
+  .pa-step-label {
+    font-size: 10.5px !important;
+  }
+}
+
+/* Target sentuh >= 44px di layar sentuh: tab, chip, baris centang/pilihan,
+   dan kontrol kapasitas di desain desktop lebih pendek dari itu (28-40px),
+   jadi dibesarkan khusus untuk pointer:coarse tanpa mengubah tampilan
+   desktop. PENTING: tidak ada style ini yang boleh ditimpa oleh inline
+   minHeight di komponen — itulah bug yang diperbaiki di sini. */
+.pa-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 12px;
+}
+
+@media (pointer: coarse) {
+  .pa-search {
+    min-height: 44px;
+  }
+  .pa-tab, .pa-chip {
+    min-height: 44px;
+  }
+  .pa-check-row {
+    min-height: 44px;
+  }
+  .pa-capacity-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
