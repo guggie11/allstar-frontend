@@ -1,0 +1,154 @@
+// Types for /api/v1/admin/registrations (Tahap A, PendaftaranAdmin.dc.html
+// papan 5.2). Mirrors allstar-backend/src/app/schemas/registration.py
+// (bagian admin) field-for-field — lihat pendaftaran-a-api.md.
+
+export type Stage = 'baru' | 'jadwal' | 'asesmen' | 'selesai'
+// 'keputusan' tidak pernah ada di kontrak (Tahap A tidak menghasilkan tahap
+// ini — lihat brief), tapi tab-nya tetap tampil seperti desain, selalu
+// kosong, tanpa pernah dikirim ke API sebagai `stage`.
+export type StageFilter = 'semua' | Stage | 'keputusan'
+
+export interface ProgramRef {
+  id: string
+  name: string
+}
+
+export interface TrialSummary {
+  date: string
+  start: string
+  end: string
+  venue: string
+}
+
+export interface RegistrationListItem {
+  id: string
+  reg_no: string
+  name: string
+  age: number
+  age_category: string
+  program: ProgramRef
+  parent_name: string
+  stage: Stage
+  status: string
+  submitted_at: string
+  waiting_days: number
+  trial: TrialSummary | null
+  decision_reason: string | null
+}
+
+export interface RegistrationCounts {
+  semua: number
+  baru: number
+  jadwal: number
+  asesmen: number
+  selesai: number
+  baru_menunggu_2_hari: number
+}
+
+export interface RegistrationListData {
+  items: RegistrationListItem[]
+  counts: RegistrationCounts
+  total: number
+  page: number
+  per_page: number
+}
+
+export interface ParentInfo {
+  name: string
+  relation: string
+  phone: string
+  email: string
+  kind: string
+}
+
+export interface ReviewChecks {
+  data: boolean
+  setuju: boolean
+  kontak: boolean
+  sehat: boolean
+}
+
+export interface CoachRef {
+  id: string
+  name: string
+  specialization: string | null
+}
+
+export interface TrialDetail {
+  session_id: string
+  date: string
+  start: string
+  end: string
+  venue: string
+  coach: CoachRef | null
+  contacted: boolean
+  attended: boolean | null
+  absences: number
+  scheduled_at: string
+}
+
+export interface DecisionDetail {
+  reason: string
+  note: string | null
+  decided_at: string
+  decided_by_name: string | null
+}
+
+export interface RegistrationDetail {
+  id: string
+  reg_no: string
+  name: string
+  birth_date: string
+  age: number
+  age_category: string
+  sex: 'L' | 'P'
+  program: { id: string; name: string; kind: string }
+  experience: string
+  previous_club: string | null
+  gear: string
+  health_condition: string | null
+  allergy: string | null
+  injury: string | null
+  emergency_same_as_account: boolean
+  emergency_name: string | null
+  emergency_phone: string | null
+  media_consent: boolean
+  submitted_at: string
+  waiting_days: number
+  stage: Stage
+  status: string
+  parent: ParentInfo
+  checks: ReviewChecks
+  trial: TrialDetail | null
+  decision: DecisionDetail | null
+}
+
+export interface TrialSlot {
+  key: string
+  program_slot_id: string
+  date: string
+  weekday: string
+  start: string
+  end: string
+  venue: string
+  level_name: string | null
+  capacity: number
+  booked: number
+  full: boolean
+}
+
+export interface Coach {
+  id: string
+  name: string
+  specialization: string | null
+  position: string | null
+}
+
+export const REJECT_REASONS = [
+  'Usia belum memenuhi',
+  'Perlu surat izin dokter dulu',
+  'Kelas penuh · masuk daftar tunggu',
+  'Tidak hadir sesi coba 2 kali',
+  'Lainnya',
+] as const
+export type RejectReason = (typeof REJECT_REASONS)[number]

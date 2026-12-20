@@ -61,6 +61,10 @@ export interface AthleteOut extends AthletePayload {
   reg_no: string | null
   submitted_at: string | null
   media_consent: boolean
+  /** Hanya terisi saat status trial (tahap jadwal/asesmen) — kontrak admin registrations §Akun orang tua. */
+  trial: { date: string; start: string; end: string; venue: string; coach_name: string } | null
+  /** Hanya terisi saat status declined. */
+  decision: { reason: string; note: string | null } | null
 }
 
 export interface RegistrationOut {

@@ -145,6 +145,22 @@ export const router = createBrowserRouter([
     },
   },
   {
+    // Proses pendaftaran (Tahap A, design papan 5.2). Admin/head-coach only.
+    path: '/pendaftaran',
+    lazy: async () => {
+      const { PendaftaranPage } = await import('../pages/pendaftaran')
+      return {
+        Component: () => (
+          <WithLayout>
+            <PermissionRoute permission="registration.review">
+              <PendaftaranPage />
+            </PermissionRoute>
+          </WithLayout>
+        ),
+      }
+    },
+  },
+  {
     // Reference data other features point at.
     path: '/categories',
     lazy: async () => {
