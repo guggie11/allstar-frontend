@@ -136,6 +136,19 @@ async function noOverflow(page: Page) {
   expect(hasHScroll, 'tidak boleh ada scroll horizontal').toBe(false)
 }
 
+async function assertTouchTargets(page: Page, selectors: string[]) {
+  for (const sel of selectors) {
+    const locator = page.locator(sel)
+    const count = await locator.count()
+    expect(count, `${sel}: tidak ditemukan satupun`).toBeGreaterThan(0)
+    for (let i = 0; i < count; i++) {
+      const box = await locator.nth(i).boundingBox()
+      expect(box, `${sel}[${i}] harus punya bounding box`).not.toBeNull()
+      if (box) expect(box.height, `${sel}[${i}] tinggi ${box.height}px < 44px`).toBeGreaterThanOrEqual(44)
+    }
+  }
+}
+
 for (const w of WIDTHS) {
   test.describe(`tata letak /pendaftaran @ ${w.name}`, () => {
     test.use({ viewport: { width: w.width, height: w.height }, hasTouch: w.hasTouch, isMobile: w.isMobile })
@@ -173,16 +186,28 @@ for (const w of WIDTHS) {
       await noOverflow(page)
     })
 
-    test(`target sentuh >=44px pada kontrol utama (${w.name})`, async ({ page }) => {
+    test(`target sentuh >=44px pada SEMUA kontrol interaktif (${w.name})`, async ({ page }) => {
       test.skip(!w.hasTouch, 'hanya relevan di pointer:coarse')
       await mockBackend(page)
+
+      // Tahap baru: tab daftar, baris centang (checkbox), kartu slot (radio),
+      // tombol kapasitas -/+, select coach, dan tombol aksi utama.
       await page.goto('/pendaftaran?id=a1')
       await expect(page.getByRole('heading', { name: 'Kirana Dewi' })).toBeVisible()
-      for (const sel of ['button:has-text("Tolak pendaftaran")', 'button:has-text("Simpan jadwal sesi coba")']) {
-        const box = await page.locator(sel).first().boundingBox()
-        expect(box, `${sel} harus punya bounding box`).not.toBeNull()
-        if (box) expect(box.height, `${sel} < 44px: ${box.height}`).toBeGreaterThanOrEqual(44)
-      }
+      await assertTouchTargets(page, [
+        '.pa-tab',
+        '.pa-check-row',
+        '.pa-capacity-btn',
+        '.pa-slot-label',
+        'select.pa-fld',
+        'button.pa-btn',
+        'button.pa-btn2',
+      ])
+
+      // Tahap jadwal: baris centang "sudah dihubungi" + tombol kehadiran/tolak.
+      await page.goto('/pendaftaran?id=a3')
+      await expect(page.getByRole('heading', { name: 'Nadia Putri' })).toBeVisible()
+      await assertTouchTargets(page, ['.pa-check-row', 'button.pa-btn', 'button.pa-btn2'])
     })
   })
 }

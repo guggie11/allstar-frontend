@@ -50,11 +50,10 @@ let scheduleCalls: Array<{ id: string; body: unknown }> = []
 let rejectCalls: Array<{ id: string; body: unknown }> = []
 let capacityCalls: Array<unknown> = []
 let checkPutFails = false
+let capacityFailKey: string | null = null
+let listCallCount = 0
 
-const SLOTS = [
-  { key: 'ps1:2026-12-26', program_slot_id: 'ps1', date: '2026-12-26', weekday: 5, start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 5, full: false },
-  { key: 'ps1:2027-01-02', program_slot_id: 'ps1', date: '2027-01-02', weekday: 5, start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 6, full: true },
-]
+let SLOTS: Array<{ key: string; program_slot_id: string; date: string; weekday: number; start: string; end: string; venue: string; level_name: string | null; capacity: number; booked: number; full: boolean }> = []
 const COACHES = [{ id: 'c1', name: 'Dani', specialization: 'Kelas Pemula', position: 'Coach' }]
 
 function renderPage(url = '/pendaftaran') {
@@ -71,24 +70,39 @@ function renderPage(url = '/pendaftaran') {
 }
 
 beforeEach(() => {
+  SLOTS = [
+    { key: 'ps1:2026-12-26', program_slot_id: 'ps1', date: '2026-12-26', weekday: 5, start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 5, full: false },
+    { key: 'ps1:2027-01-02', program_slot_id: 'ps1', date: '2027-01-02', weekday: 5, start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 6, full: true },
+  ]
   athletes = [
     athlete({ id: 'a1', name: 'Kirana Dewi', stage: 'baru', waiting_days: 2 }),
     athlete({ id: 'a2', name: 'Bima Santoso', stage: 'baru', waiting_days: 8 }),
     athlete({ id: 'a3', name: 'Nadia Putri', stage: 'jadwal', waiting_days: 7, trial: { date: '2026-12-12', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' } }),
     athlete({ id: 'a4', name: 'Fajar Hidayat', stage: 'selesai', status: 'declined', waiting_days: 0, decision_reason: 'Tidak hadir sesi coba 2 kali' }),
+    athlete({ id: 'a5', name: 'Doni Saputra', stage: 'selesai', status: 'declined', waiting_days: 0, decision_reason: 'Kelas penuh · masuk daftar tunggu' }),
   ]
-  checksById = { a1: { data: false, setuju: false, kontak: false, sehat: false }, a2: { data: true, setuju: true, kontak: true, sehat: true } }
+  checksById = { a1: { data: false, setuju: false, kontak: false, sehat: false }, a2: { data: true, setuju: true, kontak: true, sehat: true }, a3: { data: true, setuju: true, kontak: true, sehat: true } }
   trialById = {
     a3: { session_id: 'ts1', date: '2026-12-12', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach: { id: 'c1', name: 'Dani', specialization: null }, contacted: true, attended: null, absences: 0, scheduled_at: '2026-12-10T03:00:00Z' },
+    // a5: ditolak dari tahap 'jadwal' — sesi sudah terjadwal tapi kehadiran
+    // belum pernah dicatat (attended: null), dipakai untuk menguji stepper
+    // 'selesai' (02 harus tampil selesai, 03 tidak).
+    a5: { session_id: 'ts2', date: '2026-12-15', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach: { id: 'c1', name: 'Dani', specialization: null }, contacted: true, attended: null, absences: 0, scheduled_at: '2026-12-11T03:00:00Z' },
   }
-  decisionById = { a4: { reason: 'Tidak hadir sesi coba 2 kali', note: 'Silakan daftar lagi.', decided_at: '2026-12-01T03:00:00Z', decided_by_name: 'Admin' } }
+  decisionById = {
+    a4: { reason: 'Tidak hadir sesi coba 2 kali', note: 'Silakan daftar lagi.', decided_at: '2026-12-01T03:00:00Z', decided_by_name: 'Admin' },
+    a5: { reason: 'Kelas penuh · masuk daftar tunggu', note: null, decided_at: '2026-12-16T03:00:00Z', decided_by_name: 'Admin' },
+  }
   scheduleCalls = []
   rejectCalls = []
   capacityCalls = []
   checkPutFails = false
+  capacityFailKey = null
+  listCallCount = 0
 
   server.use(
     http.get(`${BASE}/`, ({ request }) => {
+      listCallCount += 1
       const url = new URL(request.url)
       const stage = url.searchParams.get('stage') ?? 'semua'
       const q = (url.searchParams.get('q') ?? '').toLowerCase()
@@ -108,8 +122,17 @@ beforeEach(() => {
     // yang sama, dan msw memakai pencocokan pertama yang terdaftar.
     http.get(`${BASE}/trial-slots`, () => HttpResponse.json({ data: SLOTS, message: 'OK' })),
     http.put(`${BASE}/trial-slots/capacity`, async ({ request }) => {
-      capacityCalls.push(await request.json())
-      return HttpResponse.json({ data: SLOTS, message: 'OK' })
+      const body = (await request.json()) as { program_slot_id: string; date: string; capacity: number }
+      capacityCalls.push(body)
+      const slot = SLOTS.find((s) => s.program_slot_id === body.program_slot_id && s.date === body.date)!
+      if (capacityFailKey === slot.key) {
+        return HttpResponse.json(
+          { error: { code: 'TRIAL_CAPACITY_BELOW_BOOKED', message: `Kapasitas tidak boleh kurang dari ${slot.booked} anak yang sudah terdaftar di slot ini.`, details: [], request_id: 'x' } },
+          { status: 409 },
+        )
+      }
+      slot.capacity = body.capacity
+      return HttpResponse.json({ data: slot, message: 'OK' })
     }),
     http.get(`${BASE}/coaches`, () => HttpResponse.json({ data: COACHES, message: 'OK' })),
     http.get(`${BASE}/:id`, ({ params }) => {
@@ -189,13 +212,23 @@ describe('Halaman Proses pendaftaran — daftar, tab, cari', () => {
     expect(within(list).queryByText('Kirana Dewi')).not.toBeInTheDocument()
   })
 
-  it('tab Keputusan selalu kosong tanpa memanggil API dengan stage tak dikenal', async () => {
+  it('tab Keputusan selalu kosong dan TIDAK memanggil API (enabled:false)', async () => {
     const user = userEvent.setup()
     renderPage()
     await screen.findByText('Kirana Dewi')
     const list = screen.getByLabelText('Daftar pendaftar')
+    // Pindah dulu ke tab lain (stage berbeda dari 'semua') supaya transisi
+    // berikutnya ke Keputusan benar-benar mengganti queryKey — kalau tidak,
+    // sabotase "enabled selalu true" tidak akan pernah ketahuan karena
+    // queryKey-nya kebetulan sama dengan saat mount.
+    await user.click(within(list).getByRole('button', { name: /Perlu dijadwalkan 2/ }))
+    await waitFor(() => expect(within(list).queryByText('Nadia Putri')).not.toBeInTheDocument())
+    const callsBeforeSwitch = listCallCount
     await user.click(within(list).getByRole('button', { name: /Keputusan/ }))
     expect(await screen.findByText('Tidak ada pendaftar di tahap ini.')).toBeInTheDocument()
+    // Beri waktu seandainya ada efek async yang masih mau memanggil API.
+    await new Promise((r) => setTimeout(r, 150))
+    expect(listCallCount).toBe(callsBeforeSwitch)
   })
 
   it('cari menyaring nama/REG (debounced)', async () => {
@@ -259,6 +292,26 @@ describe('Tahap baru — cek data & jadwal sesi coba', () => {
     await waitFor(() => expect(capacityCalls).toEqual([{ program_slot_id: 'ps1', date: '2026-12-26', capacity: 7 }]))
   })
 
+  it('kapasitas tidak bisa diturunkan di bawah jumlah anak yang sudah terdaftar (booked)', async () => {
+    renderPage('/pendaftaran?id=a2')
+    await waitFor(() => expect(screen.getAllByText(/Lucky Square Lt\. 5/).length).toBeGreaterThan(0))
+    // Slot kedua: capacity 6, booked 6 — tombol "-" harus nonaktif karena capacity sudah sama dengan booked.
+    const minusButtons = screen.getAllByRole('button', { name: 'Kurangi kapasitas' })
+    expect(minusButtons[1]).toBeDisabled()
+    // Slot pertama: capacity 6, booked 5 — masih bisa turun satu kali, tapi tidak lagi setelahnya (akan jadi 5 = booked).
+    expect(minusButtons[0]).toBeEnabled()
+  })
+
+  it('409 TRIAL_CAPACITY_BELOW_BOOKED dari server tampil di dekat slot itu (pesan server, bukan teks umum)', async () => {
+    const user = userEvent.setup()
+    capacityFailKey = 'ps1:2026-12-26'
+    renderPage('/pendaftaran?id=a2')
+    await waitFor(() => expect(screen.getAllByText(/Lucky Square Lt\. 5/).length).toBeGreaterThan(0))
+    const plusButtons = screen.getAllByRole('button', { name: 'Tambah kapasitas' })
+    await user.click(plusButtons[0])
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kapasitas tidak boleh kurang dari 5 anak')
+  })
+
   it('Tolak: alasan "Lainnya" mewajibkan saran', async () => {
     const user = userEvent.setup()
     renderPage('/pendaftaran?id=a1')
@@ -309,5 +362,74 @@ describe('Tahap selesai — laporan penolakan', () => {
     renderPage('/pendaftaran?id=a4')
     expect(await screen.findByText('Tidak hadir sesi coba 2 kali')).toBeInTheDocument()
     expect(screen.getByText(/Silakan daftar lagi\./)).toBeInTheDocument()
+  })
+
+  it('stepper: tolak dari tahap baru (trial tidak pernah ada) → 02/03 abu-abu, bukan hijau', async () => {
+    renderPage('/pendaftaran?id=a4') // a4: decision ada, trial null (tidak pernah dijadwalkan)
+    await screen.findByText('Tidak hadir sesi coba 2 kali')
+    const steps = screen.getByLabelText('Tahap proses')
+    // Langkah 1 (Cek data) & 4/5 (Keputusan/Laporan) selesai; 2 & 3 (Sesi
+    // coba/Asesmen) TIDAK, karena sesi coba tidak pernah terjadi.
+    const bars = steps.querySelectorAll('li > span:first-child')
+    expect(bars[0]).toHaveStyle({ background: 'rgb(46, 158, 107)' }) // hijau = selesai
+    expect(bars[1]).toHaveStyle({ background: 'rgb(220, 221, 221)' }) // abu-abu = belum/skip
+    expect(bars[2]).toHaveStyle({ background: 'rgb(220, 221, 221)' })
+    expect(bars[3]).toHaveStyle({ background: 'rgb(46, 158, 107)' })
+    expect(bars[4]).toHaveStyle({ background: 'rgb(46, 158, 107)' })
+  })
+
+  it('stepper: tolak dari tahap jadwal (trial pernah dijadwalkan, belum diasesmen) → 02 hijau, 03 abu-abu', async () => {
+    renderPage('/pendaftaran?id=a5') // a5: decision ada, trial ada tapi attended null (ditolak dari jadwal)
+    await screen.findByText('Kelas penuh · masuk daftar tunggu')
+    const steps = screen.getByLabelText('Tahap proses')
+    const bars = steps.querySelectorAll('li > span:first-child')
+    expect(bars[0]).toHaveStyle({ background: 'rgb(46, 158, 107)' })
+    expect(bars[1]).toHaveStyle({ background: 'rgb(46, 158, 107)' }) // sesi coba memang pernah terjadwal
+    expect(bars[2]).toHaveStyle({ background: 'rgb(220, 221, 221)' }) // asesmen tidak pernah terjadi (attended != true)
+    expect(bars[3]).toHaveStyle({ background: 'rgb(46, 158, 107)' })
+    expect(bars[4]).toHaveStyle({ background: 'rgb(46, 158, 107)' })
+  })
+})
+
+describe('Tahap jadwal — ubah jadwal (reschedule)', () => {
+  it('setelah "Ubah jadwal" berhasil, pesan sukses tampil dan panel kembali ke kartu jadwal', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a3')
+    await user.click(await screen.findByRole('button', { name: 'Ubah jadwal' }))
+    // Kembali ke panel pilih slot (BaruStage dipakai ulang untuk reschedule).
+    await waitFor(() => expect(screen.getAllByText(/Lucky Square Lt\. 5/).length).toBeGreaterThan(0))
+    const radios = screen.getAllByRole('radio')
+    await user.click(radios[0])
+    await user.selectOptions(screen.getByLabelText('Coach penilai'), 'c1')
+    await user.click(screen.getByRole('button', { name: 'Simpan jadwal sesi coba' }))
+    await waitFor(() => expect(scheduleCalls.length).toBeGreaterThan(0))
+    // Pesan sukses TIDAK boleh dibuang — harus tampil, bukan cuma menutup panel.
+    expect(await screen.findByRole('status')).toHaveTextContent('dijadwalkan')
+    // Panel kembali ke tampilan jadwal (bukan lagi slot picker).
+    expect(await screen.findByRole('heading', { name: 'Sesi coba terjadwal' })).toBeInTheDocument()
+  })
+})
+
+describe('Fokus setelah aksi gagal/berhasil', () => {
+  it('fokus pindah ke alert setelah PUT checks gagal', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a1')
+    checkPutFails = true
+    const box = await screen.findByRole('checkbox', { name: 'Data anak dan orang tua lengkap' })
+    await user.click(box)
+    const alert = await screen.findByRole('alert')
+    await waitFor(() => expect(alert).toHaveFocus())
+  })
+
+  it('fokus pindah ke pesan sukses (flash) setelah jadwal berhasil disimpan', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a2')
+    await waitFor(() => expect(screen.getAllByText(/Lucky Square Lt\. 5/).length).toBeGreaterThan(0))
+    const radios = screen.getAllByRole('radio')
+    await user.click(radios[0])
+    await user.selectOptions(screen.getByLabelText('Coach penilai'), 'c1')
+    await user.click(screen.getByRole('button', { name: 'Simpan jadwal sesi coba' }))
+    const status = await screen.findByRole('status')
+    await waitFor(() => expect(status).toHaveFocus())
   })
 })

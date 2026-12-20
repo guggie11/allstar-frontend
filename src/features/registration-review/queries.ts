@@ -12,8 +12,8 @@ import type {
 
 const BASE = '/admin/registrations'
 
-// GET /admin/registrations
-export function useRegistrationList(stage: StageFilter, q: string) {
+// GET /admin/registrations/
+export function useRegistrationList(stage: StageFilter, q: string, enabled = true) {
   return useQuery({
     queryKey: ['admin-registrations', 'list', stage, q],
     queryFn: async () => {
@@ -22,6 +22,7 @@ export function useRegistrationList(stage: StageFilter, q: string) {
       })
       return res.data.data
     },
+    enabled,
     placeholderData: (prev) => prev,
   })
 }

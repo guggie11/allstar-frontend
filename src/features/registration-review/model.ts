@@ -2,7 +2,7 @@
 // mudah diuji tanpa render. Nama hari/bulan & format tanggal mengikuti pola
 // src/pages/studio/model.ts.
 
-import type { RegistrationListItem, Stage, StageFilter } from './types'
+import type { RegistrationDetail, RegistrationListItem, Stage, StageFilter } from './types'
 
 const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -59,6 +59,32 @@ export function pillOf(item: Pick<RegistrationListItem, 'stage'>): [string, stri
 }
 
 export const STAGE_ORDER: Stage[] = ['baru', 'jadwal', 'asesmen', 'selesai']
+
+export type StepState = 'done' | 'now' | 'pending'
+
+/**
+ * Status tiap langkah stepper 5-tahap (Cek data…Laporan) untuk satu
+ * pendaftar. Untuk tahap 'selesai' (Tahap A hanya menghasilkan penolakan)
+ * langkah 1 dianggap selesai dicek (admin melihat data sebelum menolak),
+ * tapi 02 Sesi coba/03 Asesmen hanya ditandai selesai bila benar-benar
+ * terjadi — tolak dari 'baru' melewati keduanya, jadi tampil abu-abu, bukan
+ * hijau. 04 Keputusan dan 05 Laporan selalu selesai karena laporannya tampil.
+ */
+export function stepState(
+  detail: Pick<RegistrationDetail, 'stage' | 'trial'>,
+  i: number,
+): StepState {
+  if (detail.stage === 'selesai') {
+    const trialHappened = detail.trial !== null
+    const assessed = detail.trial?.attended === true
+    const doneMap = [true, trialHappened, assessed, true, true]
+    return doneMap[i] ? 'done' : 'pending'
+  }
+  const si = STAGE_ORDER.indexOf(detail.stage)
+  if (i === si || (detail.stage === 'baru' && i === 1)) return 'now'
+  if (i < si) return 'done'
+  return 'pending'
+}
 
 export const TABS: Array<[StageFilter, string]> = [
   ['semua', 'Semua'],

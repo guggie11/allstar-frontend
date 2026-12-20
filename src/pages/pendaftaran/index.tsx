@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 import { Loader2, Search } from 'lucide-react'
@@ -17,7 +17,6 @@ import {
 } from '@/features/registration-review/queries'
 import {
   REQUIRED_CHECKS,
-  STAGE_ORDER,
   TABS,
   dateLong,
   dateReached,
@@ -28,12 +27,13 @@ import {
   initials,
   metaLine,
   pillOf,
+  stepState,
   timeRange,
   todayLabelWIB,
   waitLabel,
 } from '@/features/registration-review/model'
 import { REJECT_REASONS } from '@/features/registration-review/types'
-import type { RegistrationDetail, RejectReason, ReviewChecks, StageFilter } from '@/features/registration-review/types'
+import type { RegistrationDetail, RejectReason, ReviewChecks, StageFilter, TrialSlot } from '@/features/registration-review/types'
 import './pendaftaran.css'
 
 function apiMessage(err: unknown, fallback: string): string {
@@ -53,6 +53,20 @@ function useDebounced(value: string, ms: number): string {
   return debounced
 }
 
+/**
+ * Pindahkan fokus (dan scroll ke posisinya) ke elemen ini begitu `value`
+ * berubah dari kosong ke berisi — dipakai untuk alert error (supaya pembaca
+ * layar langsung mengumumkannya) dan untuk pesan sukses/flash, mengikuti
+ * pola `missingAlertRef` di src/pages/daftar/index.tsx.
+ */
+function useFocusOnChange<T extends HTMLElement>(value: string) {
+  const ref = useRef<T>(null)
+  useEffect(() => {
+    if (value) ref.current?.focus()
+  }, [value])
+  return ref
+}
+
 const STEP_LABELS = ['Cek data', 'Sesi coba', 'Asesmen', 'Keputusan', 'Laporan']
 
 export function PendaftaranPage() {
@@ -65,9 +79,13 @@ export function PendaftaranPage() {
   const [autoSelected, setAutoSelected] = useState(false)
 
   // Tahap A tidak pernah menghasilkan tahap "keputusan" (lihat kontrak):
-  // tab itu selalu tampil kosong tanpa memanggil API dengan stage tak dikenal.
+  // tab itu selalu tampil kosong, dan query-nya dimatikan (enabled:false) —
+  // tidak ada permintaan sama sekali ke server saat tab ini aktif. Dipakai
+  // 'semua' + '' sebagai kunci query supaya tetap berbagi cache dengan
+  // tab "Semua" (dimuat saat halaman pertama kali dibuka) untuk angka KPI.
   const apiStage: StageFilter = tab === 'keputusan' ? 'semua' : tab
-  const listQuery = useRegistrationList(tab === 'keputusan' ? 'semua' : apiStage, tab === 'keputusan' ? '__none__' : search)
+  const apiSearch = tab === 'keputusan' ? '' : search
+  const listQuery = useRegistrationList(apiStage, apiSearch, tab !== 'keputusan')
   const list = tab === 'keputusan' ? [] : (listQuery.data?.items ?? [])
   const counts = listQuery.data?.counts
 
@@ -150,7 +168,7 @@ export function PendaftaranPage() {
                   className="pa-tab"
                   aria-pressed={on}
                   onClick={() => setTab(k)}
-                  style={{ minHeight: 32, padding: '0 10px', border: 0, borderRadius: 9, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 500, background: on ? '#1b1c1e' : 'transparent', color: on ? '#ffffff' : '#4a4c4e' }}
+                  style={{ border: 0, background: on ? '#1b1c1e' : 'transparent', color: on ? '#ffffff' : '#4a4c4e' }}
                 >
                   {label} <span className="pa-mono" style={{ fontSize: 10, opacity: 0.7 }}>{count}</span>
                 </button>
@@ -239,8 +257,8 @@ function DetailPanel({
   setFlash: (s: string) => void
 }) {
   const pill = pillOf(detail)
-  const si = STAGE_ORDER.indexOf(detail.stage)
   const [rejectOpen, setRejectOpen] = useState(false)
+  const flashRef = useFocusOnChange<HTMLDivElement>(flash)
 
   return (
     <>
@@ -257,8 +275,9 @@ function DetailPanel({
 
       <ol aria-label="Tahap proses" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>
         {STEP_LABELS.map((label, i) => {
-          const done = i < si
-          const now = i === si || (detail.stage === 'baru' && i === 1)
+          const state = stepState(detail, i)
+          const done = state === 'done'
+          const now = state === 'now'
           return (
             <li key={label} aria-current={now ? 'step' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
               <span style={{ height: 4, borderRadius: 999, background: done ? '#2e9e6b' : now ? '#d8452a' : '#dcdddd' }} />
@@ -271,7 +290,7 @@ function DetailPanel({
       </ol>
 
       {flash && (
-        <div role="status" style={{ background: '#e8f4ed', color: '#1f6b47', borderRadius: 12, padding: '10px 14px', fontSize: 13 }}>{flash}</div>
+        <div ref={flashRef} tabIndex={-1} role="status" style={{ background: '#e8f4ed', color: '#1f6b47', borderRadius: 12, padding: '10px 14px', fontSize: 13 }}>{flash}</div>
       )}
 
       {rejectOpen ? (
@@ -293,16 +312,32 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
   const [checks, setChecks] = useState<ReviewChecks>(detail.checks)
   useEffect(() => setChecks(detail.checks), [detail.checks])
   const [checkErr, setCheckErr] = useState('')
+  const checkErrRef = useFocusOnChange<HTMLSpanElement>(checkErr)
 
   const [slotKey, setSlotKey] = useState('')
   const [coachId, setCoachId] = useState('')
   const [contacted, setContacted] = useState(false)
   const [scheduleErr, setScheduleErr] = useState('')
+  const [capacityErr, setCapacityErr] = useState<Record<string, string>>({})
+  const [capacityPending, setCapacityPending] = useState<Record<string, boolean>>({})
 
   const slotsQuery = useTrialSlots(detail.id)
   const coachesQuery = useReviewCoaches()
   const capacityMutation = useUpdateCapacity(detail.id)
   const scheduleMutation = useScheduleTrial(detail.id)
+  const scheduleErrRef = useFocusOnChange<HTMLDivElement>(scheduleErr)
+
+  function changeCapacity(s: TrialSlot, next: number) {
+    setCapacityErr((e) => ({ ...e, [s.key]: '' }))
+    setCapacityPending((p) => ({ ...p, [s.key]: true }))
+    capacityMutation.mutate(
+      { program_slot_id: s.program_slot_id, date: s.date, capacity: next },
+      {
+        onError: (err) => setCapacityErr((e) => ({ ...e, [s.key]: apiMessage(err, 'Kapasitas gagal diubah. Coba lagi.') })),
+        onSettled: () => setCapacityPending((p) => ({ ...p, [s.key]: false })),
+      },
+    )
+  }
 
   async function toggleCheck(key: keyof ReviewChecks) {
     const prev = checks
@@ -359,12 +394,12 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
         </dl>
         <div style={{ borderTop: '1px solid #efefef', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {REQUIRED_CHECKS.map(([key, label]) => (
-            <label key={key} className="pa-check-row" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, cursor: 'pointer', minHeight: 28 }}>
+            <label key={key} className="pa-check-row" style={{ cursor: 'pointer' }}>
               <input type="checkbox" checked={checks[key]} onChange={() => void toggleCheck(key)} style={{ width: 17, height: 17, accentColor: '#1b1c1e' }} />
               {label}
             </label>
           ))}
-          {checkErr && <span role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{checkErr}</span>}
+          {checkErr && <span ref={checkErrRef} tabIndex={-1} role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{checkErr}</span>}
         </div>
       </div>
 
@@ -375,29 +410,38 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
           {slotsQuery.isLoading && <span style={{ fontSize: 13, color: '#6c6e70' }}>Memuat slot…</span>}
           {(slotsQuery.data ?? []).map((s) => {
             const on = slotKey === s.key
+            const min = Math.max(1, s.booked)
             return (
-              <div key={s.key} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <label
-                  style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '8px 12px', boxSizing: 'border-box', borderRadius: 12, border: `1.5px solid ${on ? '#1b1c1e' : '#e2e3e3'}`, background: on ? '#f4f4f4' : '#ffffff', cursor: s.full ? 'not-allowed' : 'pointer', opacity: s.full ? 0.5 : 1 }}
-                >
-                  <input
-                    type="radio"
-                    name="slot"
-                    checked={on}
-                    disabled={s.full}
-                    onChange={() => setSlotKey(s.key)}
-                    style={{ width: 17, height: 17, accentColor: '#1b1c1e' }}
+              <div key={s.key} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <label
+                    className="pa-slot-label"
+                    style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '8px 12px', boxSizing: 'border-box', borderRadius: 12, border: `1.5px solid ${on ? '#1b1c1e' : '#e2e3e3'}`, background: on ? '#f4f4f4' : '#ffffff', cursor: s.full ? 'not-allowed' : 'pointer', opacity: s.full ? 0.5 : 1 }}
+                  >
+                    <input
+                      type="radio"
+                      name="slot"
+                      checked={on}
+                      disabled={s.full}
+                      onChange={() => setSlotKey(s.key)}
+                      style={{ width: 17, height: 17, accentColor: '#1b1c1e' }}
+                    />
+                    <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <span style={{ fontSize: 14, fontWeight: 600 }}>{dateShort(s.date)} · {timeRange(s.start, s.end)}</span>
+                      <span style={{ fontSize: 12, color: '#6c6e70' }}>{s.venue}{s.level_name ? ` · ${s.level_name}` : ''}</span>
+                    </span>
+                    <span className="pa-mono" style={{ fontSize: 11, color: s.full ? '#c0402a' : '#6c6e70' }}>{s.booked}/{s.capacity}</span>
+                  </label>
+                  <CapacityStepper
+                    capacity={s.capacity}
+                    min={min}
+                    disabled={capacityPending[s.key]}
+                    onChange={(cap) => changeCapacity(s, cap)}
                   />
-                  <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <span style={{ fontSize: 14, fontWeight: 600 }}>{dateShort(s.date)} · {timeRange(s.start, s.end)}</span>
-                    <span style={{ fontSize: 12, color: '#6c6e70' }}>{s.venue}{s.level_name ? ` · ${s.level_name}` : ''}</span>
-                  </span>
-                  <span className="pa-mono" style={{ fontSize: 11, color: s.full ? '#c0402a' : '#6c6e70' }}>{s.booked}/{s.capacity}</span>
-                </label>
-                <CapacityStepper
-                  capacity={s.capacity}
-                  onChange={(cap) => capacityMutation.mutate({ program_slot_id: s.program_slot_id, date: s.date, capacity: cap })}
-                />
+                </div>
+                {capacityErr[s.key] && (
+                  <span role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{capacityErr[s.key]}</span>
+                )}
               </div>
             )
           })}
@@ -413,12 +457,12 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
             ))}
           </select>
         </label>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, cursor: 'pointer' }}>
+        <label className="pa-check-row">
           <input type="checkbox" checked={contacted} onChange={() => setContacted((v) => !v)} style={{ width: 17, height: 17, accentColor: '#1b1c1e' }} />
           Orang tua sudah dihubungi lewat telepon
         </label>
         {!canSchedule && <span style={{ fontSize: 12, color: '#6c6e70' }}>Lengkapi dulu: {missingParts.join(', ')}.</span>}
-        {scheduleErr && <div role="alert" style={{ background: '#fdece8', color: '#a2321d', borderRadius: 10, padding: '10px 12px', fontSize: 13 }}>{scheduleErr}</div>}
+        {scheduleErr && <div ref={scheduleErrRef} tabIndex={-1} role="alert" style={{ background: '#fdece8', color: '#a2321d', borderRadius: 10, padding: '10px 12px', fontSize: 13 }}>{scheduleErr}</div>}
         <button type="button" onClick={() => void schedule()} disabled={!canSchedule || scheduleMutation.isPending} className="pa-btn" style={{ background: '#d8452a', color: '#ffffff' }}>
           {scheduleMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" style={{ marginRight: 8 }} />}
           Simpan jadwal sesi coba
@@ -429,12 +473,12 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
   )
 }
 
-function CapacityStepper({ capacity, onChange }: { capacity: number; onChange: (n: number) => void }) {
+function CapacityStepper({ capacity, min, onChange, disabled }: { capacity: number; min: number; onChange: (n: number) => void; disabled?: boolean }) {
   return (
     <div role="group" aria-label="Ubah kapasitas slot" style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-      <button type="button" aria-label="Kurangi kapasitas" onClick={() => onChange(Math.max(1, capacity - 1))} className="pa-btn2" style={{ minHeight: 32, minWidth: 32, padding: 0, fontSize: 14 }}>−</button>
+      <button type="button" aria-label="Kurangi kapasitas" disabled={disabled || capacity <= min} onClick={() => onChange(Math.max(min, capacity - 1))} className="pa-capacity-btn">−</button>
       <span className="pa-mono" style={{ fontSize: 11, minWidth: 18, textAlign: 'center' }}>{capacity}</span>
-      <button type="button" aria-label="Tambah kapasitas" onClick={() => onChange(Math.min(30, capacity + 1))} className="pa-btn2" style={{ minHeight: 32, minWidth: 32, padding: 0, fontSize: 14 }}>+</button>
+      <button type="button" aria-label="Tambah kapasitas" disabled={disabled || capacity >= 30} onClick={() => onChange(Math.min(30, capacity + 1))} className="pa-capacity-btn">+</button>
     </div>
   )
 }
@@ -445,6 +489,7 @@ function JadwalStage({ detail, onFlash, onReject }: { detail: RegistrationDetail
   const attendanceMutation = useRecordAttendance(detail.id)
   const [confirmAbsen, setConfirmAbsen] = useState(false)
   const [attendErr, setAttendErr] = useState('')
+  const attendErrRef = useFocusOnChange<HTMLDivElement>(attendErr)
   const reached = dateReached(trial.date)
 
   async function toggleContact() {
@@ -488,12 +533,12 @@ function JadwalStage({ detail, onFlash, onReject }: { detail: RegistrationDetail
           <dt>Coach penilai</dt><dd>{trial.coach?.name ?? '—'}</dd>
           <dt>Orang tua</dt><dd>{detail.parent.name} · <span className="pa-mono">{detail.parent.phone}</span></dd>
         </dl>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, cursor: 'pointer', background: trial.contacted ? '#e8f4ed' : '#fdf3e2', borderRadius: 10, padding: '10px 12px' }}>
+        <label className="pa-check-row" style={{ background: trial.contacted ? '#e8f4ed' : '#fdf3e2', borderRadius: 10, padding: '10px 12px' }}>
           <input type="checkbox" checked={trial.contacted} onChange={() => void toggleContact()} style={{ width: 17, height: 17, accentColor: '#1b1c1e' }} />
           Orang tua sudah dihubungi lewat telepon
         </label>
         <span style={{ fontSize: 12, color: '#6c6e70' }}>Jadwal ini juga tampil di akun orang tua.</span>
-        <RescheduleButton detail={detail} />
+        <RescheduleButton detail={detail} onFlash={onFlash} />
       </div>
       <div className="pa-card" style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <h3 style={{ margin: 0, fontSize: 16 }}>Kehadiran sesi coba</h3>
@@ -501,7 +546,7 @@ function JadwalStage({ detail, onFlash, onReject }: { detail: RegistrationDetail
         {!reached && (
           <span style={{ fontSize: 12, color: '#6c6e70' }}>Belum bisa diisi: sesi coba dijadwalkan {dateShort(trial.date)}, belum tiba.</span>
         )}
-        {attendErr && <div role="alert" style={{ background: '#fdece8', color: '#a2321d', borderRadius: 10, padding: '10px 12px', fontSize: 13 }}>{attendErr}</div>}
+        {attendErr && <div ref={attendErrRef} tabIndex={-1} role="alert" style={{ background: '#fdece8', color: '#a2321d', borderRadius: 10, padding: '10px 12px', fontSize: 13 }}>{attendErr}</div>}
         <button type="button" disabled={!reached || attendanceMutation.isPending} onClick={() => void markHadir()} className="pa-btn" style={{ background: '#1b1c1e', color: '#ffffff' }}>Hadir · lanjut asesmen</button>
         {!confirmAbsen ? (
           <button type="button" disabled={!reached || attendanceMutation.isPending} onClick={() => setConfirmAbsen(true)} className="pa-btn2">Tidak hadir · jadwalkan ulang</button>
@@ -509,8 +554,8 @@ function JadwalStage({ detail, onFlash, onReject }: { detail: RegistrationDetail
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: '#fdf6f4', borderRadius: 12, padding: 12 }}>
             <span style={{ fontSize: 13 }}>Yakin tandai tidak hadir? Slot akan dikosongkan dan perlu dijadwalkan ulang.</span>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" onClick={() => void markAbsen()} className="pa-btn" style={{ background: '#c0402a', color: '#ffffff', minHeight: 38 }}>Ya, tidak hadir</button>
-              <button type="button" onClick={() => setConfirmAbsen(false)} className="pa-btn2" style={{ minHeight: 38 }}>Batal</button>
+              <button type="button" onClick={() => void markAbsen()} className="pa-btn" style={{ background: '#c0402a', color: '#ffffff' }}>Ya, tidak hadir</button>
+              <button type="button" onClick={() => setConfirmAbsen(false)} className="pa-btn2">Batal</button>
             </div>
           </div>
         )}
@@ -526,7 +571,7 @@ function JadwalStage({ detail, onFlash, onReject }: { detail: RegistrationDetail
 }
 
 /** "Ubah jadwal" kembali ke pilihan slot (tahap 'baru' versi reschedule, lihat kontrak POST .../schedule). */
-function RescheduleButton({ detail }: { detail: RegistrationDetail }) {
+function RescheduleButton({ detail, onFlash }: { detail: RegistrationDetail; onFlash: (s: string) => void }) {
   // Mengubah jadwal memakai endpoint /schedule yang sama (kontrak #6): yang
   // perlu terjadi di sini hanyalah membawa admin kembali ke panel pilih slot.
   // Reuse BaruStage dengan memaksa tampilan slot adalah cara termudah tanpa
@@ -535,7 +580,19 @@ function RescheduleButton({ detail }: { detail: RegistrationDetail }) {
   // sebagai tombol yang membuka kembali panel 'baru' secara visual.
   const [open, setOpen] = useState(false)
   if (open) {
-    return <BaruStage detail={{ ...detail, stage: 'baru' }} onFlash={() => setOpen(false)} onReject={() => setOpen(false)} />
+    return (
+      <BaruStage
+        detail={{ ...detail, stage: 'baru' }}
+        onFlash={(msg) => {
+          // Teruskan pesan sukses yang sesungguhnya ke flash halaman (dulu
+          // dibuang di sini) lalu tutup panel supaya kartu "Sesi coba
+          // terjadwal" yang sudah diperbarui kembali tampil.
+          onFlash(msg)
+          setOpen(false)
+        }}
+        onReject={() => setOpen(false)}
+      />
+    )
   }
   return (
     <button type="button" className="pa-btn2" onClick={() => setOpen(true)}>Ubah jadwal</button>
@@ -604,6 +661,7 @@ function RejectPanel({
   )
   const [note, setNote] = useState('')
   const [err, setErr] = useState('')
+  const errRef = useFocusOnChange<HTMLDivElement>(err)
   const noteRequired = reason === 'Lainnya'
 
   async function confirm() {
@@ -636,7 +694,7 @@ function RejectPanel({
       <label className="pa-lbl" htmlFor="pa-reject-note">Saran untuk orang tua
         <textarea id="pa-reject-note" className="pa-fld" value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
-      {err && <div role="alert" style={{ background: '#fdece8', color: '#a2321d', borderRadius: 10, padding: '10px 12px', fontSize: 13 }}>{err}</div>}
+      {err && <div ref={errRef} tabIndex={-1} role="alert" style={{ background: '#fdece8', color: '#a2321d', borderRadius: 10, padding: '10px 12px', fontSize: 13 }}>{err}</div>}
       <div style={{ display: 'flex', gap: 8 }}>
         <button type="button" onClick={() => void confirm()} disabled={reject.isPending} className="pa-btn" style={{ background: '#c0402a', color: '#ffffff' }}>Tolak &amp; buat laporan</button>
         <button type="button" onClick={onClose} className="pa-btn2">Batal</button>

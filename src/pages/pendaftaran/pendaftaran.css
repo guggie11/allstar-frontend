@@ -23,7 +23,7 @@
 .pa-fld {
   width: 100%;
   box-sizing: border-box;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 12px;
   border: 1.5px solid #dcdddd;
   border-radius: 10px;
@@ -71,6 +71,47 @@ textarea.pa-fld {
 
 .pa-item:hover { background: #fafafa; }
 
+/* Tab chip daftar pendaftar (sebelumnya height inline 32px — pindah ke
+   kelas supaya @media(pointer:coarse) di bawah bisa menimpanya; inline
+   style SELALU menang atas aturan CSS apa pun, termasuk media query). */
+.pa-tab {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Baris centang/pilihan (checkbox & radio dibungkus <label>): tinggi dasar
+   mengikuti desain, dibesarkan ke >=44px di layar sentuh lewat media query
+   di bawah — jangan beri inline minHeight pada elemen ini. */
+.pa-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  cursor: pointer;
+  min-height: 28px;
+}
+
+/* Tombol -/+ kapasitas slot: kompak di desktop, >=44px di layar sentuh. */
+.pa-capacity-btn {
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0;
+  font-size: 14px;
+  border: 1.5px solid #dcdddd;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1b1c1e;
+  cursor: pointer;
+  font-family: inherit;
+}
+.pa-capacity-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
 @media (max-width: 720px) {
   .pa-main { padding: 16px !important; }
 }
@@ -85,14 +126,20 @@ textarea.pa-fld {
   }
 }
 
-/* Target sentuh >= 44px di layar sentuh: tab, chip, dan kontrol kecil di
-   desain desktop lebih pendek dari itu (32-40px), jadi dibesarkan khusus
-   untuk pointer:coarse tanpa mengubah tampilan desktop. */
+/* Target sentuh >= 44px di layar sentuh: tab, chip, baris centang/pilihan,
+   dan kontrol kapasitas di desain desktop lebih pendek dari itu (28-40px),
+   jadi dibesarkan khusus untuk pointer:coarse tanpa mengubah tampilan
+   desktop. PENTING: tidak ada style ini yang boleh ditimpa oleh inline
+   minHeight di komponen — itulah bug yang diperbaiki di sini. */
 @media (pointer: coarse) {
   .pa-tab, .pa-chip {
     min-height: 44px;
   }
   .pa-check-row {
     min-height: 44px;
+  }
+  .pa-capacity-btn {
+    min-height: 44px;
+    min-width: 44px;
   }
 }
