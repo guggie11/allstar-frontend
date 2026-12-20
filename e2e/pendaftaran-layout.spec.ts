@@ -196,6 +196,7 @@ for (const w of WIDTHS) {
       await expect(page.getByRole('heading', { name: 'Kirana Dewi' })).toBeVisible()
       await assertTouchTargets(page, [
         '.pa-tab',
+        '.pa-search',
         '.pa-check-row',
         '.pa-capacity-btn',
         '.pa-slot-label',

@@ -175,7 +175,7 @@ export function PendaftaranPage() {
               )
             })}
           </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '0 12px', background: '#ffffff', border: '1px solid #e2e3e3', borderRadius: 12 }}>
+          <label className="pa-search">
             <Search size={15} strokeWidth={1.8} color="#6c6e70" aria-hidden="true" />
             <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Cari pendaftar</span>
             <input

@@ -131,7 +131,21 @@ textarea.pa-fld {
    jadi dibesarkan khusus untuk pointer:coarse tanpa mengubah tampilan
    desktop. PENTING: tidak ada style ini yang boleh ditimpa oleh inline
    minHeight di komponen — itulah bug yang diperbaiki di sini. */
+.pa-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 12px;
+}
+
 @media (pointer: coarse) {
+  .pa-search {
+    min-height: 44px;
+  }
   .pa-tab, .pa-chip {
     min-height: 44px;
   }
