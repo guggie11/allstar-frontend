@@ -142,6 +142,61 @@ textarea.pa-fld {
 }
 .pa-slot-delete:disabled { opacity: 0.4; cursor: not-allowed; }
 
+/* Baris satu slot (label + kelompok kontrol kanan): kelompok kontrol
+   (stepper kapasitas + hapus) HARUS selalu tampil sebagai satu unit di
+   baris yang sama dengan kartu slotnya di desktop/tablet — flex-wrap
+   TIDAK diaktifkan di sini supaya keduanya tidak pernah pecah sendiri
+   (itu bug yang diperbaiki: tombol hapus dulu bisa lepas ke barisnya
+   sendiri). Label boleh menyusut (min-width:0); kelompok kontrol tidak
+   (flex:none, lihat .pa-slot-controls) jadi dia selalu utuh. Pecah ke
+   baris baru sebagai SATU unit hanya terjadi di layar sempit lewat
+   media query di bawah. */
+.pa-slot-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pa-slot-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+/* Judul slot (tanggal · jam): satu baris selalu — menyusut lewat
+   ellipsis bila kartu sangat sempit, tidak pernah pecah jadi 2 baris
+   (itu bug lain: flex-basis pada label dulu bikin judul pecah baris). */
+.pa-slot-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 480px) {
+  /* Di layar sempit, kelompok kontrol (bukan masing-masing tombolnya)
+     pecah ke baris baru TEPAT DI BAWAH kartu slot (anak ke-2 dari
+     .pa-slot-row), bukan tombol satu-persatu lepas dari kartunya. */
+  .pa-slot-row {
+    flex-wrap: wrap;
+  }
+  .pa-slot-controls {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+/* Tombol sekunder dengan ikon + teks (mis. "+ Tambah slot"): inline-flex
+   supaya ikon svg (yang di beberapa reset CSS bawaannya display:block)
+   selalu sebaris dengan teksnya, bukan bertumpuk di atasnya. */
+.pa-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 /* Field tak valid (validasi klien form "+ Tambah slot"): batas merah,
    mengikuti pesan di bawahnya (role=alert + aria-describedby). */
 .pa-fld[aria-invalid='true'] {

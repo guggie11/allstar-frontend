@@ -433,9 +433,9 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
         </div>
       </div>
 
-      <div className="pa-card" style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="pa-card" data-testid="pa-schedule-card" style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <h3 style={{ margin: 0, fontSize: 16 }}>2 · Jadwalkan sesi coba</h3>
-        <fieldset style={{ border: 0, margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <legend style={{ fontSize: 13, fontWeight: 500, padding: 0, marginBottom: 8 }}>Pilih slot</legend>
           {slotsQuery.isLoading && <span style={{ fontSize: 13, color: '#6c6e70' }}>Memuat slot…</span>}
           {(slotsQuery.data ?? []).map((s) => {
@@ -445,10 +445,10 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
             const confirming = deleteConfirmKey === s.key
             return (
               <div key={s.key} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <div className="pa-slot-row">
                   <label
                     className="pa-slot-label"
-                    style={{ flex: '1 1 220px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '8px 12px', boxSizing: 'border-box', borderRadius: 12, border: `1.5px solid ${on ? '#1b1c1e' : '#e2e3e3'}`, background: on ? '#f4f4f4' : '#ffffff', cursor: s.full ? 'not-allowed' : 'pointer', opacity: s.full ? 0.5 : 1 }}
+                    style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '8px 12px', boxSizing: 'border-box', borderRadius: 12, border: `1.5px solid ${on ? '#1b1c1e' : '#e2e3e3'}`, background: on ? '#f4f4f4' : '#ffffff', cursor: s.full ? 'not-allowed' : 'pointer', opacity: s.full ? 0.5 : 1 }}
                   >
                     <input
                       type="radio"
@@ -458,33 +458,35 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
                       onChange={() => setSlotKey(s.key)}
                       style={{ width: 17, height: 17, accentColor: '#1b1c1e' }}
                     />
-                    <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: 14, fontWeight: 600 }}>{dateShort(s.date)} · {timeRange(s.start, s.end)}</span>
+                    <span style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                        <span className="pa-slot-title" style={{ fontSize: 14, fontWeight: 600 }}>{dateShort(s.date)} · {timeRange(s.start, s.end)}</span>
                         {s.custom && (
                           <span className="pa-pill-custom">SLOT KHUSUS</span>
                         )}
                       </span>
                       <span style={{ fontSize: 12, color: '#6c6e70' }}>{s.venue}{s.level_name ? ` · ${s.level_name}` : ''}</span>
                     </span>
-                    <span className="pa-mono" style={{ fontSize: 11, color: s.full ? '#c0402a' : '#6c6e70' }}>{s.booked}/{s.capacity}</span>
+                    <span className="pa-mono" style={{ fontSize: 11, color: s.full ? '#c0402a' : '#6c6e70', flex: 'none' }}>{s.booked}/{s.capacity}</span>
                   </label>
-                  <CapacityStepper
-                    capacity={s.capacity}
-                    min={min}
-                    disabled={capacityPending[s.key]}
-                    onChange={(cap) => changeCapacity(s, cap)}
-                  />
-                  {canDelete && !confirming && (
-                    <button
-                      type="button"
-                      className="pa-slot-delete"
-                      aria-label={`Hapus slot khusus ${dateShort(s.date)} ${hm(s.start)}`}
-                      onClick={() => setDeleteConfirmKey(s.key)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  )}
+                  <div className="pa-slot-controls">
+                    <CapacityStepper
+                      capacity={s.capacity}
+                      min={min}
+                      disabled={capacityPending[s.key]}
+                      onChange={(cap) => changeCapacity(s, cap)}
+                    />
+                    {canDelete && !confirming && (
+                      <button
+                        type="button"
+                        className="pa-slot-delete"
+                        aria-label={`Hapus slot khusus ${dateShort(s.date)} ${hm(s.start)}`}
+                        onClick={() => setDeleteConfirmKey(s.key)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 {confirming && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fdf6f4', borderRadius: 10, padding: '8px 10px' }}>
@@ -516,8 +518,8 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
               athleteId={detail.id}
             />
           ) : (
-            <button type="button" className="pa-btn2" style={{ alignSelf: 'flex-start' }} onClick={() => setAddSlotOpen(true)}>
-              <Plus size={14} style={{ marginRight: 6, verticalAlign: -2 }} /> Tambah slot
+            <button type="button" className="pa-btn2 pa-btn-icon" style={{ alignSelf: 'flex-start' }} onClick={() => setAddSlotOpen(true)}>
+              <Plus size={14} /> Tambah slot
             </button>
           )}
         </fieldset>

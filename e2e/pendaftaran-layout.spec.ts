@@ -166,6 +166,82 @@ async function assertTouchTargets(page: Page, selectors: string[]) {
   }
 }
 
+/**
+ * Regresi integrasi (kolom detail sempit ~350px di backend sungguhan):
+ * (a) kelompok kontrol (.pa-slot-controls = stepper kapasitas + hapus)
+ *     harus selalu berbagi baris dengan kartu slotnya (.pa-slot-label) —
+ *     kalau pecah baris (layar sempit), ia harus pecah SEBAGAI SATU UNIT
+ *     tepat di bawah kartu (sejajar kiri), bukan satu tombol lepas sendiri.
+ */
+async function assertSlotControlsShareRow(page: Page) {
+  const rows = page.locator('.pa-slot-row')
+  const count = await rows.count()
+  expect(count, 'tidak ada baris slot ditemukan').toBeGreaterThan(0)
+  for (let i = 0; i < count; i++) {
+    const row = rows.nth(i)
+    const labelBox = await row.locator('.pa-slot-label').boundingBox()
+    const controlsBox = await row.locator('.pa-slot-controls').boundingBox()
+    expect(labelBox, `slot[${i}]: kartu tidak punya bounding box`).not.toBeNull()
+    expect(controlsBox, `slot[${i}]: kelompok kontrol tidak punya bounding box`).not.toBeNull()
+    if (!labelBox || !controlsBox) continue
+    const sameRow = controlsBox.y < labelBox.y + labelBox.height && controlsBox.y + controlsBox.height > labelBox.y
+    if (!sameRow) {
+      expect(controlsBox.y, `slot[${i}]: kelompok kontrol harus di BAWAH kartu, bukan lepas ke posisi lain`).toBeGreaterThanOrEqual(labelBox.y + labelBox.height - 2)
+      expect(Math.abs(controlsBox.x - labelBox.x), `slot[${i}]: kelompok kontrol harus sejajar kiri dengan kartunya (satu unit), bukan terpisah`).toBeLessThanOrEqual(4)
+    }
+  }
+}
+
+/** (b) judul slot (tanggal · jam) harus satu baris, tidak pecah jadi 2. */
+async function assertSlotTitlesOneLine(page: Page) {
+  const titles = page.locator('.pa-slot-title')
+  const count = await titles.count()
+  expect(count, 'tidak ada judul slot ditemukan').toBeGreaterThan(0)
+  for (let i = 0; i < count; i++) {
+    const title = titles.nth(i)
+    const box = await title.boundingBox()
+    expect(box, `judul slot[${i}] tidak punya bounding box`).not.toBeNull()
+    if (!box) continue
+    const lineHeight = await title.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
+    expect(box.height, `judul slot[${i}] tinggi ${box.height}px (line-height ${lineHeight}px) — berarti pecah ke 2 baris`).toBeLessThanOrEqual(lineHeight + 2)
+  }
+}
+
+/** (c) ikon "+" dan teks "Tambah slot" harus sebaris (bukan ikon di atas teks). */
+async function assertAddSlotButtonOneLine(page: Page) {
+  const btn = page.getByRole('button', { name: /Tambah slot/ })
+  const btnBox = await btn.boundingBox()
+  const iconBox = await btn.locator('svg').boundingBox()
+  expect(btnBox, 'tombol "+ Tambah slot" tidak punya bounding box').not.toBeNull()
+  expect(iconBox, 'ikon "+" di tombol "+ Tambah slot" tidak punya bounding box').not.toBeNull()
+  if (!btnBox || !iconBox) return
+  const btnCenterY = btnBox.y + btnBox.height / 2
+  const iconCenterY = iconBox.y + iconBox.height / 2
+  expect(Math.abs(iconCenterY - btnCenterY), 'ikon "+" harus sebaris dengan teks tombol, bukan bertumpuk di atasnya').toBeLessThanOrEqual(6)
+}
+
+/**
+ * Elemen (terutama kontrol interaktif) tidak boleh melewati tepi kanan
+ * viewport — bukan cuma cek `document.scrollWidth` (itu bisa tetap sama
+ * dengan clientWidth walau sebuah elemen sungguhan lewat tepi, SELAMA ada
+ * nenek moyang dengan overflow-x:hidden yang diam-diam memotongnya, seperti
+ * `.al-content` di AppLayout — elemen itu tetap ada di DOM dengan bounding
+ * box di luar layar, jadi tidak bisa disentuh pengguna nyata).
+ */
+async function assertWithinViewport(page: Page, selectors: string[]) {
+  const clientWidth = await page.evaluate(() => document.documentElement.clientWidth)
+  for (const sel of selectors) {
+    const locator = page.locator(sel)
+    const count = await locator.count()
+    expect(count, `${sel}: tidak ditemukan satupun`).toBeGreaterThan(0)
+    for (let i = 0; i < count; i++) {
+      const box = await locator.nth(i).boundingBox()
+      expect(box, `${sel}[${i}] harus punya bounding box`).not.toBeNull()
+      if (box) expect(box.x + box.width, `${sel}[${i}] melewati tepi kanan layar (kemungkinan terpotong diam-diam oleh overflow-x:hidden)`).toBeLessThanOrEqual(clientWidth + 1)
+    }
+  }
+}
+
 for (const w of WIDTHS) {
   test.describe(`tata letak /pendaftaran @ ${w.name}`, () => {
     test.use({ viewport: { width: w.width, height: w.height }, hasTouch: w.hasTouch, isMobile: w.isMobile })
@@ -205,6 +281,29 @@ for (const w of WIDTHS) {
       await expect(page.getByRole('status')).toHaveText('Slot khusus dibuat.')
       await expect(page.getByLabel('Tempat')).not.toBeVisible()
       await noOverflow(page)
+    })
+
+    test(`slot: kelompok kontrol tidak lepas dari kartu, judul 1 baris, "+ Tambah slot" sebaris (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/pendaftaran?id=a1')
+      await expect(page.getByRole('heading', { name: 'Kirana Dewi' })).toBeVisible()
+      await expect(page.getByText('SLOT KHUSUS')).toBeVisible()
+      // Regresi integrasi nyata: kolom detail "2 · Jadwalkan sesi coba" di
+      // backend sungguhan hanya ~350px lebar di VIEWPORT LEBAR (1440/820,
+      // bukan sewajarnya lebar di mock minimal ini) — paksa lebar yang sama
+      // di sini supaya tes benar-benar menangkap bug yang ditemukan owner,
+      // bukan cuma lulus karena ruangnya kebetulan lapang. Di layar sempit
+      // (390) viewportnya sendiri sudah < 350px efektif untuk kolom ini
+      // (tata letak jadi satu kolom) — paksaan 350px di situ hanya artefak
+      // tes (bukan skenario nyata), jadi dilewati.
+      if (w.width >= 500) {
+        await page.addStyleTag({ content: '[data-testid="pa-schedule-card"] { max-width: 350px !important; }' })
+      }
+      await noOverflow(page)
+      await assertWithinViewport(page, ['.pa-slot-label', '.pa-slot-controls', '.pa-slot-delete', '.pa-pill-custom'])
+      await assertSlotControlsShareRow(page)
+      await assertSlotTitlesOneLine(page)
+      await assertAddSlotButtonOneLine(page)
     })
 
     test(`tahap jadwal (${w.name}): kartu jadwal & kehadiran tanpa tumpang tindih`, async ({ page }) => {
