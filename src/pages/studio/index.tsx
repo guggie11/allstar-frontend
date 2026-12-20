@@ -532,7 +532,7 @@ export function StudioPage() {
               {plan.status === 'published' && !dirty ? (
                 <span className="ps-bar__note ps-ok">
                   Rencana {[disc?.name, level.name, program.name].filter(Boolean).join(' · ')} {monthName(month)} sudah diterbitkan
-                  {plan.published_at ? ` ${new Date(plan.published_at + 'Z').toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}.
+                  {plan.published_at ? ` ${new Date(plan.published_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}.
                   Mengubahnya menjadikannya draft lagi.
                 </span>
               ) : (
