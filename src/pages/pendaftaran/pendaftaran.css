@@ -142,19 +142,33 @@ textarea.pa-fld {
 }
 .pa-slot-delete:disabled { opacity: 0.4; cursor: not-allowed; }
 
-/* Baris satu slot (label + kelompok kontrol kanan): kelompok kontrol
-   (stepper kapasitas + hapus) HARUS selalu tampil sebagai satu unit di
-   baris yang sama dengan kartu slotnya di desktop/tablet — flex-wrap
-   TIDAK diaktifkan di sini supaya keduanya tidak pernah pecah sendiri
-   (itu bug yang diperbaiki: tombol hapus dulu bisa lepas ke barisnya
-   sendiri). Label boleh menyusut (min-width:0); kelompok kontrol tidak
-   (flex:none, lihat .pa-slot-controls) jadi dia selalu utuh. Pecah ke
-   baris baru sebagai SATU unit hanya terjadi di layar sempit lewat
-   media query di bawah. */
+/* Baris satu slot: kartu sekarang jadi SATU elemen (.pa-slot-row) yang
+   membungkus label (radio + teks) DAN kelompok kontrol (stepper +
+   hapus) — bukan dua elemen terpisah seperti sebelumnya, supaya saat
+   dipecah ke kolom (lihat container query di bawah) kontrolnya tetap
+   di DALAM kartu yang sama (bukan lepas ke luar kartu).
+   .pa-slot-item adalah query container (container-type:inline-size):
+   ukurannya (bukan ukuran viewport) yang menentukan kapan baris ini
+   berubah dari satu baris (teks | kontrol sejajar) jadi kolom (teks di
+   atas, kontrol di bawah rata kanan) — penting karena kartu langkah 2
+   bisa jauh lebih sempit dari viewport (mis. ~330px di 1440 saat
+   berdampingan dengan kartu "Cek data"). */
+.pa-slot-item {
+  container-type: inline-size;
+  container-name: pa-slot;
+}
+
 .pa-slot-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  border-radius: 12px;
+}
+
+.pa-slot-label {
+  min-height: 44px;
 }
 
 .pa-slot-controls {
@@ -164,27 +178,28 @@ textarea.pa-fld {
   flex: none;
 }
 
-/* Judul slot (tanggal · jam): satu baris selalu — menyusut lewat
-   ellipsis bila kartu sangat sempit, tidak pernah pecah jadi 2 baris
-   (itu bug lain: flex-basis pada label dulu bikin judul pecah baris). */
+/* Judul slot (tanggal · jam): TIDAK PERNAH dipotong (admin harus selalu
+   bisa membaca tanggal & jam penuh) — tidak ada ellipsis/nowrap di
+   sini. Spasi tak-putus di dalam tanggal & rentang jam (lihat
+   model.slotTitle) membuat satu-satunya titik potong yang mungkin ada
+   di spasi biasa setelah "·", jadi kalau harus turun baris, turunnya
+   persis antara tanggal dan jam — bukan di tengah kata/angka. */
 .pa-slot-title {
-  flex: 1 1 auto;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: inline;
 }
 
-@media (max-width: 480px) {
-  /* Di layar sempit, kelompok kontrol (bukan masing-masing tombolnya)
-     pecah ke baris baru TEPAT DI BAWAH kartu slot (anak ke-2 dari
-     .pa-slot-row), bukan tombol satu-persatu lepas dari kartunya. */
+/* Di bawah ~440px (lebar KARTU, bukan lebar layar — lihat
+   .pa-slot-item di atas), teks tidak lagi cukup berbagi baris dengan
+   kelompok kontrol: kartu berubah jadi kolom (teks di atas, kontrol di
+   bawah rata kanan), TETAP di dalam .pa-slot-row yang sama — bukan
+   kontrol lepas ke luar kartu seperti bug sebelumnya. */
+@container pa-slot (max-width: 440px) {
   .pa-slot-row {
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
   }
   .pa-slot-controls {
-    width: 100%;
-    justify-content: flex-end;
+    align-self: flex-end;
   }
 }
 

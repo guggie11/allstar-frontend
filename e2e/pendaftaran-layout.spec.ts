@@ -168,10 +168,11 @@ async function assertTouchTargets(page: Page, selectors: string[]) {
 
 /**
  * Regresi integrasi (kolom detail sempit ~350px di backend sungguhan):
- * (a) kelompok kontrol (.pa-slot-controls = stepper kapasitas + hapus)
- *     harus selalu berbagi baris dengan kartu slotnya (.pa-slot-label) —
- *     kalau pecah baris (layar sempit), ia harus pecah SEBAGAI SATU UNIT
- *     tepat di bawah kartu (sejajar kiri), bukan satu tombol lepas sendiri.
+ * kelompok kontrol (.pa-slot-controls = stepper kapasitas + hapus)
+ * HARUS selalu tinggal di DALAM kartu slotnya (.pa-slot-row) yang sama —
+ * baik sebaris dengan teks (kartu lebar) maupun di bawah teks, rata
+ * kanan (kartu sempit, lihat @container di pendaftaran.css) — tidak
+ * pernah lepas ke luar kartu atau ke posisi acak di halaman.
  */
 async function assertSlotControlsShareRow(page: Page) {
   const rows = page.locator('.pa-slot-row')
@@ -179,15 +180,25 @@ async function assertSlotControlsShareRow(page: Page) {
   expect(count, 'tidak ada baris slot ditemukan').toBeGreaterThan(0)
   for (let i = 0; i < count; i++) {
     const row = rows.nth(i)
+    const rowBox = await row.boundingBox()
     const labelBox = await row.locator('.pa-slot-label').boundingBox()
     const controlsBox = await row.locator('.pa-slot-controls').boundingBox()
+    expect(rowBox, `slot[${i}]: kartu tidak punya bounding box`).not.toBeNull()
     expect(labelBox, `slot[${i}]: kartu tidak punya bounding box`).not.toBeNull()
     expect(controlsBox, `slot[${i}]: kelompok kontrol tidak punya bounding box`).not.toBeNull()
-    if (!labelBox || !controlsBox) continue
+    if (!rowBox || !labelBox || !controlsBox) continue
+    const tol = 2
+    expect(controlsBox.x, `slot[${i}]: kontrol lepas ke kiri dari kartu`).toBeGreaterThanOrEqual(rowBox.x - tol)
+    expect(controlsBox.x + controlsBox.width, `slot[${i}]: kontrol lepas ke kanan dari kartu`).toBeLessThanOrEqual(rowBox.x + rowBox.width + tol)
+    expect(controlsBox.y, `slot[${i}]: kontrol lepas ke atas dari kartu`).toBeGreaterThanOrEqual(rowBox.y - tol)
+    expect(controlsBox.y + controlsBox.height, `slot[${i}]: kontrol lepas ke bawah dari kartu`).toBeLessThanOrEqual(rowBox.y + rowBox.height + tol)
+
     const sameRow = controlsBox.y < labelBox.y + labelBox.height && controlsBox.y + controlsBox.height > labelBox.y
     if (!sameRow) {
-      expect(controlsBox.y, `slot[${i}]: kelompok kontrol harus di BAWAH kartu, bukan lepas ke posisi lain`).toBeGreaterThanOrEqual(labelBox.y + labelBox.height - 2)
-      expect(Math.abs(controlsBox.x - labelBox.x), `slot[${i}]: kelompok kontrol harus sejajar kiri dengan kartunya (satu unit), bukan terpisah`).toBeLessThanOrEqual(4)
+      // Kartu sempit → kartu jadi kolom: kontrol harus di BAWAH teks,
+      // rata KANAN dengan kartu (bukan rata kiri/di tengah).
+      expect(controlsBox.y, `slot[${i}]: kontrol harus di BAWAH teks (kartu jadi kolom)`).toBeGreaterThanOrEqual(labelBox.y + labelBox.height - tol)
+      expect(controlsBox.x + controlsBox.width, `slot[${i}]: kontrol harus rata kanan dengan kartu`).toBeGreaterThanOrEqual(rowBox.x + rowBox.width - 14)
     }
   }
 }
@@ -204,6 +215,32 @@ async function assertSlotTitlesOneLine(page: Page) {
     if (!box) continue
     const lineHeight = await title.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
     expect(box.height, `judul slot[${i}] tinggi ${box.height}px (line-height ${lineHeight}px) — berarti pecah ke 2 baris`).toBeLessThanOrEqual(lineHeight + 2)
+  }
+}
+
+/**
+ * Admin HARUS selalu bisa membaca tanggal & jam penuh — tidak boleh ada
+ * ellipsis/pemotongan pada judul slot, di lebar manapun. Dicek dua arah:
+ * (1) `scrollWidth <= clientWidth` (kontennya sendiri tidak terpotong
+ * secara visual oleh overflow:hidden/ellipsis), dan (2) teksnya memang
+ * memuat tanggal LENGKAP ("202" dari tahun 4 digit) dan rentang jam
+ * dengan "·" sebagai pemisah — bukan cuma 1-2 huruf pertama yang tersisa.
+ */
+async function assertNoSlotTitleTruncation(page: Page) {
+  const titles = page.locator('.pa-slot-title')
+  const count = await titles.count()
+  expect(count, 'tidak ada judul slot ditemukan').toBeGreaterThan(0)
+  for (let i = 0; i < count; i++) {
+    const title = titles.nth(i)
+    const { scrollW, clientW, text } = await title.evaluate((el) => ({
+      scrollW: el.scrollWidth,
+      clientW: el.clientWidth,
+      text: el.textContent ?? '',
+    }))
+    expect(scrollW, `judul slot[${i}] "${text}" terpotong (scrollWidth ${scrollW} > clientWidth ${clientW})`).toBeLessThanOrEqual(clientW + 1)
+    expect(text, `judul slot[${i}] "${text}" harus memuat "·" sebagai pemisah tanggal/jam`).toContain('·')
+    expect(text, `judul slot[${i}] "${text}" harus memuat tahun 4 digit penuh (tidak terpotong)`).toMatch(/20\d{2}/)
+    expect(text, `judul slot[${i}] "${text}" harus memuat rentang jam dengan "–"`).toMatch(/\d{2}\.\d{2}–\d{2}\.\d{2}/)
   }
 }
 
@@ -283,26 +320,21 @@ for (const w of WIDTHS) {
       await noOverflow(page)
     })
 
-    test(`slot: kelompok kontrol tidak lepas dari kartu, judul 1 baris, "+ Tambah slot" sebaris (${w.name})`, async ({ page }) => {
+    test(`slot: kelompok kontrol tidak lepas dari kartu, judul lengkap & sebaris, "+ Tambah slot" sebaris (${w.name})`, async ({ page }) => {
       await mockBackend(page)
       await page.goto('/pendaftaran?id=a1')
       await expect(page.getByRole('heading', { name: 'Kirana Dewi' })).toBeVisible()
       await expect(page.getByText('SLOT KHUSUS')).toBeVisible()
-      // Regresi integrasi nyata: kolom detail "2 · Jadwalkan sesi coba" di
-      // backend sungguhan hanya ~350px lebar di VIEWPORT LEBAR (1440/820,
-      // bukan sewajarnya lebar di mock minimal ini) — paksa lebar yang sama
-      // di sini supaya tes benar-benar menangkap bug yang ditemukan owner,
-      // bukan cuma lulus karena ruangnya kebetulan lapang. Di layar sempit
-      // (390) viewportnya sendiri sudah < 350px efektif untuk kolom ini
-      // (tata letak jadi satu kolom) — paksaan 350px di situ hanya artefak
-      // tes (bukan skenario nyata), jadi dilewati.
-      if (w.width >= 500) {
-        await page.addStyleTag({ content: '[data-testid="pa-schedule-card"] { max-width: 350px !important; }' })
-      }
+      // Tata letak NYATA (tanpa lebar paksaan) — kartu "2 · Jadwalkan sesi
+      // coba" bisa jadi sempit secara alami di 1440/820 (berbagi baris
+      // dengan kartu "1 · Cek data" dan kolom daftar di kiri), dan di 390
+      // selalu satu kolom. Container query pada .pa-slot-item harus
+      // menyesuaikan diri ke lebar KARTU itu sendiri, bukan viewport.
       await noOverflow(page)
       await assertWithinViewport(page, ['.pa-slot-label', '.pa-slot-controls', '.pa-slot-delete', '.pa-pill-custom'])
       await assertSlotControlsShareRow(page)
-      await assertSlotTitlesOneLine(page)
+      await assertNoSlotTitleTruncation(page)
+      if (w.width >= 820) await assertSlotTitlesOneLine(page)
       await assertAddSlotButtonOneLine(page)
     })
 

@@ -37,6 +37,21 @@ export function timeRange(start: string, end: string): string {
   return `${hm(start)}–${hm(end)}`
 }
 
+/**
+ * "Kam,\u00A024\u00A0Des\u00A02026 · 16.00–18.00" — judul kartu slot. Spasi
+ * di dalam tanggal (dan di antara jam, kalaupun ada) diganti spasi
+ * tak-putus (\u00A0) supaya satu-satunya titik potong baris yang
+ * mungkin adalah spasi BIASA setelah "·" — tanggal & jam sendiri tidak
+ * pernah pecah di tengah. Dipakai di kartu slot (lihat pa-slot-title):
+ * admin harus selalu bisa membaca tanggal & jam penuh, tidak boleh ada
+ * ellipsis sama sekali pada teks ini.
+ */
+export function slotTitle(date: string, start: string, end: string): string {
+  const d = dateShort(date).replace(/ /g, '\u00A0')
+  const t = timeRange(start, end).replace(/ /g, '\u00A0')
+  return `${d} · ${t}`
+}
+
 export function initials(name: string): string {
   return name
     .trim()

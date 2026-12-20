@@ -33,6 +33,7 @@ import {
   maxDateISOWIB,
   metaLine,
   pillOf,
+  slotTitle,
   stepState,
   timeRange,
   todayISOWIB,
@@ -444,11 +445,14 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
             const canDelete = s.custom && s.booked === 0
             const confirming = deleteConfirmKey === s.key
             return (
-              <div key={s.key} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div className="pa-slot-row">
+              <div key={s.key} className="pa-slot-item" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div
+                  className="pa-slot-row"
+                  style={{ border: `1.5px solid ${on ? '#1b1c1e' : '#e2e3e3'}`, background: on ? '#f4f4f4' : '#ffffff' }}
+                >
                   <label
                     className="pa-slot-label"
-                    style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, minHeight: 52, padding: '8px 12px', boxSizing: 'border-box', borderRadius: 12, border: `1.5px solid ${on ? '#1b1c1e' : '#e2e3e3'}`, background: on ? '#f4f4f4' : '#ffffff', cursor: s.full ? 'not-allowed' : 'pointer', opacity: s.full ? 0.5 : 1 }}
+                    style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, cursor: s.full ? 'not-allowed' : 'pointer', opacity: s.full ? 0.5 : 1 }}
                   >
                     <input
                       type="radio"
@@ -456,16 +460,16 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
                       checked={on}
                       disabled={s.full}
                       onChange={() => setSlotKey(s.key)}
-                      style={{ width: 17, height: 17, accentColor: '#1b1c1e' }}
+                      style={{ width: 17, height: 17, accentColor: '#1b1c1e', flex: 'none' }}
                     />
                     <span style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                        <span className="pa-slot-title" style={{ fontSize: 14, fontWeight: 600 }}>{dateShort(s.date)} · {timeRange(s.start, s.end)}</span>
+                      <span className="pa-slot-title" style={{ fontSize: 14, fontWeight: 600 }}>{slotTitle(s.date, s.start, s.end)}</span>
+                      <span style={{ fontSize: 12, color: '#6c6e70', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span>{s.venue}{s.level_name ? ` · ${s.level_name}` : ''}</span>
                         {s.custom && (
                           <span className="pa-pill-custom">SLOT KHUSUS</span>
                         )}
                       </span>
-                      <span style={{ fontSize: 12, color: '#6c6e70' }}>{s.venue}{s.level_name ? ` · ${s.level_name}` : ''}</span>
                     </span>
                     <span className="pa-mono" style={{ fontSize: 11, color: s.full ? '#c0402a' : '#6c6e70', flex: 'none' }}>{s.booked}/{s.capacity}</span>
                   </label>
