@@ -48,7 +48,9 @@ export function timeRange(start: string, end: string): string {
  */
 export function slotTitle(date: string, start: string, end: string): string {
   const d = dateShort(date).replace(/ /g, '\u00A0')
-  const t = timeRange(start, end).replace(/ /g, '\u00A0')
+  // Word joiners round the en dash: browsers may break after "–", splitting
+  // "16.00–" from "18.00" on a phone. The only break left is after "·".
+  const t = timeRange(start, end).replace(/ /g, '\u00A0').replace('–', '\u2060–\u2060')
   return `${d} · ${t}`
 }
 

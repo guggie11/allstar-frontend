@@ -240,7 +240,22 @@ async function assertNoSlotTitleTruncation(page: Page) {
     expect(scrollW, `judul slot[${i}] "${text}" terpotong (scrollWidth ${scrollW} > clientWidth ${clientW})`).toBeLessThanOrEqual(clientW + 1)
     expect(text, `judul slot[${i}] "${text}" harus memuat "·" sebagai pemisah tanggal/jam`).toContain('·')
     expect(text, `judul slot[${i}] "${text}" harus memuat tahun 4 digit penuh (tidak terpotong)`).toMatch(/20\d{2}/)
-    expect(text, `judul slot[${i}] "${text}" harus memuat rentang jam dengan "–"`).toMatch(/\d{2}\.\d{2}–\d{2}\.\d{2}/)
+    expect(text, `judul slot[${i}] "${text}" harus memuat rentang jam dengan "–"`).toMatch(/\d{2}\.\d{2}\u2060?–\u2060?\d{2}\.\d{2}/)
+    // A wrap may only fall after "·": the date and the time range each stay on one line.
+    const tops = await title.evaluate((el) => {
+      const node = el.firstChild
+      const txt = node?.textContent ?? ''
+      const top = (i: number) => {
+        const r = document.createRange()
+        r.setStart(node as Node, i)
+        r.setEnd(node as Node, i + 1)
+        return Math.round(r.getBoundingClientRect().top)
+      }
+      const dot = txt.indexOf('·')
+      return { date: [top(0), top(dot - 2)], time: [top(dot + 2), top(txt.length - 1)] }
+    })
+    expect(tops.date[0], `judul slot[${i}] "${text}": tanggal terpecah baris`).toBe(tops.date[1])
+    expect(tops.time[0], `judul slot[${i}] "${text}": jam terpecah baris`).toBe(tops.time[1])
   }
 }
 
