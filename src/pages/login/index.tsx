@@ -1,8 +1,8 @@
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
 import axios from 'axios'
 import { useLogin } from '@/features/auth/queries'
 import { oauthErrorMessage } from '@/features/auth/oauth-errors'
@@ -10,84 +10,84 @@ import { postAuthDestination } from '@/features/auth/usePermission'
 import { useGoogleSignupDetails } from '@/features/registration/queries'
 import { initials } from '@/features/registration/validation'
 import type { ApiErrorBody } from '@/shared/api/types'
-import '@/shared/styles/brand.css'
 import './login.css'
 
+// Deviation deliberate #1 (lihat brief): desain memperbolehkan "Email atau
+// nomor handphone", tapi POST /auth/login server hanya menerima email.
+// Masuk dengan nomor HP perlu dukungan backend terpisah.
 const schema = z.object({
-  email: z.string().email('Email tidak valid'),
-  password: z.string().min(1, 'Password wajib diisi'),
+  email: z.string().min(1, 'Isi email.').email('Format email belum benar.'),
+  // Deviation #3: jangan menolak sandi <8 karakter di klien (akun lama bisa
+  // lebih pendek) — cukup pastikan isian tidak kosong.
+  password: z.string().min(1, 'Isi kata sandi.'),
 })
 
 type FormValues = z.infer<typeof schema>
 
-function ArrowRight() {
-  return (
-    <svg aria-hidden="true" width="18" height="10" viewBox="0 0 18 10" fill="none" stroke="currentColor" strokeWidth="1.5">
-      <path d="M0 5h16M12 1l4 4-4 4" />
-    </svg>
-  )
-}
-
-function ArrowLeft() {
-  return (
-    <svg aria-hidden="true" width="18" height="10" viewBox="0 0 18 10" fill="none" stroke="currentColor" strokeWidth="1.5">
-      <path d="M18 5H2M6 1L2 5l4 4" />
-    </svg>
-  )
-}
-
 function GoogleMark() {
   return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none">
-      <path d="M17.64 9.205c0-.639-.057-1.252-.164-1.841H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615Z" fill="#4285F4" />
-      <path d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18Z" fill="#34A853" />
-      <path d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332Z" fill="#FBBC05" />
-      <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58Z" fill="#EA4335" />
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48">
+      <path
+        fill="#FFC107"
+        d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"
+      />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
     </svg>
   )
 }
 
-/** Panel foto kiri: identitas klub, sama dengan hero landing. */
-function BrandPanel() {
+/** Panel foto kiri: identitas klub + jadwal, sama persis dengan desain. */
+export function BrandPhotoPanel() {
   return (
-    <div className="lg-panel">
+    <section className="au-photo" aria-label="Allstar Inline Skate">
       <img
-        className="lg-panel__photo"
-        src="/landing/hero-skater-800.webp"
-        srcSet="/landing/hero-skater-800.webp 800w, /landing/hero-skater-1200.webp 1200w"
-        sizes="(max-width: 899px) 100vw, 50vw"
-        alt=""
-        width={800}
-        height={533}
+        className="au-photo__img"
+        src="/landing/masuk-atlet-jersey-800.webp"
+        srcSet="/landing/masuk-atlet-jersey-800.webp 800w, /landing/masuk-atlet-jersey-1248.webp 1248w"
+        sizes="(max-width: 760px) 100vw, 50vw"
+        alt="Atlet Allstar berjersey hitam meluncur rendah dengan satu kaki terangkat di depan gedung kaca"
+        width={1248}
+        height={831}
         fetchPriority="high"
       />
-      <div className="lg-panel__shade" aria-hidden="true" />
-      <div className="lg-panel__word" aria-hidden="true">
-        INLINE
-      </div>
-      <div className="lg-panel__top">
-        <Link to="/" className="lg-panel__logo" aria-label="Allstar Inline Skate, ke beranda">
-          <img src="/landing/logo-160.webp" srcSet="/landing/logo-160.webp 160w, /landing/logo-320.webp 320w" sizes="70px" alt="" width={69} height={64} />
-        </Link>
-        <Link to="/" className="lg-back">
-          <ArrowLeft /> BERANDA
-        </Link>
-      </div>
-      <div className="lg-panel__copy lg-enter">
-        <div className="lg-eyebrow">
-          <span className="lg-dot" aria-hidden="true" />
-          AKADEMI INLINE SKATE
+      <div className="au-photo__shade" aria-hidden="true" />
+      <Link to="/" className="au-brand" aria-label="Allstar Inline Skate, ke beranda">
+        <img src="/landing/logo-160.webp" srcSet="/landing/logo-160.webp 160w, /landing/logo-320.webp 320w" sizes="56px" alt="" width={56} height={56} />
+        <span style={{ display: 'flex', flexDirection: 'column' }}>
+          <span className="au-brand__name">ALLSTAR</span>
+          <span className="au-mono au-brand__sub">INLINE SKATE ACADEMY</span>
+        </span>
+      </Link>
+      <div className="au-hero">
+        <h2 className="au-big">Latihan terukur, progres terlihat.</h2>
+        <p>Satu akun untuk atlet, orang tua, coach, dan manajemen. Pantau jadwal, kurikulum, nilai, dan iuran dari mana saja.</p>
+        <div className="au-sched">
+          <span>Sabtu &amp; Minggu · Lucky Square Lt. 5</span>
+          <span>Senin &amp; Kamis · 16.00–18.00</span>
+          <span>Rabu · Latihan bersama TSM</span>
         </div>
-        <p className="lg-panel__title">
-          SIAP
-          <br />
-          MELUNCUR{' '}
-          <br />
-          <span className="lg-accent">LAGI?</span>
-        </p>
-        <p className="lg-panel__lead">Masuk untuk melihat jadwal sesi, kehadiran, dan progres latihanmu bersama pelatih Allstar.</p>
       </div>
-    </div>
+    </section>
+  )
+}
+
+/**
+ * Tab Masuk | Daftar di atas kartu, sama di halaman Masuk dan Lupa kata sandi.
+ * Sengaja navigasi (nav + aria-current), bukan role="tablist": "Daftar" pindah
+ * ke halaman lain (/daftar), tidak mengganti panel di halaman ini.
+ */
+function AuthTabs() {
+  return (
+    <nav aria-label="Masuk atau daftar" className="au-tabs">
+      <span aria-current="page" className="au-tab au-tab--active">
+        Masuk
+      </span>
+      <Link to="/daftar" className="au-tab">
+        Daftar
+      </Link>
+    </nav>
   )
 }
 
@@ -95,6 +95,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const login = useLogin()
   const [params] = useSearchParams()
+  const [showPw, setShowPw] = useState(false)
   const oauthErrorCode = params.get('oauth_error')
   const isNoAccount = oauthErrorCode === 'no_account'
   const googleError = isNoAccount ? null : oauthErrorMessage(oauthErrorCode)
@@ -123,168 +124,161 @@ export function LoginPage() {
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const body = err.response?.data as ApiErrorBody | undefined
-        const msg = body?.error?.message ?? 'Login gagal. Coba lagi.'
+        const msg = body?.error?.message ?? 'Email/kata sandi salah. Coba lagi, atau pakai "Lupa kata sandi?".'
         setError('root', { message: msg })
       }
     }
   }
 
+  const topAlert = isNoAccount ? null : googleError ?? errors.root?.message
+
   return (
-    <div className="lg">
-      <div className="lg-page">
-        <BrandPanel />
-        <main className="lg-main">
-          <div className="lg-card lg-enter lg-enter--2">
-            <div className="lg-head">
-              <span className="lg-label">01</span>
-              <span className="lg-head__title">AREA ANGGOTA</span>
-              <span className="lg-rule" aria-hidden="true" />
-            </div>
-            <h1 className="lg-title">MASUK</h1>
-            <p className="lg-sub">Pakai email yang didaftarkan pengurus klub.</p>
+    <div className="au">
+      <BrandPhotoPanel />
+      <main className="au-form">
+        <div className="au-form__inner">
+          <AuthTabs />
 
-            {isNoAccount ? (
-              <div className="lg-form" role="status">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--grey-100, #f4f4f4)', borderRadius: 14, padding: 12 }}>
-                  <span style={{ width: 44, height: 44, flex: 'none', borderRadius: '50%', background: '#2e9e6b', color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 14, fontWeight: 600 }}>
-                    {googleAccount.data ? initials(googleAccount.data.name) : 'G'}
-                  </span>
-                  <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    {googleAccount.data ? (
-                      <>
-                        <span style={{ fontSize: 15, fontWeight: 600 }}>{googleAccount.data.name}</span>
-                        <span style={{ fontSize: 13, color: 'var(--grey-700)' }}>{googleAccount.data.email}</span>
-                      </>
-                    ) : (
-                      <span style={{ fontSize: 13, color: 'var(--grey-700)' }}>Akun Google</span>
-                    )}
-                  </span>
-                </div>
-                <h2 style={{ margin: '8px 0 0', fontSize: 24, fontWeight: 700 }}>Akun belum ada</h2>
-                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: 'var(--grey-700)' }}>
-                  Akun Google ini belum terdaftar di Allstar. Lanjutkan pendaftaran? Nama dan email dari Google akan
-                  langsung terisi, jadi kamu tidak perlu membuat kata sandi.
-                </p>
-                <button
-                  type="button"
-                  className="lg-btn lg-btn--accent"
-                  style={{ marginTop: 4 }}
-                  onClick={() => {
-                    void navigate('/daftar?google=1')
-                  }}
-                >
-                  LANJUTKAN PENDAFTARAN
-                </button>
-                <button
-                  type="button"
-                  className="lg-btn lg-btn--outline"
-                  onClick={() => {
-                    window.location.href = '/api/v1/auth/oauth/google'
-                  }}
-                >
-                  PAKAI AKUN GOOGLE LAIN
-                </button>
-                <div style={{ background: 'var(--grey-100, #f4f4f4)', borderRadius: 12, padding: '12px 14px', fontSize: 13, lineHeight: 1.5, color: 'var(--grey-700)' }}>
-                  <b style={{ color: 'var(--ink)' }}>Coach atau pengurus?</b> Akun coach dan admin tidak dibuat lewat
-                  pendaftaran. Minta undangan dari admin Allstar, lalu terima undangan dengan email yang sama.
-                </div>
+          {isNoAccount ? (
+            <div className="au-block" role="status">
+              <div className="au-chip">
+                <span className="au-chip__ini">{googleAccount.data ? initials(googleAccount.data.name) : 'G'}</span>
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  {googleAccount.data ? (
+                    <>
+                      <span className="au-chip__name">{googleAccount.data.name}</span>
+                      <span className="au-chip__email">{googleAccount.data.email}</span>
+                    </>
+                  ) : (
+                    <span className="au-chip__email">Akun Google</span>
+                  )}
+                </span>
               </div>
-            ) : (
-              <>
-                <form onSubmit={handleSubmit(onSubmit)} noValidate className="lg-form">
-                  {googleError && (
-                    <div className="lg-alert" role="alert">
-                      {googleError}
-                    </div>
-                  )}
-                  <div className="lg-field">
-                    <label htmlFor="login-email" className="lg-label">
-                      EMAIL
-                    </label>
-                    <input
-                      {...register('email')}
-                      id="login-email"
-                      type="email"
-                      autoComplete="email"
-                      className="lg-input"
-                      placeholder="you@example.com"
-                      aria-invalid={errors.email ? true : undefined}
-                      aria-describedby={errors.email ? 'login-email-error' : undefined}
-                    />
-                    {errors.email && (
-                      <p id="login-email-error" className="lg-error">
-                        {errors.email.message}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="lg-field">
-                    <div className="lg-field__row">
-                      <label htmlFor="login-password" className="lg-label">
-                        PASSWORD
-                      </label>
-                      <Link to="/forgot-password" className="lg-link">
-                        Lupa password?
-                      </Link>
-                    </div>
-                    <input
-                      {...register('password')}
-                      id="login-password"
-                      type="password"
-                      autoComplete="current-password"
-                      className="lg-input"
-                      placeholder="••••••••"
-                      aria-invalid={errors.password ? true : undefined}
-                      aria-describedby={errors.password ? 'login-password-error' : undefined}
-                    />
-                    {errors.password && (
-                      <p id="login-password-error" className="lg-error">
-                        {errors.password.message}
-                      </p>
-                    )}
-                  </div>
-
-                  {errors.root && (
-                    <div className="lg-alert" role="alert">
-                      {errors.root.message}
-                    </div>
-                  )}
-
-                  <button type="submit" disabled={login.isPending} className="lg-btn lg-btn--accent">
-                    {login.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                    MASUK
-                    {!login.isPending && <ArrowRight />}
-                  </button>
-                </form>
-
-                <div className="lg-or">
-                  <span aria-hidden="true" />
-                  <span className="lg-label">ATAU</span>
-                  <span aria-hidden="true" />
-                </div>
-
-                <button
-                  type="button"
-                  className="lg-btn lg-btn--outline"
-                  onClick={() => {
-                    window.location.href = '/api/v1/auth/oauth/google'
-                  }}
-                >
-                  <GoogleMark />
-                  LANJUT DENGAN GOOGLE
-                </button>
-              </>
-            )}
-
-            <p className="lg-note">
-              Belum punya akun?{' '}
-              <Link to="/daftar" className="lg-link" style={{ color: 'var(--ink)' }}>
-                Daftar sekarang
+              <h1 className="au-h1 au-h1--sm">Akun belum ada</h1>
+              <p className="au-body">
+                Akun Google ini belum terdaftar di Allstar. Lanjutkan pendaftaran? Nama dan email dari Google akan
+                langsung terisi, jadi kamu tidak perlu membuat kata sandi.
+              </p>
+              <Link to="/daftar?google=1" className="au-link-btn">
+                Lanjutkan pendaftaran
               </Link>
-            </p>
-          </div>
-        </main>
-      </div>
+              <button
+                type="button"
+                className="au-btn-outline"
+                onClick={() => {
+                  window.location.href = '/api/v1/auth/oauth/google'
+                }}
+              >
+                Pakai akun Google lain
+              </button>
+              <div className="au-coach-note">
+                <b>Coach atau pengurus?</b> Akun coach dan admin tidak dibuat lewat pendaftaran. Minta undangan dari
+                admin Allstar, lalu terima undangan dengan email yang sama.
+              </div>
+              <Link to="/login" className="au-back">
+                ← Kembali ke Masuk
+              </Link>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="au-form-el">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <h1 className="au-h1">Selamat datang kembali</h1>
+                <p className="au-sub">Masuk untuk melihat jadwal, progres, dan iuran latihan.</p>
+              </div>
+
+              {topAlert && (
+                <div className="au-alert" role="alert">
+                  {topAlert}
+                </div>
+              )}
+
+              <div className="au-lbl">
+                <label htmlFor="login-email">Email</label>
+                <input
+                  {...register('email')}
+                  id="login-email"
+                  type="email"
+                  autoComplete="username"
+                  className="au-fld"
+                  placeholder="nama@email.com"
+                  aria-invalid={errors.email ? true : undefined}
+                  aria-describedby={errors.email ? 'login-email-error' : undefined}
+                />
+                {errors.email && (
+                  <p id="login-email-error" className="au-err">
+                    {errors.email.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="au-lbl">
+                <span className="au-pw-row">
+                  <label htmlFor="login-password">Kata sandi</label>
+                  <Link to="/forgot-password" className="au-forgot-link">
+                    Lupa kata sandi?
+                  </Link>
+                </span>
+                <span className="au-pw-wrap">
+                  <input
+                    {...register('password')}
+                    id="login-password"
+                    type={showPw ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    className="au-fld"
+                    placeholder="Minimal 8 karakter"
+                    aria-invalid={errors.password ? true : undefined}
+                    aria-describedby={errors.password ? 'login-password-error' : undefined}
+                  />
+                  <button
+                    type="button"
+                    className="au-pw-toggle"
+                    onClick={() => setShowPw((v) => !v)}
+                    aria-pressed={showPw}
+                    aria-label={showPw ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                  >
+                    {showPw ? 'Sembunyi' : 'Lihat'}
+                  </button>
+                </span>
+                {errors.password && (
+                  <p id="login-password-error" className="au-err">
+                    {errors.password.message}
+                  </p>
+                )}
+              </div>
+
+              <button type="submit" disabled={login.isPending} className="au-btn-primary">
+                Masuk
+              </button>
+
+              <div className="au-or">
+                <span className="au-rule" aria-hidden="true" />
+                atau
+                <span className="au-rule" aria-hidden="true" />
+              </div>
+
+              <button
+                type="button"
+                className="au-btn-google"
+                onClick={() => {
+                  window.location.href = '/api/v1/auth/oauth/google'
+                }}
+              >
+                <GoogleMark />
+                Masuk dengan Google
+              </button>
+
+              <p className="au-note">
+                Belum punya akun?{' '}
+                <Link to="/daftar" className="au-note-link">
+                  Daftar sekarang
+                </Link>
+              </p>
+            </form>
+          )}
+
+          <p className="au-mono au-footer">ALLSTAR INLINE SKATE · LUCKY SQUARE LT. 5, BANDUNG</p>
+        </div>
+      </main>
     </div>
   )
 }

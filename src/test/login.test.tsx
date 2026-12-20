@@ -28,25 +28,32 @@ describe('LoginPage', () => {
     expect(screen.queryByRole('button', { name: /telkom/i })).not.toBeInTheDocument()
   })
 
-  it('has no self sign-up link (accounts are created by club staff)', () => {
+  it('has a self sign-up link to /daftar, not the old /register flow', () => {
+    // v5: pendaftaran mandiri (papan 09 "Daftar") menggantikan akun yang
+    // dulu hanya bisa dibuat oleh pengurus — desain Masuk memang menautkan
+    // "Daftar sekarang" ke /daftar, jadi balikan tes lama dibalik.
     renderLogin()
     expect(screen.queryByText(/sign up/i)).not.toBeInTheDocument()
     expect(document.querySelector('a[href="/register"]')).toBeNull()
+    expect(document.querySelector('a[href="/daftar"]')).not.toBeNull()
   })
 
   it('renders login form', () => {
     renderLogin()
-    expect(screen.getByPlaceholderText('you@example.com')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('••••••••')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /masuk/i })).toBeInTheDocument()
+    // Placeholder & label ikut desain Login.dc.html (papan 08): isian
+    // identitas memakai placeholder "nama@email.com" (deviation #1 di
+    // brief — server hanya menerima email) dan sandi "Minimal 8 karakter".
+    expect(screen.getByPlaceholderText('nama@email.com')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Minimal 8 karakter')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^masuk$/i })).toBeInTheDocument()
   })
 
   it('shows error on invalid submit (empty fields)', async () => {
     renderLogin()
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: /masuk/i }))
+    await user.click(screen.getByRole('button', { name: /^masuk$/i }))
     await waitFor(() => {
-      expect(screen.getByText(/email tidak valid/i)).toBeInTheDocument()
+      expect(screen.getByText('Isi email.')).toBeInTheDocument()
     })
   })
 
@@ -68,9 +75,9 @@ describe('LoginPage', () => {
 
     renderLogin()
     const user = userEvent.setup()
-    await user.type(screen.getByPlaceholderText('you@example.com'), 'test@test.com')
-    await user.type(screen.getByPlaceholderText('••••••••'), 'password123')
-    await user.click(screen.getByRole('button', { name: /masuk/i }))
+    await user.type(screen.getByPlaceholderText('nama@email.com'), 'test@test.com')
+    await user.type(screen.getByPlaceholderText('Minimal 8 karakter'), 'password123')
+    await user.click(screen.getByRole('button', { name: /^masuk$/i }))
 
     await waitFor(() => {
       expect(loginCalled).toBe(true)
@@ -78,14 +85,18 @@ describe('LoginPage', () => {
   })
 
   it('labels each field so screen readers and taps reach the input', () => {
+    // v5: label mengikuti teks desain ("Email" / "Kata sandi"), bukan lagi
+    // versi serba kapital dari gaya publik lama.
     renderLogin()
-    expect(screen.getByLabelText('EMAIL')).toHaveAttribute('type', 'email')
-    expect(screen.getByLabelText('PASSWORD')).toHaveAttribute('type', 'password')
+    expect(screen.getByLabelText('Email')).toHaveAttribute('type', 'email')
+    expect(screen.getByLabelText('Kata sandi')).toHaveAttribute('type', 'password')
   })
 
   it('links back to the public landing page', () => {
+    // v5: desain papan 08 hanya punya satu tautan beranda (lambang ALLSTAR
+    // di panel foto); tautan "BERANDA" + panah terpisah dari gaya lama tidak
+    // ada lagi di desain, jadi hanya tautan lambang yang diuji.
     renderLogin()
-    expect(screen.getByRole('link', { name: 'BERANDA' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('link', { name: /ke beranda/i })).toHaveAttribute('href', '/')
   })
 
@@ -97,18 +108,18 @@ describe('LoginPage', () => {
     )
     renderLogin()
     const user = userEvent.setup()
-    await user.type(screen.getByLabelText('EMAIL'), 'test@test.com')
-    await user.type(screen.getByLabelText('PASSWORD'), 'salah')
-    await user.click(screen.getByRole('button', { name: /masuk/i }))
+    await user.type(screen.getByLabelText('Email'), 'test@test.com')
+    await user.type(screen.getByLabelText('Kata sandi'), 'salah')
+    await user.click(screen.getByRole('button', { name: /^masuk$/i }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Email atau password salah')
   })
 
   it('marks an invalid email field for assistive tech', async () => {
     renderLogin()
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: /masuk/i }))
-    const email = screen.getByLabelText('EMAIL')
+    await user.click(screen.getByRole('button', { name: /^masuk$/i }))
+    const email = screen.getByLabelText('Email')
     await waitFor(() => expect(email).toHaveAttribute('aria-invalid', 'true'))
-    expect(email).toHaveAccessibleDescription(/email tidak valid/i)
+    expect(email).toHaveAccessibleDescription(/isi email/i)
   })
 })
