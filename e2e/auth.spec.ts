@@ -4,13 +4,18 @@ import { test, expect } from '@playwright/test'
 // Auth API calls either fail gracefully (401) or are intercepted.
 
 test.describe('Auth E2E', () => {
-  test('login page renders when navigating to root', async ({ page }) => {
-    // Unauthenticated users should be redirected to /login
-    await page.goto('/')
-    await expect(page).toHaveURL(/\/login/)
+  test('login page renders at /login', async ({ page }) => {
+    await page.goto('/login')
     await expect(page.locator('input[type="email"]')).toBeVisible()
     await expect(page.locator('input[type="password"]')).toBeVisible()
     await expect(page.locator('button[type="submit"]')).toBeVisible()
+  })
+
+  test('the public landing at / links to the login page', async ({ page }) => {
+    // Since the public landing page (#6), / no longer redirects to /login.
+    await page.goto('/')
+    await expect(page).not.toHaveURL(/\/login/)
+    await expect(page.locator('a[href="/login"]').first()).toBeAttached()
   })
 
   test('unauthenticated access to /dashboard redirects to /login', async ({ page }) => {
