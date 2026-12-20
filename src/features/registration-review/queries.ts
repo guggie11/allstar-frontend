@@ -74,7 +74,7 @@ export function useUpdateCapacity(athleteId: string | null) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (payload: { program_slot_id: string; date: string; capacity: number }) => {
-      const res = await apiClient.put<ApiSuccess<TrialSlot[]>>(`${BASE}/trial-slots/capacity`, payload)
+      const res = await apiClient.put<ApiSuccess<TrialSlot>>(`${BASE}/trial-slots/capacity`, payload)
       return res.data.data
     },
     onSuccess: () => {

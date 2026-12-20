@@ -389,7 +389,7 @@ function BaruStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; 
                     style={{ width: 17, height: 17, accentColor: '#1b1c1e' }}
                   />
                   <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <span style={{ fontSize: 14, fontWeight: 600 }}>{s.weekday}, {dateShort(s.date).split(', ')[1]} · {timeRange(s.start, s.end)}</span>
+                    <span style={{ fontSize: 14, fontWeight: 600 }}>{dateShort(s.date)} · {timeRange(s.start, s.end)}</span>
                     <span style={{ fontSize: 12, color: '#6c6e70' }}>{s.venue}{s.level_name ? ` · ${s.level_name}` : ''}</span>
                   </span>
                   <span className="pa-mono" style={{ fontSize: 11, color: s.full ? '#c0402a' : '#6c6e70' }}>{s.booked}/{s.capacity}</span>

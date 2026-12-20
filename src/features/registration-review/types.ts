@@ -127,7 +127,8 @@ export interface TrialSlot {
   key: string
   program_slot_id: string
   date: string
-  weekday: string
+  /** 0 = Senin … 6 = Minggu (seperti program_slots). Tampilan memakai `date`. */
+  weekday: number
   start: string
   end: string
   venue: string

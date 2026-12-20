@@ -1404,7 +1404,7 @@ const STATUS_PILL: Record<string, [string, string, string]> = {
 const STATUS_RANK: Record<string, number> = { pending: 1, trial: 2, accepted: 3, active: 4, declined: 1 }
 const STATUS_BODY: Record<string, string> = {
   pending: 'Terkirim. Admin akan meninjau data ini dan mengabari lewat email.',
-  trial: 'Sesi coba sudah dijadwalkan. Admin akan mengabari lewat email.',
+  trial: 'Sesi coba sudah dijadwalkan. Detailnya di bawah dan juga sudah dikirim ke email Anda.',
   accepted: 'Diterima. Admin akan mengabari lewat email soal latihan pertama.',
   active: 'Sudah mulai latihan. Jadwal dan progres bisa dipantau dari akun.',
   declined: 'Admin akan menghubungi untuk menjelaskan dan memberi pilihan lain.',

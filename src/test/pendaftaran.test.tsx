@@ -52,8 +52,8 @@ let capacityCalls: Array<unknown> = []
 let checkPutFails = false
 
 const SLOTS = [
-  { key: 'ps1:2026-12-26', program_slot_id: 'ps1', date: '2026-12-26', weekday: 'Sabtu', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 5, full: false },
-  { key: 'ps1:2027-01-02', program_slot_id: 'ps1', date: '2027-01-02', weekday: 'Sabtu', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 6, full: true },
+  { key: 'ps1:2026-12-26', program_slot_id: 'ps1', date: '2026-12-26', weekday: 5, start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 5, full: false },
+  { key: 'ps1:2027-01-02', program_slot_id: 'ps1', date: '2027-01-02', weekday: 5, start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', level_name: null, capacity: 6, booked: 6, full: true },
 ]
 const COACHES = [{ id: 'c1', name: 'Dani', specialization: 'Kelas Pemula', position: 'Coach' }]
 
