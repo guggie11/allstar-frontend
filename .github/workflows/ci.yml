@@ -22,3 +22,9 @@ jobs:
         run: pnpm build
       - name: Test (Vitest)
         run: pnpm test
+      # Layout checks in e2e/ catch what jsdom cannot (overlapping text, line
+      # spacing, touch targets). The API is mocked or absent; Vite dev serves the app.
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Test (Playwright e2e)
+        run: pnpm test:e2e
