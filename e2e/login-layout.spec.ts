@@ -59,6 +59,17 @@ for (const w of WIDTHS) {
       })
     }
 
+    test('judul kartu "Selamat datang kembali": baris rapat (line-height ≤1.3×font-size)', async ({ page }) => {
+      await page.goto('/login')
+      const h1 = page.locator('.au-h1').first()
+      await expect(h1).toBeVisible()
+      const { lh, fs } = await h1.evaluate((el) => {
+        const s = getComputedStyle(el)
+        return { lh: parseFloat(s.lineHeight), fs: parseFloat(s.fontSize) }
+      })
+      expect(lh / fs, `line-height ${lh}px untuk font ${fs}px terlalu renggang`).toBeLessThanOrEqual(1.3)
+    })
+
     test('jarak label->isian Email ≤10px (/login)', async ({ page }) => {
       await page.goto('/login')
       const label = await rect(page, 'label[for="login-email"]')

@@ -73,7 +73,11 @@ export function BrandPhotoPanel() {
   )
 }
 
-/** Tab Masuk | Daftar di atas kartu, sama di halaman Masuk dan Lupa kata sandi. */
+/**
+ * Tab Masuk | Daftar di atas kartu, sama di halaman Masuk dan Lupa kata sandi.
+ * Sengaja navigasi (nav + aria-current), bukan role="tablist": "Daftar" pindah
+ * ke halaman lain (/daftar), tidak mengganti panel di halaman ini.
+ */
 function AuthTabs() {
   return (
     <nav aria-label="Masuk atau daftar" className="au-tabs">
@@ -229,6 +233,7 @@ export function LoginPage() {
                     type="button"
                     className="au-pw-toggle"
                     onClick={() => setShowPw((v) => !v)}
+                    aria-pressed={showPw}
                     aria-label={showPw ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                   >
                     {showPw ? 'Sembunyi' : 'Lihat'}

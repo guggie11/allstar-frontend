@@ -45,9 +45,10 @@ export function ForgotPasswordPage() {
     try {
       await forgotPassword.mutateAsync(values)
     } catch {
-      // Diam-diam: pesan "terkirim" di bawah tidak boleh membocorkan apakah
-      // email ini terdaftar, jadi kegagalan server (mis. SMTP down) tetap
-      // menampilkan status sukses yang sama seperti permintaan yang berhasil.
+      // Sengaja tidak ditampilkan: pesan "terkirim" di bawah tidak boleh
+      // membocorkan apakah email ini terdaftar, jadi kegagalan server (mis.
+      // SMTP down) tetap menampilkan status yang sama seperti yang berhasil.
+      // Server sendiri mencatat kegagalan kirim email di log-nya.
       void 0
     } finally {
       setSubmitted(true)
