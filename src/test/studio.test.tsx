@@ -170,7 +170,7 @@ beforeEach(() => {
         const body = (await request.json()) as Record<string, string>
         plan = {
           id: 'plan1', class_level_id: body.class_level_id, program_id: body.program_id, month: body.month,
-          discipline_id: body.discipline_id, status: 'draft', published_at: null, updated_at: '2026-12-17T00:00:00',
+          discipline_id: body.discipline_id, status: 'draft', published_at: null, updated_at: '2026-12-17T00:00:00Z',
           sessions: [{ id: 'a', ...s([]) }, { id: 'b', ...s([], ['u-dewi'], '2027-01-09') }],
         }
         return HttpResponse.json({ data: plan, message: 'ok' }, { status: 201 })
@@ -184,7 +184,7 @@ beforeEach(() => {
       }),
       http.post(`${root}/training/plans/plan1/publish`, () => {
         published += 1
-        plan = { ...plan!, status: 'published', published_at: '2026-12-17T10:00:00' }
+        plan = { ...plan!, status: 'published', published_at: '2026-12-17T10:00:00Z' }
         return ok(plan)
       }),
     ]),
@@ -236,6 +236,9 @@ describe('Pelatihan studio page', () => {
       [['warm', 10], ['cross', 10]],
     ])
     expect(await screen.findByText('TERBIT')).toBeInTheDocument()
+    // The API sends UTC with a "Z"; the note shows it in the reader's time zone.
+    const expected = new Date('2026-12-17T10:00:00Z').toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+    expect(screen.getByText(new RegExp(`sudah diterbitkan\\s+${expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))).toBeInTheDocument()
   })
 
   it('will not publish with a session without a coach', async () => {
@@ -264,7 +267,7 @@ describe('Pelatihan studio page', () => {
     login(['training.read'])
     plan = {
       id: 'plan1', class_level_id: 'c2', program_id: 'weekend', month: '2027-01-01', discipline_id: 'slalom', status: 'published',
-      published_at: '2026-12-17T10:00:00', updated_at: '2026-12-17T10:00:00',
+      published_at: '2026-12-17T10:00:00Z', updated_at: '2026-12-17T10:00:00Z',
       sessions: [{ id: 'a', ...s([['warm', 10]]) }],
     }
     const user = userEvent.setup()
