@@ -211,7 +211,7 @@ export function CoachesPage() {
     }
     if (f.phone.length > 30) errs.phone = 'No. handphone maksimal 30 karakter'
     if (f.note.length > 500) errs.note = 'Catatan maksimal 500 karakter'
-    if (f.group === 'staff' && f.accountEmail.trim() && !EMAIL_RE.test(f.accountEmail.trim())) errs.accountEmail = 'Format email akun tidak valid'
+    if (f.group === 'staff' && f.accountEmail.trim() && !EMAIL_RE.test(f.accountEmail.trim())) errs.accountEmail = 'Format email tidak valid'
     if (!f.id && f.group === 'coach' && !f.email.trim()) errs.accountEmail = undefined // placeholder, email handled below
     return errs
   }
@@ -374,6 +374,7 @@ export function CoachesPage() {
                   ? `Mendampingi ${c.assisted_level_ids.map((id) => levelName.get(id)).join(', ')}`
                   : 'Belum pegang level'
               : s?.duties || '—'
+            const deletedAccount = c ? c.account_deleted : (s?.account?.deleted ?? false)
             return (
               <button
                 key={r.id}
@@ -399,6 +400,11 @@ export function CoachesPage() {
                   <span className="cm-mono cm-tag" style={{ background: sBg, color: sFg }}>
                     {STATUS_LABEL[r.status as CoachStatus].toUpperCase()}
                   </span>
+                  {deletedAccount && (
+                    <span className="cm-mono cm-tag" style={{ background: '#e9eaea', color: '#6c6e70' }}>
+                      AKUN DIHAPUS
+                    </span>
+                  )}
                   {c && <span className="cm-mono cm-item__hours">{load(c).total} J/MGG</span>}
                 </span>
               </button>
@@ -917,12 +923,19 @@ function CoachDetail(p: CoachDetailProps) {
   const max = Math.max(4, ...p.load.hours)
   const asst = sel.position === 'assistant'
 
-  const accLook = {
-    bg: '#e8f4ed', fg: '#1f7d52',
-    icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4',
-    title: `Akun aplikasi: ${sel.position === 'head_coach' ? 'Head coach' : sel.position === 'assistant' ? 'Asisten' : 'Coach'}`,
-    text: 'Login untuk absensi, penilaian, kurikulum, dan melihat slip honor sendiri.',
-  }
+  const accLook = sel.account_deleted
+    ? {
+        bg: '#e9eaea', fg: '#6c6e70',
+        icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM4 4l16 16',
+        title: 'Akun sudah dihapus',
+        text: 'Akun login orang ini sudah dihapus di Pengguna & akses. Data di halaman ini tetap tersimpan.',
+      }
+    : {
+        bg: '#e8f4ed', fg: '#1f7d52',
+        icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4',
+        title: `Akun aplikasi: ${sel.position === 'head_coach' ? 'Head coach' : sel.position === 'assistant' ? 'Asisten' : 'Coach'}`,
+        text: 'Login untuk absensi, penilaian, kurikulum, dan melihat slip honor sendiri.',
+      }
 
   return (
     <>
@@ -937,6 +950,11 @@ function CoachDetail(p: CoachDetailProps) {
             <span className="cm-mono cm-tag cm-tag--lg" style={{ background: sBg, color: sFg }}>
               {STATUS_LABEL[sel.status].toUpperCase()}
             </span>
+            {sel.account_deleted && (
+              <span className="cm-mono cm-tag cm-tag--lg" style={{ background: '#e9eaea', color: '#6c6e70' }}>
+                AKUN DIHAPUS
+              </span>
+            )}
           </div>
           <div className="cm-profile__spec">{sel.specialization || '—'}</div>
           <div className="cm-mono cm-profile__meta">{meta || sel.email}</div>
@@ -1078,7 +1096,7 @@ function CoachDetail(p: CoachDetailProps) {
         <PlaceholderCard title="Kinerja 3 bulan terakhir" text="Muncul setelah absensi & penilaian berjalan." />
       </div>
 
-      <AccountCard {...accLook} link />
+      <AccountCard {...accLook} link={!sel.account_deleted} />
 
       <section className="cm-public">
         <div className="cm-public__text">
@@ -1091,7 +1109,8 @@ function CoachDetail(p: CoachDetailProps) {
           aria-checked={sel.is_public}
           aria-label="Tampilkan di landing page"
           className="cm-switch"
-          disabled={!p.canUpdate || p.busy}
+          disabled={!p.canUpdate || p.busy || sel.account_deleted}
+          title={sel.account_deleted ? 'Akun sudah dihapus' : undefined}
           style={{ background: sel.is_public ? ACCENT : '#dcdddd', justifyContent: sel.is_public ? 'flex-end' : 'flex-start' }}
           onClick={p.onTogglePublic}
         >
@@ -1138,21 +1157,29 @@ function StaffDetail(p: StaffDetailProps) {
   const meta = metaParts.join(' · ') + (sel.account?.account_status === 'pending' && metaParts.length ? ' · undangan belum diterima' : '')
 
   const accLook = sel.account
-    ? sel.account.role_names.length
+    ? sel.account.deleted
       ? {
-          bg: '#e6eff6', fg: '#2f5f85',
-          icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
-          title: `Akun manajemen: ${sel.account.role_names.join(', ')}`,
-          text: 'Login hanya untuk mengelola sistem (pendaftaran, anggota, buku kas). Tidak ada menu slip pribadi.',
-          link: true,
+          bg: '#e9eaea', fg: '#6c6e70',
+          icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM4 4l16 16',
+          title: 'Akun sudah dihapus',
+          text: 'Akun login orang ini sudah dihapus di Pengguna & akses. Data di halaman ini tetap tersimpan.',
+          link: false,
         }
-      : {
-          bg: '#e6eff6', fg: '#2f5f85',
-          icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
-          title: 'Akun aplikasi: belum ada peran',
-          text: 'Akun ini belum diberi peran. Atur perannya di Pengguna & akses.',
-          link: true,
-        }
+      : sel.account.role_names.length
+        ? {
+            bg: '#e6eff6', fg: '#2f5f85',
+            icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
+            title: `Akun manajemen: ${sel.account.role_names.join(', ')}`,
+            text: 'Login hanya untuk mengelola sistem (pendaftaran, anggota, buku kas). Tidak ada menu slip pribadi.',
+            link: true,
+          }
+        : {
+            bg: '#e6eff6', fg: '#2f5f85',
+            icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
+            title: 'Akun aplikasi: belum ada peran',
+            text: 'Akun ini belum diberi peran. Atur perannya di Pengguna & akses.',
+            link: true,
+          }
     : {
         bg: '#f4f4f4', fg: '#6c6e70',
         icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM4 4l16 16',
@@ -1174,6 +1201,11 @@ function StaffDetail(p: StaffDetailProps) {
             <span className="cm-mono cm-tag cm-tag--lg" style={{ background: sBg, color: sFg }}>
               {STATUS_LABEL[sel.status].toUpperCase()}
             </span>
+            {sel.account?.deleted && (
+              <span className="cm-mono cm-tag cm-tag--lg" style={{ background: '#e9eaea', color: '#6c6e70' }}>
+                AKUN DIHAPUS
+              </span>
+            )}
           </div>
           <div className="cm-profile__spec">{sel.duties || '—'}</div>
           <div className="cm-mono cm-profile__meta">{meta || '—'}</div>

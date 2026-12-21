@@ -33,7 +33,7 @@ const programs: Program[] = [
     slots: [slot(1, '09:00:00', '10:30:00')] },
 ]
 const coach = (id: string, name: string, extra: Partial<CoachProfile> = {}): CoachProfile => ({
-  id, user_id: `u-${id}`, name, email: `${id}@x`, avatar: null, account_status: 'active', position: 'coach',
+  id, user_id: `u-${id}`, name, email: `${id}@x`, avatar: null, account_status: 'active', account_deleted: false, position: 'coach',
   status: 'active', specialization: null, phone: null, experience: null, bio: null, joined_year: 2021,
   is_public: false, public_order: 0, discipline_ids: [], program_ids: [], level_ids: [], assisted_level_ids: [],
   certifications: [], note: null, ...extra,
@@ -106,7 +106,7 @@ describe('certificates and KPIs', () => {
   })
 
   it('pegawai KPI counts staff and those without a linked account', () => {
-    const staff = [staffMember('s1', 'Rina', { account: { user_id: 'u1', email: 'r@x', account_status: 'active', role_names: ['Admin'] } }), staffMember('s2', 'Budi')]
+    const staff = [staffMember('s1', 'Rina', { account: { user_id: 'u1', email: 'r@x', account_status: 'active', role_names: ['Admin'], deleted: false } }), staffMember('s2', 'Budi')]
     const k = kpis([], staff, levels, () => ({ hours: [], total: 0, sessions: [] }), today)
     expect(k.staffCount).toBe(2)
     expect(k.staffNoAccount).toBe(1)
@@ -169,7 +169,7 @@ beforeEach(() => {
   ]
   staffList = [
     staffMember('rina-adm', 'Rina Admin', { job: 'admin_ops', duties: 'Pendaftaran & buku kas', work_hours: 'Sen–Sab · 09.00–17.00', phone: '081300002222',
-      account: { user_id: 'u-rina', email: 'rina@x.com', account_status: 'pending', role_names: ['Admin operasional'] } }),
+      account: { user_id: 'u-rina', email: 'rina@x.com', account_status: 'pending', role_names: ['Admin operasional'], deleted: false } }),
     staffMember('bersih', 'Petugas Kebersihan', { job: 'cleaning', duties: 'Kebersihan area latihan', work_hours: 'Sen–Sab · 07.00–12.00' }),
   ]
   createReply = { coach: coach('new', 'Coach Baru'), invite_sent: false, invite_link: 'https://x/accept-invitation?token=abc' }
@@ -340,7 +340,7 @@ describe('CoachesPage', () => {
 
   it('a linked pegawai account with no role shown as "Akun aplikasi: belum ada peran"', async () => {
     staffList = [...staffList, staffMember('no-role', 'Tanpa Peran', {
-      account: { user_id: 'u-nr', email: 'nr@x.com', account_status: 'active', role_names: [] },
+      account: { user_id: 'u-nr', email: 'nr@x.com', account_status: 'active', role_names: [], deleted: false },
     })]
     login(MANAGE)
     renderPage()
@@ -368,6 +368,31 @@ describe('CoachesPage', () => {
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent('Hapus profil coach Sari Asisten? Akunnya tetap ada, hanya tidak lagi menjadi coach.')
     expect(within(alert).getByRole('button', { name: 'Ya, hapus' })).toBeInTheDocument()
+  })
+
+  it('a coach with a soft-deleted account: badge, account card, and the landing switch disabled', async () => {
+    coaches = coaches.map((c) => (c.id === 'hc' ? { ...c, account_deleted: true } : c))
+    login(MANAGE)
+    renderPage()
+    const row = await within(list()).findByRole('button', { name: /Rina Head/ })
+    expect(within(row).getByText('AKUN DIHAPUS')).toBeInTheDocument()
+    const card = screen.getByRole('article', { name: 'Rina Head' })
+    expect(within(card).getByText('AKUN DIHAPUS')).toBeInTheDocument()
+    expect(within(card).getByText('Akun sudah dihapus')).toBeInTheDocument()
+    expect(within(card).getByText('Akun login orang ini sudah dihapus di Pengguna & akses. Data di halaman ini tetap tersimpan.')).toBeInTheDocument()
+    expect(within(card).queryByRole('link', { name: /Atur di Pengguna & akses/ })).toBeNull()
+    expect(within(card).getByRole('switch', { name: 'Tampilkan di landing page' })).toBeDisabled()
+  })
+
+  it('a pegawai with a soft-deleted linked account: badge and account card, no link', async () => {
+    staffList = staffList.map((s) => (s.id === 'rina-adm' ? { ...s, account: { ...s.account!, deleted: true } } : s))
+    login(MANAGE)
+    renderPage()
+    await userEvent.click(await within(list()).findByRole('button', { name: /Rina Admin/ }))
+    const card = screen.getByRole('article', { name: 'Rina Admin' })
+    expect(within(card).getByText('AKUN DIHAPUS')).toBeInTheDocument()
+    expect(within(card).getByText('Akun sudah dihapus')).toBeInTheDocument()
+    expect(within(card).queryByRole('link', { name: /Atur di Pengguna & akses/ })).toBeNull()
   })
 
   it('Kontrak & honor and Kinerja are static placeholders with no numbers or buttons', async () => {
@@ -407,7 +432,7 @@ describe('CoachesPage', () => {
     await userEvent.type(within(form).getByLabelText('Nama lengkap'), 'X')
     await userEvent.type(within(form).getByLabelText('Email akun (opsional)'), 'bukan-email')
     await userEvent.click(within(form).getByRole('button', { name: 'Simpan' }))
-    expect(within(form).getByText('Format email akun tidak valid')).toBeInTheDocument()
+    expect(within(form).getByText('Format email tidak valid')).toBeInTheDocument()
     expect(staffPosts).toHaveLength(0)
   })
 

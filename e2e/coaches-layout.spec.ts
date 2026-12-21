@@ -27,11 +27,11 @@ const VENUES = [{ id: 'ls', name: 'Lucky Square Lt. 5', description: null, order
 const DISCS = [{ id: 'ss', name: 'Speed Slalom', description: null, order_index: 0, is_active: true, used: 0, color: null }]
 
 const COACHES = [
-  { id: 'hc', user_id: 'u-hc', name: 'Rina Head', email: 'hc@x.com', avatar: null, account_status: 'active', position: 'head_coach',
+  { id: 'hc', user_id: 'u-hc', name: 'Rina Head', email: 'hc@x.com', avatar: null, account_status: 'active', account_deleted: false, position: 'head_coach',
     status: 'active', specialization: 'Speed Slalom', phone: '0812-0000-0001', experience: '8 tahun melatih', bio: 'Pembina atlet Sirius.',
     joined_year: 2018, is_public: true, public_order: 1, discipline_ids: ['ss'], program_ids: ['weekday'], level_ids: ['sirius'],
     assisted_level_ids: [], certifications: [{ id: 'c1', name: 'Lisensi pelatih inline skate', valid_until: '2027-02-01' }], note: null },
-  { id: 'vk', user_id: 'u-vk', name: 'Vicky Asisten', email: 'vk@x.com', avatar: null, account_status: 'active', position: 'assistant',
+  { id: 'vk', user_id: 'u-vk', name: 'Vicky Asisten', email: 'vk@x.com', avatar: null, account_status: 'active', account_deleted: true, position: 'assistant',
     status: 'active', specialization: 'Asisten Sirius', phone: '0812-0000-0002', experience: null, bio: null,
     joined_year: 2025, is_public: false, public_order: 0, discipline_ids: [], program_ids: ['weekday'], level_ids: [],
     assisted_level_ids: ['sirius'], certifications: [], note: 'Baru bergabung, masih dalam pembinaan.' },
@@ -40,7 +40,7 @@ const STAFF = [
   { id: 'rina-adm', name: 'Rina Admin', job: 'admin_ops', duties: 'Pendaftaran, verifikasi bukti transfer, buku kas', phone: '0813-0000-0001',
     work_hours: 'Sen–Sab · 09.00–17.00', status: 'active', joined_year: 2022, note: 'Memegang akun Admin operasional untuk mengelola sistem.',
     documents: [{ id: 'd1', name: 'Kontrak kerja', valid_until: '2027-02-01' }],
-    account: { user_id: 'u-rina', email: 'rina@x.com', account_status: 'active', role_names: ['Admin operasional'] } },
+    account: { user_id: 'u-rina', email: 'rina@x.com', account_status: 'active', role_names: ['Admin operasional'], deleted: false } },
   { id: 'bersih', name: 'Petugas Kebersihan', job: 'cleaning', duties: 'Kebersihan area latihan dan ruang ganti', phone: '0813-0000-0002',
     work_hours: 'Sen–Sab · 07.00–12.00', status: 'active', joined_year: 2024, note: null, documents: [], account: null },
 ]
@@ -212,6 +212,23 @@ for (const w of WIDTHS) {
       await expect(alert).not.toContainText('slip honor')
       await expect(page.getByRole('button', { name: 'Ya, hapus' })).toBeVisible()
       await noOverflow(page)
+    })
+
+    test('akun dihapus: lencana, kartu akun, dan tombol tampilkan nonaktif (1440)', async ({ page }) => {
+      test.skip(w.name !== '1440', 'cukup satu lebar')
+      await mockBackend(page)
+      await page.goto('/coaches')
+      const row = page.getByRole('button', { name: /Vicky Asisten/ })
+      await expect(row.getByText('AKUN DIHAPUS')).toBeVisible()
+      await row.click()
+      const card = page.getByRole('article', { name: 'Vicky Asisten' })
+      await expect(card.getByText('AKUN DIHAPUS')).toBeVisible()
+      await expect(card.getByText('Akun sudah dihapus')).toBeVisible()
+      await expect(card.getByText('Akun login orang ini sudah dihapus di Pengguna & akses. Data di halaman ini tetap tersimpan.')).toBeVisible()
+      await expect(card.getByRole('link', { name: /Atur di Pengguna & akses/ })).toHaveCount(0)
+      await expect(card.getByRole('switch', { name: 'Tampilkan di landing page' })).toBeDisabled()
+      await noOverflow(page)
+      await cardScreenshot(page, '/home/ubuntu/.hermes/cache/scratch/cp-account-deleted-1440.png')
     })
 
     test(`target sentuh >=44px (${w.name})`, async ({ page }) => {

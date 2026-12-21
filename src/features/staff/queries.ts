@@ -17,6 +17,8 @@ export interface StaffAccount {
   email: string
   account_status: string
   role_names: string[]
+  /** True once the underlying account has been soft-deleted (Pengguna & akses). */
+  deleted: boolean
 }
 
 export interface Staff {

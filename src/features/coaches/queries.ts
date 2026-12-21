@@ -20,6 +20,8 @@ export interface CoachProfile {
   avatar: string | null
   /** "pending" until the invitation is accepted. */
   account_status: string
+  /** True once the underlying account has been soft-deleted (Pengguna & akses). */
+  account_deleted: boolean
   position: CoachPosition
   status: CoachStatus
   specialization: string | null
