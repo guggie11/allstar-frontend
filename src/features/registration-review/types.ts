@@ -127,7 +127,8 @@ export interface RegistrationDetail {
 export interface FamilyAdminMember {
   user_id: string
   name: string
-  relation: string
+  /** Null bila akun dibuat sebelum memilih Ayah/Ibu. */
+  relation: string | null
   email: string
   is_owner: boolean
 }

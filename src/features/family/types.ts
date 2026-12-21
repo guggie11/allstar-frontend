@@ -192,7 +192,8 @@ export interface InjuryPayload {
 export interface FamilyMember {
   user_id: string
   name: string
-  relation: string
+  /** Null bila akun dibuat sebelum memilih Ayah/Ibu (lihat needs_relation). */
+  relation: string | null
   email: string
   phone: string
   is_owner: boolean

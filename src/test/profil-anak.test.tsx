@@ -69,7 +69,7 @@ let nextSectionFails = false
 let nextConsentFails = false
 let nextContactOrderTaken = false
 let familyMembers: {
-  members: Array<{ user_id: string; name: string; relation: string; email: string; phone: string; is_owner: boolean; is_me: boolean }>
+  members: Array<{ user_id: string; name: string; relation: string | null; email: string; phone: string; is_owner: boolean; is_me: boolean }>
   invitation: { id: string; email: string; relation: string; status: 'pending'; expires_at: string; invited_by_name: string } | null
   can_invite: boolean
   invite_relation: 'Ayah' | 'Ibu' | null
@@ -464,6 +464,23 @@ describe('Yang bisa memantau {anak} — Keluarga & akses ayah-ibu (Tahap 2, kont
     expect(screen.queryByRole('button', { name: '＋ Undang orang tua' })).not.toBeInTheDocument()
   })
 
+  it('relation null (belum diisi, akun lama) tampil "Hubungan belum diisi" dengan gaya muted', async () => {
+    familyMembers = {
+      members: [
+        { user_id: 'u1', name: 'Hendra Qurani', relation: null, email: 'hendra@contoh.id', phone: '081211114471', is_owner: true, is_me: true },
+        { user_id: 'u2', name: 'Sari Qurani', relation: 'Ibu', email: 'sari@contoh.id', phone: '081322222290', is_owner: false, is_me: false },
+      ],
+      invitation: null,
+      can_invite: false,
+      invite_relation: null,
+      needs_relation: false,
+    }
+    renderPage()
+    await userEvent.setup().click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
+    expect(await screen.findByText('Hubungan belum diisi')).toBeInTheDocument()
+    expect(screen.queryByText('null')).not.toBeInTheDocument()
+  })
+
   it('needs_relation: form undangan minta pilih Ayah/Ibu lebih dulu (PATCH /registration/me)', async () => {
     familyMembers = { ...familyMembers, needs_relation: true, invite_relation: null }
     const user = userEvent.setup()
@@ -487,6 +504,35 @@ describe('Yang bisa memantau {anak} — Keluarga & akses ayah-ibu (Tahap 2, kont
     await user.type(screen.getByLabelText('Email'), 'sari@contoh.id')
     await user.click(screen.getByRole('button', { name: 'Kirim undangan' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Keluarga ini sudah punya 2 orang tua.')
+  })
+
+  it('email kosong/tak valid: blok submit dengan aria-invalid+describedby di field, fokus pindah ke situ', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
+    await user.click(screen.getByRole('button', { name: '＋ Undang orang tua' }))
+    await user.click(screen.getByRole('button', { name: 'Kirim undangan' }))
+    const emailField = screen.getByLabelText(/^Email/)
+    expect(emailField).toHaveAttribute('aria-invalid', 'true')
+    expect(emailField).toHaveFocus()
+    const describedBy = emailField.getAttribute('aria-describedby')!
+    expect(document.getElementById(describedBy)).toHaveTextContent('Isi email yang benar.')
+    expect(sendInvitationCalls).toHaveLength(0)
+  })
+
+  it('error field-level (EMAIL_TAKEN_OTHER_FAMILY) terikat ke field email, bukan alert umum', async () => {
+    nextSendInvitationFails = { status: 409, code: 'EMAIL_TAKEN_OTHER_FAMILY', message: 'Email ini sudah dipakai akun lain.' }
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
+    await user.click(screen.getByRole('button', { name: '＋ Undang orang tua' }))
+    await user.type(screen.getByLabelText(/^Email/), 'sari@contoh.id')
+    await user.click(screen.getByRole('button', { name: 'Kirim undangan' }))
+    const emailField = await screen.findByLabelText(/^Email/)
+    await waitFor(() => expect(emailField).toHaveAttribute('aria-invalid', 'true'))
+    const describedBy = emailField.getAttribute('aria-describedby')!
+    expect(document.getElementById(describedBy)).toHaveTextContent('Email ini sudah dipakai akun lain.')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('kirim undangan sukses menutup form dan menampilkan flash', async () => {

@@ -46,7 +46,7 @@ let athletes: Athlete[] = []
 let checksById: Record<string, { data: boolean; setuju: boolean; kontak: boolean; sehat: boolean }> = {}
 let trialById: Record<string, { session_id: string; date: string; start: string; end: string; venue: string; coach: { id: string; name: string; specialization: string | null } | null; contacted: boolean; attended: boolean | null; absences: number; scheduled_at: string }> = {}
 let decisionById: Record<string, { reason: string; note: string | null; decided_at: string; decided_by_name: string | null }> = {}
-let familyById: Record<string, { members: Array<{ user_id: string; name: string; relation: string; email: string; is_owner: boolean }>; invitation: { email: string; relation: string; expires_at: string } | null }> = {}
+let familyById: Record<string, { members: Array<{ user_id: string; name: string; relation: string | null; email: string; is_owner: boolean }>; invitation: { email: string; relation: string; expires_at: string } | null }> = {}
 let revokeCalls: Array<{ ownerId: string; userId: string }> = []
 let nextRevokeFails: { status: number; code: string; message: string } | null = null
 let scheduleCalls: Array<{ id: string; body: unknown }> = []
@@ -697,5 +697,16 @@ describe('Akun keluarga — kontrak admin §5 (daftar akun + undangan + cabut ak
     await screen.findByRole('heading', { name: 'Akun keluarga' })
     expect(screen.getByText('UNDANGAN MENUNGGU')).toBeInTheDocument()
     expect(screen.getByText(/budi@test.com/)).toBeInTheDocument()
+  })
+
+  it('relation null (akun lama belum pilih Ayah/Ibu) tampil "Hubungan belum diisi"', async () => {
+    familyById.a1 = {
+      members: [{ user_id: 'owner-a1', name: 'Rina Dewi', relation: null, email: 'rina@test.com', is_owner: true }],
+      invitation: null,
+    }
+    renderPage('/pendaftaran?id=a1')
+    await screen.findByRole('heading', { name: 'Akun keluarga' })
+    expect(screen.getByText(/Hubungan belum diisi/)).toBeInTheDocument()
+    expect(screen.queryByText(/· null/)).not.toBeInTheDocument()
   })
 })

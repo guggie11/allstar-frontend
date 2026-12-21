@@ -14,6 +14,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 import { useAuthStore } from '@/features/auth/store'
 import { usePatchRelation } from '@/features/registration/queries'
+import { fieldForErrorCode, focusFirstError, isEmail } from '@/features/registration/validation'
 import {
   useAddContact,
   useCancelInvitation,
@@ -598,6 +599,13 @@ function ContactForm({
 
 const FAMILY_RELATION_LABEL: Record<string, string> = { Ayah: 'Ayah', Ibu: 'Ibu' }
 
+function RelationLabel({ relation }: { relation: string | null }) {
+  if (!relation) {
+    return <span style={{ fontSize: 12, color: '#9a9c9e', fontStyle: 'italic' }}>Hubungan belum diisi</span>
+  }
+  return <span style={{ fontSize: 12, color: '#4a4c4e' }}>{FAMILY_RELATION_LABEL[relation] ?? relation}</span>
+}
+
 /**
  * "Yang bisa memantau {anak}" — kontrak Keluarga & akses ayah-ibu (Tahap 2,
  * desain v6 papan 3.8b). Keluarga-wide (BUKAN per anak): satu
@@ -609,6 +617,8 @@ function FamilyAccess({ firstName, ownerIsEmergencyContact }: { firstName: strin
   const [email, setEmail] = useState('')
   const [relationPick, setRelationPick] = useState<'Ayah' | 'Ibu'>('Ayah')
   const [error, setError] = useState('')
+  const [emailFieldErr, setEmailFieldErr] = useState('')
+  const [tried, setTried] = useState(false)
   const [flash, setFlash] = useState('')
   const [confirmCancel, setConfirmCancel] = useState(false)
   const sendInvitation = useSendInvitation()
@@ -616,6 +626,7 @@ function FamilyAccess({ firstName, ownerIsEmergencyContact }: { firstName: strin
   const cancelInvitation = useCancelInvitation()
   const patchRelation = usePatchRelation()
   const flashRef = useFocusOnChange<HTMLDivElement>(flash)
+  const emailRef = useRef<HTMLInputElement>(null)
 
   if (membersQuery.isLoading || !membersQuery.data) {
     return (
@@ -629,6 +640,8 @@ function FamilyAccess({ firstName, ownerIsEmergencyContact }: { firstName: strin
   function toggleInvite() {
     setInviteOpen((v) => !v)
     setError('')
+    setEmailFieldErr('')
+    setTried(false)
   }
 
   function saveRelation(e: React.FormEvent) {
@@ -638,12 +651,18 @@ function FamilyAccess({ firstName, ownerIsEmergencyContact }: { firstName: strin
     })
   }
 
+  const clientEmailErr = !isEmail(email) ? 'Isi email yang benar.' : ''
+  const emailErrShown = tried ? clientEmailErr || emailFieldErr : ''
+
   function submitInvite(e: React.FormEvent) {
     e.preventDefault()
-    if (!email.trim()) {
-      setError('Isi email yang benar.')
+    if (clientEmailErr) {
+      setTried(true)
+      focusFirstError([{ err: clientEmailErr, ref: emailRef }])
       return
     }
+    setError('')
+    setEmailFieldErr('')
     sendInvitation.mutate(
       { email: email.trim() },
       {
@@ -651,9 +670,19 @@ function FamilyAccess({ firstName, ownerIsEmergencyContact }: { firstName: strin
           setInviteOpen(false)
           setEmail('')
           setError('')
+          setTried(false)
           setFlash(`Undangan terkirim ke ${email.trim()}.`)
         },
-        onError: (err) => setError(apiMessage(err, 'Undangan gagal dikirim. Coba lagi.')),
+        onError: (err) => {
+          const fallback = 'Undangan gagal dikirim. Coba lagi.'
+          if (fieldForErrorCode(apiCode(err)) === 'email') {
+            setTried(true)
+            setEmailFieldErr(apiMessage(err, fallback))
+            emailRef.current?.focus()
+          } else {
+            setError(apiMessage(err, fallback))
+          }
+        },
       },
     )
   }
@@ -706,7 +735,19 @@ function FamilyAccess({ firstName, ownerIsEmergencyContact }: { firstName: strin
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10, fontSize: 12 }}>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4, color: '#4a4c4e' }}>
               Email
-              <input type="email" className="pf-fld" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@email.com" />
+              <input
+                id="fa-invite-email"
+                ref={emailRef}
+                type="email"
+                className="pf-fld"
+                value={email}
+                onChange={(e) => { setEmail(e.target.value); setEmailFieldErr('') }}
+                placeholder="nama@email.com"
+                aria-invalid={!!emailErrShown}
+                aria-describedby={emailErrShown ? 'fa-invite-email-error' : undefined}
+                style={{ borderColor: emailErrShown ? '#c0402a' : undefined }}
+              />
+              <span id="fa-invite-email-error" style={{ fontSize: 11, color: '#b53a22' }} aria-live="polite">{emailErrShown}</span>
             </label>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4, color: '#4a4c4e' }}>
               Hubungan dengan anak
@@ -730,7 +771,7 @@ function FamilyAccess({ firstName, ownerIsEmergencyContact }: { firstName: strin
             <div style={{ flex: 1, minWidth: 200, display: 'flex', flexDirection: 'column', gap: 3 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
                 <span style={{ fontSize: 14, fontWeight: 600 }}>{m.name}{m.is_me ? ' (Anda)' : ''}</span>
-                <span style={{ fontSize: 12, color: '#4a4c4e' }}>{FAMILY_RELATION_LABEL[m.relation] ?? m.relation}</span>
+                <RelationLabel relation={m.relation} />
                 <span className="pf-mono" style={{ fontSize: 9.5, padding: '3px 6px', borderRadius: 5, background: '#1b1c1e', color: '#ffffff' }}>ORANG TUA · AKSES PENUH</span>
                 <span className="pf-mono" style={{ fontSize: 9.5, padding: '3px 6px', borderRadius: 5, background: '#e8f5ee', color: '#1f7d52' }}>AKTIF</span>
                 {m.is_owner && ownerIsEmergencyContact && (

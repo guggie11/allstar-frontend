@@ -337,7 +337,14 @@ function AkunKeluarga({ detail }: { detail: RegistrationDetail }) {
         return (
           <div key={m.user_id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, border: '1px solid #e2e3e3', borderRadius: 12, padding: '10px 12px' }}>
             <span style={{ flex: '1 1 220px', display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <span style={{ fontSize: 13, fontWeight: 600 }}>{m.name} <span style={{ fontWeight: 400, color: '#4a4c4e' }}>· {m.relation}</span></span>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>
+                {m.name}{' '}
+                {m.relation ? (
+                  <span style={{ fontWeight: 400, color: '#4a4c4e' }}>· {m.relation}</span>
+                ) : (
+                  <span style={{ fontWeight: 400, color: '#9a9c9e', fontStyle: 'italic' }}>· Hubungan belum diisi</span>
+                )}
+              </span>
               <span style={{ fontSize: 12, color: '#6c6e70' }}>{m.email}</span>
             </span>
             <span className="pa-mono" style={{ fontSize: 9.5, padding: '3px 6px', borderRadius: 5, background: m.is_owner ? '#1b1c1e' : '#eef0f1', color: m.is_owner ? '#ffffff' : '#4a4c4e' }}>
