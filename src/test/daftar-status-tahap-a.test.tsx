@@ -27,6 +27,52 @@ beforeEach(() => {
 })
 
 describe('Status pendaftaran orang tua — trial & decision (kontrak /registration/me)', () => {
+  it('kind parent: tombol "Profil anak" tampil di halaman status', async () => {
+    server.use(
+      http.get(`${BASE}/registration/me`, () =>
+        HttpResponse.json({
+          data: {
+            kind: 'parent', name: 'Rina Dewi', email: 'rina@test.com', phone: '0812', relation: 'Ibu', email_verified: true,
+            athletes: [{
+              id: 'a1', name: 'Kirana Dewi', birth_date: '2018-03-03', sex: 'P', experience: 'none', previous_club: null, gear: 'advice',
+              health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+              program_id: 'p1', is_self: false, age: 8, age_category: 'Anak', program_name: 'Reguler Weekend', status: 'trial',
+              reg_no: 'REG-2612-0051', submitted_at: '2026-12-10T03:00:00Z', media_consent: false,
+              trial: { date: '2026-12-26', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach_name: 'Dani' },
+              decision: null,
+            }],
+          },
+          message: 'OK',
+        }),
+      ),
+    )
+    renderAt('/daftar')
+    expect(await screen.findByRole('link', { name: 'Profil anak' })).toHaveAttribute('href', '/profil-anak')
+    expect(screen.getByRole('button', { name: /Daftarkan anak lain/ })).toBeInTheDocument()
+  })
+
+  it('kind self (atlet dewasa): tombol "Profil saya" tampil, tanpa "Daftarkan anak lain"', async () => {
+    server.use(
+      http.get(`${BASE}/registration/me`, () =>
+        HttpResponse.json({
+          data: {
+            kind: 'self', name: 'Bima Pratama', email: 'bima@test.com', phone: '0812', relation: null, email_verified: true,
+            athletes: [{
+              id: 'a9', name: 'Bima Pratama', birth_date: '2000-01-10', sex: 'L', experience: 'club', previous_club: null, gear: 'complete',
+              health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+              program_id: 'p1', is_self: true, age: 25, age_category: 'Dewasa', program_name: 'Reguler Weekend', status: 'active',
+              reg_no: 'REG-2612-0070', submitted_at: '2026-12-01T03:00:00Z', media_consent: false, trial: null, decision: null,
+            }],
+          },
+          message: 'OK',
+        }),
+      ),
+    )
+    renderAt('/daftar')
+    expect(await screen.findByRole('link', { name: 'Profil saya' })).toHaveAttribute('href', '/profil-anak')
+    expect(screen.queryByRole('button', { name: /Daftarkan anak lain/ })).not.toBeInTheDocument()
+  })
+
   it('tahap jadwal menampilkan kartu "Sesi coba" dengan hari-tanggal, jam, tempat, coach', async () => {
     server.use(
       http.get(`${BASE}/registration/me`, () =>

@@ -1,0 +1,187 @@
+// Types for /api/v1/family (kontrak Profil anak, Tahap 1, desain v6).
+// Mirrors allstar-backend/src/app/api/v1/family field-for-field.
+
+export type DominantHand = 'right' | 'left' | 'both' | null
+export type BloodType = 'A' | 'B' | 'AB' | 'O' | null
+export type UpdatedByRole = 'parent' | 'admin' | null
+export type InjurySource = 'parent' | 'coach'
+export type InjuryStatus = 'waiting' | 'recovering' | 'recovered'
+export type ConsentKind = 'media' | 'internal' | 'external_race' | 'ai'
+
+export interface FamilyAthleteListItem {
+  id: string
+  name: string
+  first_name: string
+  initials: string
+  reg_no: string
+  status: string
+  is_self: boolean
+  program: { id: string; name: string }
+  level: string | null
+  coach: string | null
+  submitted_at: string
+  age: number
+}
+
+interface SectionMeta {
+  updated_at: string | null
+  updated_by_role: UpdatedByRole
+}
+
+export interface GeneralSection extends SectionMeta {
+  nickname: string | null
+  birth_place: string | null
+  address: string | null
+  dominant_hand: DominantHand
+}
+
+export interface SchoolSection extends SectionMeta {
+  school_name: string | null
+  school_grade: string | null
+  school_pickup: string | null
+  school_note: string | null
+}
+
+export interface HealthSection extends SectionMeta {
+  blood_type: BloodType
+  allergy: string | null
+  health_condition: string | null
+  medication_carried: string | null
+  routine_medication: string | null
+  doctor: string | null
+  insurance: string | null
+  coach_message: string | null
+  height_cm: number | null
+  weight_kg: number | null
+}
+
+export interface GearSection extends SectionMeta {
+  shoe: string | null
+  helmet: string | null
+  protector: string | null
+  jersey: string | null
+  registration_gear: string
+}
+
+export interface AccountHolder {
+  name: string
+  relation: string
+  phone: string
+  email: string
+  /** true jika akun utama juga terdaftar sebagai salah satu kontak darurat (urutan 1). */
+  is_emergency_contact: boolean
+}
+
+export interface AthleteContact {
+  id: string
+  name: string
+  relation: string
+  phone: string
+  can_pickup: boolean
+  emergency_order: 1 | 2 | null
+  note: string | null
+}
+
+export interface AthleteInjury {
+  id: string
+  occurred_on: string
+  what: string
+  care: string | null
+  source: InjurySource
+  status: InjuryStatus
+  created_at: string
+}
+
+export interface ConsentState {
+  granted: boolean
+  updated_at: string | null
+}
+
+export interface ConsentsOut {
+  media: ConsentState
+  internal: ConsentState
+  external_race: ConsentState
+  ai: ConsentState
+}
+
+export interface DocumentItem {
+  key: string
+  label: string
+  status: 'missing'
+  required: boolean
+}
+
+export interface FamilyAthleteDetail {
+  id: string
+  name: string
+  first_name: string
+  initials: string
+  reg_no: string
+  status: string
+  is_self: boolean
+  program: { id: string; name: string }
+  level: string | null
+  coach: string | null
+  submitted_at: string
+  age: number
+  sex: 'L' | 'P'
+  birth_date: string
+  general: GeneralSection
+  school: SchoolSection | null
+  health: HealthSection
+  gear: GearSection
+  account_holder: AccountHolder
+  contacts: AthleteContact[]
+  injuries: AthleteInjury[]
+  consents: ConsentsOut
+  documents: DocumentItem[]
+}
+
+export type SectionKey = 'general' | 'school' | 'health' | 'gear'
+
+export interface GeneralPayload {
+  nickname: string | null
+  birth_place: string | null
+  address: string | null
+  dominant_hand: DominantHand
+}
+
+export interface SchoolPayload {
+  school_name: string | null
+  school_grade: string | null
+  school_pickup: string | null
+  school_note: string | null
+}
+
+export interface HealthPayload {
+  blood_type: BloodType
+  allergy: string | null
+  health_condition: string | null
+  medication_carried: string | null
+  routine_medication: string | null
+  doctor: string | null
+  insurance: string | null
+  coach_message: string | null
+}
+
+export interface GearPayload {
+  shoe: string | null
+  helmet: string | null
+  protector: string | null
+  jersey: string | null
+}
+
+export interface ContactPayload {
+  name: string
+  relation: string
+  phone: string
+  can_pickup: boolean
+  emergency_order: 1 | 2 | null
+  note: string | null
+}
+
+export interface InjuryPayload {
+  occurred_on: string
+  what: string
+  care: string | null
+}

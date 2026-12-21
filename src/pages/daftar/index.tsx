@@ -1422,7 +1422,17 @@ function StatusStep({ me, kind, onAddKid }: { me: NonNullable<ReturnType<typeof 
           </span>
           <h1 className="rg-h1" style={{ fontSize: 34 }}>Halo, {kind === 'parent' ? `${me.relation} ${me.name.split(' ')[0]}` : me.name.split(' ')[0]}</h1>
         </div>
-        {kind === 'parent' && <button type="button" className="rg-btn2" onClick={onAddKid}>+ Daftarkan anak lain</button>}
+        {kind === 'parent' && (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Link to="/profil-anak" className="rg-btn2">Profil anak</Link>
+            <button type="button" className="rg-btn2" onClick={onAddKid}>+ Daftarkan anak lain</button>
+          </div>
+        )}
+        {kind === 'self' && (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Link to="/profil-anak" className="rg-btn2">Profil saya</Link>
+          </div>
+        )}
       </div>
       {sentAthletes.map((a) => {
         const pill = STATUS_PILL[a.status] ?? STATUS_PILL.pending
