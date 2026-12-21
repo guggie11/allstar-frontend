@@ -259,7 +259,7 @@ describe('Profil anak — header, tab, is_self', () => {
   it('?anak= memilih anak, ?tab=keluarga membuka Keluarga & akses', async () => {
     renderPage('/profil-anak?anak=rafa&tab=keluarga')
     expect(await screen.findByRole('heading', { name: 'Profil Rafa' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Akun utama' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Yang bisa memantau Rafa' })).toBeInTheDocument()
   })
 
   it('akun tanpa anak diarahkan ke /daftar', async () => {
@@ -373,16 +373,18 @@ describe('Sekolah — tersembunyi untuk is_self', () => {
   })
 })
 
-describe('Keluarga & akses — akun utama & kontak darurat', () => {
-  it('akun utama tampil baca-saja dari account_holder', async () => {
+describe('Keluarga & akses — akun pemilik tampil di kartu anggota keluarga', () => {
+  it('akun pemilik (owner) tampil baca-saja di kartu "Yang bisa memantau", info dari account_holder+family/members', async () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
-    const card = screen.getByRole('heading', { name: 'Akun utama' }).closest('section')!
-    expect(within(card).getByText('Hendra Qurani')).toBeInTheDocument()
+    const heading = await screen.findByRole('heading', { name: 'Yang bisa memantau Medina' })
+    const card = heading.closest('section')!
+    expect(within(card).getByText('Hendra Qurani (Anda)')).toBeInTheDocument()
     expect(within(card).getByText('Ayah')).toBeInTheDocument()
     expect(within(card).getByText(/hendra@contoh.id/)).toBeInTheDocument()
-    expect(within(card).getByText('AKUN UTAMA')).toBeInTheDocument()
+    // Tidak ada kartu "Akun utama" terpisah lagi (digabung ke sini, desain v6 3.8b).
+    expect(screen.queryByRole('heading', { name: 'Akun utama' })).not.toBeInTheDocument()
   })
 
   it('tambah kontak mengirim payload kontrak dan tampil di daftar', async () => {
@@ -566,12 +568,13 @@ describe('Galeri — keadaan kosong, tanpa tombol tambah', () => {
 })
 
 describe('account_holder.is_emergency_contact — badge & urutan kontak darurat (perbaikan integrasi)', () => {
-  it('akun utama bertanda "KONTAK DARURAT 1" bila is_emergency_contact true', async () => {
+  it('kartu pemilik (FamilyAccess) bertanda "KONTAK DARURAT 1" bila is_emergency_contact true', async () => {
     detailsById.medina.account_holder = { ...detailsById.medina.account_holder, is_emergency_contact: true }
     const user = userEvent.setup()
     renderPage()
     await user.click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
-    const card = screen.getByRole('heading', { name: 'Akun utama' }).closest('section')!
+    const heading = await screen.findByRole('heading', { name: 'Yang bisa memantau Medina' })
+    const card = heading.closest('section')!
     expect(within(card).getByText('KONTAK DARURAT 1')).toBeInTheDocument()
   })
 
@@ -579,7 +582,8 @@ describe('account_holder.is_emergency_contact — badge & urutan kontak darurat 
     const user = userEvent.setup()
     renderPage()
     await user.click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
-    const card = screen.getByRole('heading', { name: 'Akun utama' }).closest('section')!
+    const heading = await screen.findByRole('heading', { name: 'Yang bisa memantau Medina' })
+    const card = heading.closest('section')!
     expect(within(card).queryByText('KONTAK DARURAT 1')).not.toBeInTheDocument()
   })
 
@@ -657,8 +661,8 @@ describe('account_holder.is_emergency_contact — badge & urutan kontak darurat 
 })
 
 describe('Format nomor HP — satu bentuk tampilan di seluruh tab Keluarga & akses', () => {
-  it('nomor akun utama & kontak darurat tampil dikelompokkan 4-4-sisanya, bukan apa adanya', async () => {
-    detailsById.medina.account_holder = { ...detailsById.medina.account_holder, phone: '081211114444' }
+  it('nomor pemilik (FamilyAccess) & kontak darurat tampil dikelompokkan 4-4-sisanya, bukan apa adanya', async () => {
+    familyMembers = { ...familyMembers, members: [{ ...familyMembers.members[0], phone: '081211114444' }] }
     detailsById.medina.contacts = [{ id: 'c1', name: 'Sari Qurani', relation: 'Ibu', phone: '081322223333', can_pickup: true, emergency_order: 2, note: null }]
     const user = userEvent.setup()
     renderPage()

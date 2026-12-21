@@ -177,7 +177,7 @@ for (const w of WIDTHS) {
       await mockBackend(page)
       await page.goto('/profil-anak?anak=rafa&tab=keluarga')
       await expect(page.getByRole('heading', { name: 'Profil Rafa' })).toBeVisible()
-      await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Yang bisa memantau Rafa' })).toBeVisible()
       await noOverflow(page)
     })
 
@@ -215,20 +215,20 @@ for (const w of WIDTHS) {
       await assertTouchTargets(page, ['[role="tab"]', 'button.pf-btn-ghost'])
     })
 
-    test(`nomor HP akun utama & kontak tampil dikelompokkan 4-4-sisanya (${w.name})`, async ({ page }) => {
+    test(`nomor HP pemilik & kontak tampil dikelompokkan 4-4-sisanya (${w.name})`, async ({ page }) => {
       await mockBackend(page)
       await page.goto('/profil-anak?tab=keluarga')
-      const akunUtama = page.getByRole('heading', { name: 'Akun utama' }).locator('..')
-      await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
-      await expect(akunUtama.getByText('0812 1111 4471', { exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Yang bisa memantau Medina' })).toBeVisible()
+      const section = page.locator('section', { has: page.getByRole('heading', { name: 'Yang bisa memantau Medina' }) })
+      await expect(section.getByText('0812 1111 4471', { exact: true })).toBeVisible()
       await expect(page.getByText('0813 2222 2290')).toBeVisible()
       await noOverflow(page)
     })
 
-    test(`akun utama kontak darurat 1: badge tampil & urutan "1" tidak ditawarkan di form (${w.name})`, async ({ page }) => {
+    test(`pemilik kontak darurat 1: badge tampil & urutan "1" tidak ditawarkan di form (${w.name})`, async ({ page }) => {
       await mockBackend(page)
       await page.goto('/profil-anak?tab=keluarga')
-      await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Yang bisa memantau Medina' })).toBeVisible()
       await expect(page.getByText('KONTAK DARURAT 1')).toBeVisible()
       await page.getByRole('button', { name: '＋ Tambah kontak' }).click()
       const options = await page.getByLabel('Kontak darurat ke').locator('option').allInnerTexts()
@@ -260,7 +260,7 @@ for (const w of WIDTHS) {
       await mockBackend(page)
       const scrollYBefore = await page.evaluate(() => window.scrollY)
       await page.goto('/profil-anak?tab=keluarga')
-      await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Yang bisa memantau Medina' })).toBeVisible()
       await expect(page.getByRole('tab', { name: 'Keluarga & akses' })).toHaveAttribute('aria-selected', 'true')
       await assertActiveTabVisibleInStrip(page)
       // Menggulir strip tab (horizontal) tidak boleh ikut menggulir halaman (vertikal).
@@ -457,7 +457,7 @@ test.describe('Kontak darurat ke — urutan dipakai KONTAK LAIN (bukan akun utam
       }),
     )
     await page.goto('/profil-anak?tab=keluarga')
-    await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Yang bisa memantau Medina' })).toBeVisible()
     await page.getByRole('button', { name: '＋ Tambah kontak' }).click()
     const options = await page.getByLabel('Kontak darurat ke').locator('option').allInnerTexts()
     expect(options).toEqual(['Bukan kontak darurat', '2'])

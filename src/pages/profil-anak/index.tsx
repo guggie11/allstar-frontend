@@ -119,6 +119,7 @@ const ICONS: Record<string, string> = {
   folder: 'M3 7h6l2 2h10v10H3z',
   photo: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15 9a1.5 1.5 0 1 0 0 .1',
   contacts: 'M6 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M2 20c.8-3.5 3.5-5 7-5s6.2 1.5 7 5M15 6a3 3 0 1 1 3 5M18 15c2 .6 3.4 2.2 4 5',
+  mail: 'M4 6h16v12H4zM4 6l8 7 8-7',
 }
 
 function Icon({ name, size = 16, stroke = '#1b1c1e', width = 1.8 }: { name: string; size?: number; stroke?: string; width?: number }) {
@@ -602,7 +603,7 @@ const FAMILY_RELATION_LABEL: Record<string, string> = { Ayah: 'Ayah', Ibu: 'Ibu'
  * desain v6 papan 3.8b). Keluarga-wide (BUKAN per anak): satu
  * GET /family/members dipakai untuk semua anak di akun ini.
  */
-function FamilyAccess({ firstName }: { firstName: string }) {
+function FamilyAccess({ firstName, ownerIsEmergencyContact }: { firstName: string; ownerIsEmergencyContact: boolean }) {
   const membersQuery = useFamilyMembers()
   const [inviteOpen, setInviteOpen] = useState(false)
   const [email, setEmail] = useState('')
@@ -732,15 +733,21 @@ function FamilyAccess({ firstName }: { firstName: string }) {
                 <span style={{ fontSize: 12, color: '#4a4c4e' }}>{FAMILY_RELATION_LABEL[m.relation] ?? m.relation}</span>
                 <span className="pf-mono" style={{ fontSize: 9.5, padding: '3px 6px', borderRadius: 5, background: '#1b1c1e', color: '#ffffff' }}>ORANG TUA · AKSES PENUH</span>
                 <span className="pf-mono" style={{ fontSize: 9.5, padding: '3px 6px', borderRadius: 5, background: '#e8f5ee', color: '#1f7d52' }}>AKTIF</span>
+                {m.is_owner && ownerIsEmergencyContact && (
+                  <span className="pf-mono" style={{ fontSize: 9.5, letterSpacing: '0.04em', padding: '3px 6px', borderRadius: 5, background: '#eef0f1', color: '#4a4c4e' }}>
+                    KONTAK DARURAT 1
+                  </span>
+                )}
               </div>
-              <span style={{ fontSize: 12, color: '#6c6e70' }}>{m.email}{m.phone ? ` · ${formatPhoneDisplay(m.phone)}` : ''}</span>
+              <span style={{ fontSize: 12, color: '#6c6e70' }}>{m.email}</span>
+              {m.phone && <span className="pf-mono" style={{ fontSize: 12 }}>{formatPhoneDisplay(m.phone)}</span>}
             </div>
           </div>
         ))}
         {data.invitation && (
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, border: '1px solid #e2e3e3', borderRadius: 14, padding: '12px 14px', background: '#ffffff' }}>
-            <span style={{ width: 38, height: 38, flex: 'none', borderRadius: '50%', background: '#7d7f81', color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 600 }}>
-              {initialsOf(data.invitation.email)}
+            <span aria-hidden="true" style={{ width: 38, height: 38, flex: 'none', borderRadius: '50%', background: '#7d7f81', display: 'grid', placeItems: 'center' }}>
+              <Icon name="mail" stroke="#ffffff" />
             </span>
             <div style={{ flex: 1, minWidth: 200, display: 'flex', flexDirection: 'column', gap: 3 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
@@ -816,29 +823,7 @@ function KeluargaAkses({ detail, athleteId }: { detail: FamilyAthleteDetail; ath
 
   return (
     <>
-      <FamilyAccess firstName={detail.first_name} />
-      <section aria-labelledby="pf-ah" className="pf-card">
-        <h2 id="pf-ah" style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Akun utama</h2>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, border: '1px solid #e2e3e3', borderRadius: 14, padding: '12px 14px', background: '#fafafa' }}>
-          <span style={{ width: 38, height: 38, flex: 'none', borderRadius: '50%', background: '#1b1c1e', color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 600 }}>
-            {initialsOf(detail.account_holder.name)}
-          </span>
-          <div style={{ flex: 1, minWidth: 200, display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 14, fontWeight: 600 }}>{detail.account_holder.name}</span>
-              <span style={{ fontSize: 12, color: '#4a4c4e' }}>{detail.account_holder.relation}</span>
-              <span className="pf-mono" style={{ fontSize: 9.5, padding: '3px 6px', borderRadius: 5, background: '#1b1c1e', color: '#ffffff' }}>AKUN UTAMA</span>
-              {detail.account_holder.is_emergency_contact && (
-                <span className="pf-mono" style={{ fontSize: 9.5, letterSpacing: '0.04em', padding: '3px 6px', borderRadius: 5, background: '#eef0f1', color: '#4a4c4e' }}>
-                  KONTAK DARURAT 1
-                </span>
-              )}
-            </div>
-            <span className="pf-mono" style={{ fontSize: 12 }}>{formatPhoneDisplay(detail.account_holder.phone)}</span>
-            <span style={{ fontSize: 12, color: '#6c6e70' }}>{detail.account_holder.email}</span>
-          </div>
-        </div>
-      </section>
+      <FamilyAccess firstName={detail.first_name} ownerIsEmergencyContact={detail.account_holder.is_emergency_contact} />
 
       <section aria-labelledby="pf-kd" className="pf-card">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
