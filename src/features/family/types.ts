@@ -68,6 +68,8 @@ export interface AccountHolder {
   relation: string
   phone: string
   email: string
+  /** true jika akun utama juga terdaftar sebagai salah satu kontak darurat (urutan 1). */
+  is_emergency_contact: boolean
 }
 
 export interface AthleteContact {

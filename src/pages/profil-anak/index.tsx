@@ -32,7 +32,9 @@ import {
   SEX_LABEL,
   birthDateLong,
   dateShortWIB,
+  formatPhoneDisplay,
   initialsOf,
+  kidColorAt,
   monthYearWIB,
   todayISOWIB,
   trimOrNull,
@@ -497,10 +499,12 @@ const CONTACT_LABEL_TAG = (c: AthleteContact): string => {
 function ContactForm({
   athleteId,
   existing,
+  orderOneTaken,
   onClose,
 }: {
   athleteId: string
   existing: AthleteContact | null
+  orderOneTaken: boolean
   onClose: () => void
 }) {
   const [name, setName] = useState(existing?.name ?? '')
@@ -551,7 +555,7 @@ function ContactForm({
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>Kontak darurat ke
           <select className="pf-fld" value={order} onChange={(e) => setOrder(e.target.value)}>
             <option value="">Bukan kontak darurat</option>
-            <option value="1">1</option>
+            {!orderOneTaken && <option value="1">1</option>}
             <option value="2">2</option>
           </select>
         </label>
@@ -590,8 +594,14 @@ function KeluargaAkses({ detail, athleteId }: { detail: FamilyAthleteDetail; ath
               <span style={{ fontSize: 14, fontWeight: 600 }}>{detail.account_holder.name}</span>
               <span style={{ fontSize: 12, color: '#4a4c4e' }}>{detail.account_holder.relation}</span>
               <span className="pf-mono" style={{ fontSize: 9.5, padding: '3px 6px', borderRadius: 5, background: '#1b1c1e', color: '#ffffff' }}>AKUN UTAMA</span>
+              {detail.account_holder.is_emergency_contact && (
+                <span className="pf-mono" style={{ fontSize: 9.5, letterSpacing: '0.04em', padding: '3px 6px', borderRadius: 5, background: '#eef0f1', color: '#4a4c4e' }}>
+                  KONTAK DARURAT 1
+                </span>
+              )}
             </div>
-            <span style={{ fontSize: 12, color: '#6c6e70' }}>{detail.account_holder.phone} · {detail.account_holder.email}</span>
+            <span className="pf-mono" style={{ fontSize: 12 }}>{formatPhoneDisplay(detail.account_holder.phone)}</span>
+            <span style={{ fontSize: 12, color: '#6c6e70' }}>{detail.account_holder.email}</span>
           </div>
         </div>
       </section>
@@ -604,11 +614,13 @@ function KeluargaAkses({ detail, athleteId }: { detail: FamilyAthleteDetail; ath
           </button>
         </div>
         {detail.contacts.length >= 6 && <span style={{ fontSize: 11, color: '#6c6e70' }}>Maksimal 6 kontak per anak.</span>}
-        {formOpen === 'new' && <ContactForm athleteId={athleteId} existing={null} onClose={() => setFormOpen(null)} />}
+        {formOpen === 'new' && (
+          <ContactForm athleteId={athleteId} existing={null} orderOneTaken={detail.account_holder.is_emergency_contact} onClose={() => setFormOpen(null)} />
+        )}
         {detail.contacts.map((c) => (
           <div key={c.id} style={{ border: '1px solid #e2e3e3', borderRadius: 14, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 4 }}>
             {formOpen === c.id ? (
-              <ContactForm athleteId={athleteId} existing={c} onClose={() => setFormOpen(null)} />
+              <ContactForm athleteId={athleteId} existing={c} orderOneTaken={detail.account_holder.is_emergency_contact} onClose={() => setFormOpen(null)} />
             ) : (
               <>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center' }}>
@@ -619,7 +631,7 @@ function KeluargaAkses({ detail, athleteId }: { detail: FamilyAthleteDetail; ath
                     {CONTACT_LABEL_TAG(c)}
                   </span>
                 </div>
-                <span className="pf-mono" style={{ fontSize: 12 }}>{c.phone}</span>
+                <span className="pf-mono" style={{ fontSize: 12 }}>{formatPhoneDisplay(c.phone)}</span>
                 {c.note && <span className="pf-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{c.note}</span>}
                 <div style={{ display: 'flex', gap: 6 }}>
                   <button type="button" className="pf-btn-ghost" onClick={() => setFormOpen(c.id)}>Ubah</button>
@@ -808,24 +820,94 @@ function Galeri({ first }: { first: string }) {
   )
 }
 
-function HeaderCard({ detail }: { detail: FamilyAthleteDetail }) {
-  const level = detail.level ?? 'Ditentukan setelah sesi coba'
+function HeaderCard({ detail, color }: { detail: FamilyAthleteDetail; color: string }) {
+  const levelFull = detail.level ?? 'Ditentukan setelah sesi coba'
+  const levelShort = detail.level ?? 'Setelah sesi coba'
   const coach = detail.coach ?? '—'
   return (
     <div className="pf-card" style={{ borderRadius: 20 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
-        <span style={{ width: 56, height: 56, flex: 'none', borderRadius: '50%', background: '#d8452a', color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 18, fontWeight: 600 }}>
+        <span style={{ width: 56, height: 56, flex: 'none', borderRadius: '50%', background: color, color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 18, fontWeight: 600 }} data-testid="kid-avatar-header">
           {detail.initials}
         </span>
         <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px 18px', flex: 1 }}>
           <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>No. pendaftaran</dt><dd className="pf-mono" style={{ margin: 0, fontSize: 13 }}>{detail.reg_no}</dd></div>
-          <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Level</dt><dd style={{ margin: 0, fontSize: 13 }}>{level}</dd></div>
+          <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Level</dt><dd style={{ margin: 0, fontSize: 13, whiteSpace: 'nowrap' }} title={levelFull} aria-label={levelFull}>{levelShort}</dd></div>
           <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Kelas</dt><dd style={{ margin: 0, fontSize: 13 }}>{detail.program.name}</dd></div>
           <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Coach</dt><dd style={{ margin: 0, fontSize: 13 }}>{coach}</dd></div>
           <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Bergabung</dt><dd style={{ margin: 0, fontSize: 13 }}>Mendaftar {monthYearWIB(detail.submitted_at)}</dd></div>
           <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Usia</dt><dd style={{ margin: 0, fontSize: 13 }}>{detail.age} tahun</dd></div>
         </dl>
       </div>
+    </div>
+  )
+}
+
+/** Blok abu-abu generik untuk status memuat — ukuran tetap supaya tidak ada "layout jump" saat data asli datang. */
+function Skel({ width, height = 14, radius = 6 }: { width: number | string; height?: number; radius?: number }) {
+  return <div className="pf-skel" style={{ width, height, borderRadius: radius }} aria-hidden="true" />
+}
+
+/** Kerangka kartu anak (HeaderCard) + tablist + satu kartu bagian, dipakai saat `detailQuery` masih memuat. */
+function ContentSkeleton() {
+  return (
+    <>
+      <div className="pf-card" style={{ borderRadius: 20 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
+          <div className="pf-skel" style={{ width: 56, height: 56, borderRadius: '50%' }} aria-hidden="true" />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px 18px', flex: 1 }}>
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <Skel width={70} height={10} />
+                <Skel width={90} height={13} />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="pf-tablist">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <Skel key={i} width={92} height={32} radius={12} />
+        ))}
+      </div>
+      <section className="pf-card">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div className="pf-skel" style={{ width: 32, height: 32, borderRadius: 10 }} aria-hidden="true" />
+          <Skel width={140} height={16} />
+        </div>
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="pf-row">
+            <Skel width={100} height={12} />
+            <Skel width="60%" height={13} />
+          </div>
+        ))}
+      </section>
+    </>
+  )
+}
+
+/** Kerangka halaman penuh (sidebar + header + kartu), dipakai sebelum daftar anak diketahui. */
+function PageSkeleton() {
+  return (
+    <div className="pf-shell">
+      <aside className="pf-sb" aria-hidden="true">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '4px 8px' }}>
+          <Skel width={110} height={16} />
+        </div>
+        <div className="pf-sb-nav">
+          {Array.from({ length: 10 }).map((_, i) => (
+            <Skel key={i} width="100%" height={44} radius={14} />
+          ))}
+        </div>
+      </aside>
+      <main className="pf-main">
+        <header style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <Skel width={220} height={11} />
+          <Skel width={320} height={40} radius={8} />
+          <Skel width={420} height={14} />
+        </header>
+        <ContentSkeleton />
+      </main>
     </div>
   )
 }
@@ -846,12 +928,15 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
     return (
       <div className="pf-shell">
         {!isDrawer && <Sidebar athletes={list} />}
-        <main className="pf-main"><span>Memuat…</span></main>
+        <main className="pf-main">
+          <ContentSkeleton />
+        </main>
       </div>
     )
   }
   const detail = detailQuery.data
   const visibleTabs = TABS.filter((t) => !(t.key === 'sekolah' && detail.is_self))
+  const kidColor = (id: string) => kidColorAt(list.findIndex((k) => k.id === id))
 
   function selectAthlete(id: string) {
     setParams((p) => {
@@ -901,7 +986,7 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
                     onClick={() => selectAthlete(k.id)}
                     style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '0 14px 0 6px', borderRadius: 12, border: 0, background: on ? '#1b1c1e' : 'transparent', color: on ? '#ffffff' : '#1b1c1e', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }}
                   >
-                    <span style={{ width: 28, height: 28, borderRadius: '50%', background: '#d8452a', color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 11 }}>{k.initials}</span>
+                    <span data-testid={`kid-avatar-chip-${k.id}`} style={{ width: 28, height: 28, borderRadius: '50%', background: kidColor(k.id), color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 11 }}>{k.initials}</span>
                     {k.first_name}
                   </button>
                 )
@@ -910,7 +995,7 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
           )}
         </header>
 
-        <HeaderCard detail={detail} />
+        <HeaderCard detail={detail} color={kidColor(athleteId)} />
 
         <div role="tablist" aria-label="Bagian profil" className="pf-tablist">
           {visibleTabs.map((t) => {
@@ -964,14 +1049,14 @@ export function ProfilAnakPage() {
   if (athletesQuery.isLoading) {
     return (
       <div className="pf">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>Memuat…</div>
+        <PageSkeleton />
       </div>
     )
   }
   if (athletesQuery.isError || !activeId) {
     return (
       <div className="pf">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh' }}>Memuat…</div>
+        <PageSkeleton />
       </div>
     )
   }

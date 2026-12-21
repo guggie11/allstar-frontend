@@ -1428,6 +1428,11 @@ function StatusStep({ me, kind, onAddKid }: { me: NonNullable<ReturnType<typeof 
             <button type="button" className="rg-btn2" onClick={onAddKid}>+ Daftarkan anak lain</button>
           </div>
         )}
+        {kind === 'self' && (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Link to="/profil-anak" className="rg-btn2">Profil saya</Link>
+          </div>
+        )}
       </div>
       {sentAthletes.map((a) => {
         const pill = STATUS_PILL[a.status] ?? STATUS_PILL.pending

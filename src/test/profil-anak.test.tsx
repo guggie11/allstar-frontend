@@ -41,7 +41,7 @@ function detailOf(p: Partial<FamilyAthleteDetail> & { id: string; name: string }
       doctor: null, insurance: null, coach_message: null, height_cm: null, weight_kg: null, updated_at: null, updated_by_role: null,
     },
     gear: { shoe: null, helmet: null, protector: null, jersey: null, registration_gear: 'advice', updated_at: null, updated_by_role: null },
-    account_holder: { name: 'Hendra Qurani', relation: 'Ayah', phone: '0812 1111 4471', email: 'hendra@contoh.id' },
+    account_holder: { name: 'Hendra Qurani', relation: 'Ayah', phone: '0812 1111 4471', email: 'hendra@contoh.id', is_emergency_contact: false },
     contacts: [],
     injuries: [],
     consents: {
@@ -67,6 +67,7 @@ let contactCalls: { posts: unknown[]; puts: unknown[]; deletes: string[] } = { p
 let injuryCalls: unknown[] = []
 let nextSectionFails = false
 let nextConsentFails = false
+let nextContactOrderTaken = false
 
 function renderPage(url = '/profil-anak') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -104,6 +105,7 @@ beforeEach(() => {
   injuryCalls = []
   nextSectionFails = false
   nextConsentFails = false
+  nextContactOrderTaken = false
 
   server.use(
     http.get(`${BASE}/athletes`, () => HttpResponse.json({ data: athletesList, message: 'OK' })),
@@ -126,6 +128,9 @@ beforeEach(() => {
     http.post(`${BASE}/athletes/:id/contacts`, async ({ params, request }) => {
       const body = (await request.json()) as Record<string, unknown>
       contactCalls.posts.push(body)
+      if (nextContactOrderTaken) {
+        return HttpResponse.json({ error: { code: 'CONTACT_ORDER_TAKEN', message: 'Urutan kontak darurat ini sudah dipakai.', details: [], request_id: 'x' } }, { status: 409 })
+      }
       const d = detailsById[String(params.id)]
       const contact = { id: 'c' + (d.contacts.length + 1), ...body } as FamilyAthleteDetail['contacts'][number]
       d.contacts = [...d.contacts, contact]
@@ -169,7 +174,12 @@ describe('Profil anak — header, tab, is_self', () => {
     renderPage()
     expect(await screen.findByRole('heading', { name: 'Profil Medina' })).toBeInTheDocument()
     expect(screen.getByText('AS-2503-0117')).toBeInTheDocument()
-    expect(screen.getByText('Ditentukan setelah sesi coba')).toBeInTheDocument()
+    // Teks pendek ("Setelah sesi coba") supaya tidak pecah ke 2 baris di 1440;
+    // kalimat lengkap tetap ada lewat title/aria-label untuk pembaca layar.
+    const levelCell = screen.getByText('Setelah sesi coba')
+    expect(levelCell).toBeInTheDocument()
+    expect(levelCell).toHaveAttribute('title', 'Ditentukan setelah sesi coba')
+    expect(levelCell).toHaveAttribute('aria-label', 'Ditentukan setelah sesi coba')
     expect(screen.getByText('Reguler Weekday')).toBeInTheDocument()
     expect(screen.getByText('9 tahun')).toBeInTheDocument()
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent)
@@ -405,5 +415,100 @@ describe('Galeri — keadaan kosong, tanpa tombol tambah', () => {
     expect(screen.getByText('Belum ada foto.')).toBeInTheDocument()
     expect(screen.getByText('Unggah foto segera tersedia.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Tambah foto/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('account_holder.is_emergency_contact — badge & urutan kontak darurat (perbaikan integrasi)', () => {
+  it('akun utama bertanda "KONTAK DARURAT 1" bila is_emergency_contact true', async () => {
+    detailsById.medina.account_holder = { ...detailsById.medina.account_holder, is_emergency_contact: true }
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
+    const card = screen.getByRole('heading', { name: 'Akun utama' }).closest('section')!
+    expect(within(card).getByText('KONTAK DARURAT 1')).toBeInTheDocument()
+  })
+
+  it('tidak ada badge "KONTAK DARURAT 1" bila is_emergency_contact false', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
+    const card = screen.getByRole('heading', { name: 'Akun utama' }).closest('section')!
+    expect(within(card).queryByText('KONTAK DARURAT 1')).not.toBeInTheDocument()
+  })
+
+  it('form tambah kontak TIDAK menawarkan urutan "1" bila akun utama sudah kontak darurat 1', async () => {
+    detailsById.medina.account_holder = { ...detailsById.medina.account_holder, is_emergency_contact: true }
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
+    await user.click(screen.getByRole('button', { name: '＋ Tambah kontak' }))
+    const select = screen.getByLabelText('Kontak darurat ke') as HTMLSelectElement
+    const values = Array.from(select.options).map((o) => o.value)
+    expect(values).toEqual(['', '2'])
+  })
+
+  it('form tambah kontak MENAWARKAN urutan "1" & "2" bila akun utama bukan kontak darurat', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
+    await user.click(screen.getByRole('button', { name: '＋ Tambah kontak' }))
+    const select = screen.getByLabelText('Kontak darurat ke') as HTMLSelectElement
+    const values = Array.from(select.options).map((o) => o.value)
+    expect(values).toEqual(['', '1', '2'])
+  })
+
+  it('409 CONTACT_ORDER_TAKEN dari server tampil apa adanya', async () => {
+    nextContactOrderTaken = true
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
+    await user.click(screen.getByRole('button', { name: '＋ Tambah kontak' }))
+    await user.type(screen.getByLabelText('Nama'), 'Sari Qurani')
+    await user.type(screen.getByLabelText('Hubungan'), 'Ibu')
+    await user.type(screen.getByLabelText('No. HP'), '081322904471')
+    await user.selectOptions(screen.getByLabelText('Kontak darurat ke'), '1')
+    await user.click(screen.getByRole('button', { name: 'Simpan kontak' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Urutan kontak darurat ini sudah dipakai.')
+  })
+})
+
+describe('Format nomor HP — satu bentuk tampilan di seluruh tab Keluarga & akses', () => {
+  it('nomor akun utama & kontak darurat tampil dikelompokkan 4-4-sisanya, bukan apa adanya', async () => {
+    detailsById.medina.account_holder = { ...detailsById.medina.account_holder, phone: '081211114444' }
+    detailsById.medina.contacts = [{ id: 'c1', name: 'Sari Qurani', relation: 'Ibu', phone: '081322223333', can_pickup: true, emergency_order: 2, note: null }]
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
+    expect(screen.getByText('0812 1111 4444')).toBeInTheDocument()
+    expect(screen.getByText('0813 2222 3333')).toBeInTheDocument()
+    expect(screen.queryByText('081211114444')).not.toBeInTheDocument()
+    expect(screen.queryByText('081322223333')).not.toBeInTheDocument()
+  })
+})
+
+describe('Warna avatar per anak — stabil & berbeda per anak', () => {
+  it('kartu anak & pemilih anak memakai warna berbeda untuk Medina dan Rafa', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+    const headerBg = getComputedStyle(screen.getByTestId('kid-avatar-header')).backgroundColor
+    const medinaChipBg = getComputedStyle(screen.getByTestId('kid-avatar-chip-medina')).backgroundColor
+    const rafaChipBg = getComputedStyle(screen.getByTestId('kid-avatar-chip-rafa')).backgroundColor
+    // Kartu profil Medina memakai warna yang sama dengan chip Medina di pemilih anak...
+    expect(headerBg).toBe(medinaChipBg)
+    // ...tapi berbeda dari warna chip Rafa.
+    expect(headerBg).not.toBe(rafaChipBg)
+  })
+})
+
+describe('Status memuat — kerangka (skeleton), bukan hanya teks', () => {
+  it('menampilkan kerangka kartu/tab, bukan teks "Memuat…" polos, sebelum data datang', async () => {
+    server.use(http.get(`${BASE}/athletes/:id`, async () => new Promise(() => {})))
+    renderPage()
+    // Tunggu melewati status memuat level halaman (daftar anak sudah resolve,
+    // sidebar tampil) — baru dari situ status memuat PROFIL ANAK (detail)
+    // yang sedang diuji benar-benar aktif, bukan skeleton transisi awal.
+    await screen.findByText('AKUN ORANG TUA')
+    expect(screen.queryByText('Memuat…')).not.toBeInTheDocument()
+    expect(document.querySelectorAll('.pf-skel').length).toBeGreaterThan(0)
   })
 })

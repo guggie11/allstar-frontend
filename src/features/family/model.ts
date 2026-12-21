@@ -95,3 +95,31 @@ export function maxLenError(label: string, value: string, max: number): string |
   if (value.length > max) return `${label} maksimal ${max} karakter.`
   return null
 }
+
+/**
+ * "081211114444" / "+6281211114444" / "6281211114444" → "0812 1111 4444"
+ * (4-4-sisanya). Satu bentuk tampilan untuk semua nomor HP di halaman ini
+ * (akun utama & kontak darurat memakai format yang sama persis).
+ */
+export function formatPhoneDisplay(raw: string | null | undefined): string {
+  if (!raw) return ''
+  let digits = raw.replace(/[^\d+]/g, '')
+  if (digits.startsWith('+62')) digits = '0' + digits.slice(3)
+  else if (digits.startsWith('62') && digits.length > 8) digits = '0' + digits.slice(2)
+  digits = digits.replace(/\D/g, '')
+  if (!digits) return raw
+  const groups = [digits.slice(0, 4), digits.slice(4, 8), digits.slice(8)].filter(Boolean)
+  return groups.join(' ')
+}
+
+/**
+ * Warna avatar per anak — stabil berdasarkan URUTAN dari GET /family/athletes
+ * (bukan dari nama/id), supaya tiap anak tetap satu warna sepanjang sesi.
+ * Palet disalin dari warna "av" desain v6 (ProfilAnak.dc.html: Medina
+ * #d8452a, Rafa #2f5f85) + dua warna senada untuk keluarga >2 anak.
+ */
+export const KID_COLOR_PALETTE = ['#d8452a', '#2f5f85', '#96731a', '#3d6f96']
+
+export function kidColorAt(index: number): string {
+  return KID_COLOR_PALETTE[index % KID_COLOR_PALETTE.length]
+}

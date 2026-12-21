@@ -27,9 +27,9 @@ function athleteDetail(overrides: Record<string, unknown> = {}) {
       height_cm: null, weight_kg: null, updated_at: '2026-12-02T05:00:00Z', updated_by_role: 'parent',
     },
     gear: { shoe: 'Allstar 3x110 · ukuran 34', helmet: 'S', protector: 'Lutut, siku, tangan · S', jersey: 'Anak M', registration_gear: 'advice', updated_at: null, updated_by_role: null },
-    account_holder: { name: 'Hendra Qurani', relation: 'Ayah', phone: '0812 1111 4471', email: 'hendra@contoh.id' },
+    account_holder: { name: 'Hendra Qurani', relation: 'Ayah', phone: '081211114471', email: 'hendra@contoh.id', is_emergency_contact: true },
     contacts: [
-      { id: 'c1', name: 'Sari Qurani', relation: 'Ibu', phone: '0813 2222 2290', can_pickup: true, emergency_order: 2, note: null },
+      { id: 'c1', name: 'Sari Qurani', relation: 'Ibu', phone: '081322222290', can_pickup: true, emergency_order: 2, note: null },
     ],
     injuries: [
       { id: 'i1', occurred_on: '2026-09-17', what: 'Pergelangan tangan kiri terkilir ringan', care: 'Kompres es, istirahat 2 minggu.', source: 'coach', status: 'recovered', created_at: '2026-09-17T03:00:00Z' },
@@ -115,7 +115,7 @@ for (const w of WIDTHS) {
       await page.goto('/profil-anak')
       await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
       await expect(page.getByText('AS-2503-0117')).toBeVisible()
-      await expect(page.getByText('Ditentukan setelah sesi coba')).toBeVisible()
+      await expect(page.getByText('Setelah sesi coba')).toBeVisible()
       await noOverflow(page)
     })
 
@@ -171,6 +171,38 @@ for (const w of WIDTHS) {
       await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
       await assertTouchTargets(page, ['[role="tab"]', 'button.pf-btn-ghost'])
     })
+
+    test(`nomor HP akun utama & kontak tampil dikelompokkan 4-4-sisanya (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/profil-anak?tab=keluarga')
+      await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
+      await expect(page.getByText('0812 1111 4471')).toBeVisible()
+      await expect(page.getByText('0813 2222 2290')).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`akun utama kontak darurat 1: badge tampil & urutan "1" tidak ditawarkan di form (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/profil-anak?tab=keluarga')
+      await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
+      await expect(page.getByText('KONTAK DARURAT 1')).toBeVisible()
+      await page.getByRole('button', { name: '＋ Tambah kontak' }).click()
+      const options = await page.getByLabel('Kontak darurat ke').locator('option').allInnerTexts()
+      expect(options).not.toContain('1')
+      await noOverflow(page)
+    })
+
+    test(`avatar Medina & Rafa memakai warna berbeda (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/profil-anak')
+      await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
+      const medinaBg = await page.locator('[data-testid="kid-avatar-header"]').evaluate((el) => getComputedStyle(el).backgroundColor)
+      await page.goto('/profil-anak?anak=rafa')
+      await expect(page.getByRole('heading', { name: 'Profil Rafa' })).toBeVisible()
+      const rafaBg = await page.locator('[data-testid="kid-avatar-header"]').evaluate((el) => getComputedStyle(el).backgroundColor)
+      expect(rafaBg).not.toBe(medinaBg)
+      await noOverflow(page)
+    })
   })
 }
 
@@ -187,5 +219,20 @@ test.describe('Sekolah tersembunyi untuk is_self', () => {
     await page.goto('/profil-anak')
     await expect(page.getByRole('heading', { name: 'Profil saya' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Sekolah' })).toHaveCount(0)
+  })
+})
+
+test.describe('Status memuat — kerangka (skeleton)', () => {
+  test('kartu/tab kerangka tampil (bukan teks polos) sebelum data anak datang', async ({ page }) => {
+    await mockBackend(page)
+    // Tunda respons detail anak supaya status memuat sempat diamati.
+    await page.route('**/api/v1/family/athletes/medina', async (route) => {
+      await new Promise((r) => setTimeout(r, 400))
+      return route.fulfill({ json: { data: athleteDetail(), message: 'OK' } })
+    })
+    await page.goto('/profil-anak')
+    await expect(page.locator('.pf-skel').first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
+    await expect(page.locator('.pf-skel')).toHaveCount(0)
   })
 })
