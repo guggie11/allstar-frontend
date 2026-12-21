@@ -1,0 +1,274 @@
+// /terima-undangan — desain v6 papan 2.3, semua keadaan (kontrak Keluarga &
+// akses ayah-ibu §Frontend 2).
+import { describe, it, expect, beforeEach } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
+import { server } from './mocks/server'
+import { TerimaUndanganPage } from '@/pages/terima-undangan'
+import { useAuthStore } from '@/features/auth/store'
+
+const BASE = 'http://localhost:8000/api/v1/family'
+
+function LocationProbe() {
+  const loc = useLocation()
+  return <span data-testid="location-probe">{loc.pathname}{loc.search}</span>
+}
+
+function renderAt(url: string) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[url]}>
+        <LocationProbe />
+        <Routes>
+          <Route path="/terima-undangan" element={<TerimaUndanganPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+const VALID_LOOKUP = {
+  status: 'valid' as const,
+  inviter_name: 'Hendra Qurani',
+  inviter_relation: 'Ayah',
+  relation: 'Ibu',
+  email: 'sari@contoh.id',
+  children: [
+    { first_name: 'Medina', initials: 'MQ', meta: '9 tahun · Canopus 1' },
+    { first_name: 'Rafa', initials: 'RQ', meta: '6 tahun · Swift' },
+  ],
+}
+
+let lookupResponse: typeof VALID_LOOKUP | { status: 'used' | 'invalid' } = VALID_LOOKUP
+let acceptNewCalls: Array<unknown> = []
+let acceptLoginCalls: Array<unknown> = []
+let nextAcceptFails: { status: number; code: string; message: string } | null = null
+let logoutCalls = 0
+
+beforeEach(() => {
+  useAuthStore.setState({ user: null, accessToken: null, isAuthenticated: false, isLoading: false })
+  lookupResponse = VALID_LOOKUP
+  acceptNewCalls = []
+  acceptLoginCalls = []
+  nextAcceptFails = null
+  logoutCalls = 0
+  server.use(
+    http.get(`${BASE}/invitations/lookup`, () => HttpResponse.json({ data: lookupResponse, message: 'OK' })),
+    http.post(`${BASE}/invitations/accept/new`, async ({ request }) => {
+      const body = await request.json()
+      acceptNewCalls.push(body)
+      if (nextAcceptFails) {
+        return HttpResponse.json({ error: { code: nextAcceptFails.code, message: nextAcceptFails.message, details: [], request_id: 'x' } }, { status: nextAcceptFails.status })
+      }
+      return HttpResponse.json({ data: { access_token: 'tok', token_type: 'bearer', user: { id: 'u2', name: 'Sari Qurani', email: 'sari@contoh.id', status: 'active' } }, message: 'OK' }, { status: 201 })
+    }),
+    http.post(`${BASE}/invitations/accept/login`, async ({ request }) => {
+      const body = await request.json()
+      acceptLoginCalls.push(body)
+      if (nextAcceptFails) {
+        return HttpResponse.json({ error: { code: nextAcceptFails.code, message: nextAcceptFails.message, details: [], request_id: 'x' } }, { status: nextAcceptFails.status })
+      }
+      return HttpResponse.json({ data: { access_token: 'tok', token_type: 'bearer', user: { id: 'u2', name: 'Sari Qurani', email: 'sari@contoh.id', status: 'active' } }, message: 'OK' })
+    }),
+    http.get('http://localhost:8000/api/v1/auth/me', () =>
+      HttpResponse.json({ data: { id: 'u2', name: 'Sari Qurani', email: 'sari@contoh.id', status: 'active', roles: [], permissions: [] }, message: 'OK' }),
+    ),
+    http.post('http://localhost:8000/api/v1/auth/logout', () => {
+      logoutCalls += 1
+      return HttpResponse.json({ data: null, message: 'OK' })
+    }),
+  )
+})
+
+describe('Terima undangan — valid: kartu undangan + pilihan Buat akun / Masuk', () => {
+  it('menampilkan nama pengundang, hubungan, dan anak-anak', async () => {
+    renderAt('/terima-undangan?token=abc')
+    expect(await screen.findByText(/Hendra Qurani \(Ayah\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Medina & Rafa/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Buat akun untuk menerima' })).toBeInTheDocument()
+  })
+
+  it('tidak ada tombol Google atau pemisah "atau isi data" (backend tidak membangun accept/google)', async () => {
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    expect(screen.queryByRole('button', { name: /Google/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('atau isi data')).not.toBeInTheDocument()
+  })
+
+  it('tanpa token → langsung layar tidak berlaku (tanpa memanggil lookup)', async () => {
+    renderAt('/terima-undangan')
+    expect(await screen.findByText('UNDANGAN TIDAK BERLAKU')).toBeInTheDocument()
+  })
+})
+
+describe('Terima undangan — buat akun (form new)', () => {
+  it('validasi field-level: nama & nomor HP terikat ke field, fokus ke field pertama yang invalid', async () => {
+    const user = userEvent.setup()
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    await user.click(screen.getByRole('button', { name: 'Buat akun & terima undangan' }))
+    const nameField = screen.getByLabelText(/^Nama lengkap/)
+    expect(nameField).toHaveAttribute('aria-invalid', 'true')
+    expect(nameField).toHaveFocus()
+    const describedBy = nameField.getAttribute('aria-describedby')!
+    expect(document.getElementById(describedBy)).toHaveTextContent('Isi nama lengkap.')
+    expect(acceptNewCalls).toHaveLength(0)
+  })
+
+  it('persetujuan belum dicentang tampil sebagai alert umum (bukan field tersendiri)', async () => {
+    const user = userEvent.setup()
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    await user.type(screen.getByLabelText('Nama lengkap'), 'Sari Qurani')
+    await user.type(screen.getByLabelText(/^Nomor handphone/), '081322904471')
+    await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
+    await user.click(screen.getByRole('button', { name: 'Buat akun & terima undangan' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Setujui Ketentuan layanan dan Kebijakan privasi untuk melanjutkan.')
+    expect(acceptNewCalls).toHaveLength(0)
+  })
+
+  it('email terkunci ke email undangan (readOnly)', async () => {
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    const emailField = screen.getAllByDisplayValue('sari@contoh.id')[0] as HTMLInputElement
+    expect(emailField).toHaveAttribute('readonly')
+  })
+
+  it('submit sukses mengirim payload kontrak & menampilkan layar berhasil', async () => {
+    const user = userEvent.setup()
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    await user.type(screen.getByLabelText('Nama lengkap'), 'Sari Qurani')
+    await user.type(screen.getByLabelText(/^Nomor handphone/), '081322904471')
+    await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Buat akun & terima undangan' }))
+    await waitFor(() => expect(acceptNewCalls).toEqual([{ token: 'abc', name: 'Sari Qurani', phone: '081322904471', password: 'Rahasia123!', terms: true }]))
+    expect(await screen.findByRole('heading', { name: 'Selamat datang, Sari' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Lihat Keluarga & akses' })).toHaveAttribute('href', '/profil-anak?tab=keluarga')
+    expect(screen.getByRole('link', { name: 'Buka Beranda' })).toHaveAttribute('href', '/daftar')
+  })
+
+  it('error server (mis. EMAIL_TAKEN_OTHER_FAMILY) tampil apa adanya', async () => {
+    nextAcceptFails = { status: 409, code: 'EMAIL_TAKEN_OTHER_FAMILY', message: 'Email ini sudah dipakai akun lain. Minta orang tua tersebut mendaftar dengan email lain atau hubungi admin.' }
+    const user = userEvent.setup()
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    await user.type(screen.getByLabelText('Nama lengkap'), 'Sari Qurani')
+    await user.type(screen.getByLabelText(/^Nomor handphone/), '081322904471')
+    await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Buat akun & terima undangan' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Email ini sudah dipakai akun lain.')
+  })
+})
+
+describe('Terima undangan — masuk (form login)', () => {
+  it('toggle ke "Masuk" menampilkan email terkunci + kata sandi', async () => {
+    const user = userEvent.setup()
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    await user.click(screen.getByRole('button', { name: /Sudah punya akun Allstar/ }))
+    expect(await screen.findByRole('heading', { name: 'Masuk untuk menerima' })).toBeInTheDocument()
+  })
+
+  it('submit masuk mengirim token + email undangan + kata sandi', async () => {
+    const user = userEvent.setup()
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    await user.click(screen.getByRole('button', { name: /Sudah punya akun Allstar/ }))
+    await screen.findByRole('heading', { name: 'Masuk untuk menerima' })
+    await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
+    await user.click(screen.getByRole('button', { name: 'Masuk & terima undangan' }))
+    await waitFor(() => expect(acceptLoginCalls).toEqual([{ token: 'abc', email: 'sari@contoh.id', password: 'Rahasia123!' }]))
+    expect(await screen.findByRole('heading', { name: 'Selamat datang, Sari' })).toBeInTheDocument()
+  })
+})
+
+describe('Terima undangan — tidak berlaku (used/invalid, satu layar sama)', () => {
+  it('status "used" menampilkan layar tidak berlaku', async () => {
+    lookupResponse = { status: 'used' }
+    renderAt('/terima-undangan?token=abc')
+    expect(await screen.findByText('UNDANGAN TIDAK BERLAKU')).toBeInTheDocument()
+    expect(screen.getByText('Tautan ini sudah tidak bisa dipakai')).toBeInTheDocument()
+    expect(screen.getByText(/Undangan sudah diterima, atau orang tua lain sudah terhubung/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ke halaman Masuk' })).toBeInTheDocument()
+  })
+
+  it('status "invalid" menampilkan layar yang SAMA PERSIS, kata demi kata (tidak membocorkan perbedaan)', async () => {
+    lookupResponse = { status: 'invalid' }
+    renderAt('/terima-undangan?token=xyz')
+    expect(await screen.findByText('UNDANGAN TIDAK BERLAKU')).toBeInTheDocument()
+    expect(screen.getByText('Tautan ini sudah tidak bisa dipakai')).toBeInTheDocument()
+    // Teks penjelasan harus kata-demi-kata IDENTIK dengan kasus "used" di atas,
+    // supaya penyerang yang menebak token tidak bisa membedakan status.
+    expect(screen.getByText(/Undangan sudah diterima, atau orang tua lain sudah terhubung/)).toBeInTheDocument()
+  })
+})
+
+describe('Terima undangan — sudah masuk (logged-in guard)', () => {
+  it('menampilkan notice + tombol Keluar, TIDAK merender form terima', async () => {
+    useAuthStore.setState({ user: { id: 'u9', name: 'Lain Orang', email: 'lain@contoh.id', status: 'active' }, accessToken: 'tok-lama', isAuthenticated: true, isLoading: false })
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByText(/Hendra Qurani \(Ayah\)/) // info undangan tetap tampil di atas
+    expect(screen.getByText(/Anda sedang masuk sebagai/)).toBeInTheDocument()
+    expect(screen.getByText('Lain Orang', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(/lain@contoh.id/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Keluar' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Buat akun untuk menerima' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Nama lengkap/)).not.toBeInTheDocument()
+  })
+
+  it('klik Keluar memanggil logout (server + store), lalu form terima muncul (tetap di halaman yang sama)', async () => {
+    useAuthStore.setState({ user: { id: 'u9', name: 'Lain Orang', email: 'lain@contoh.id', status: 'active' }, accessToken: 'tok-lama', isAuthenticated: true, isLoading: false })
+    const user = userEvent.setup()
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('button', { name: 'Keluar' })
+    await user.click(screen.getByRole('button', { name: 'Keluar' }))
+    await waitFor(() => expect(logoutCalls).toBe(1))
+    await waitFor(() => expect(useAuthStore.getState().isAuthenticated).toBe(false))
+    expect(await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })).toBeInTheDocument()
+    expect(screen.getByTestId('location-probe')).toHaveTextContent('/terima-undangan?token=abc')
+  })
+
+  it('status tidak berlaku tetap sama walau sedang masuk', async () => {
+    lookupResponse = { status: 'used' }
+    useAuthStore.setState({ user: { id: 'u9', name: 'Lain Orang', email: 'lain@contoh.id', status: 'active' }, accessToken: 'tok-lama', isAuthenticated: true, isLoading: false })
+    renderAt('/terima-undangan?token=abc')
+    expect(await screen.findByText('UNDANGAN TIDAK BERLAKU')).toBeInTheDocument()
+    expect(screen.queryByText(/Anda sedang masuk sebagai/)).not.toBeInTheDocument()
+  })
+})
+
+describe('Terima undangan — token dibersihkan dari URL setelah berhasil', () => {
+  it('buat akun sukses: URL tak lagi berisi ?token=, layar berhasil tetap tampil', async () => {
+    const user = userEvent.setup()
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    await user.type(screen.getByLabelText(/^Nama lengkap/), 'Sari Qurani')
+    await user.type(screen.getByLabelText(/^Nomor handphone/), '081322904471')
+    await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
+    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Buat akun & terima undangan' }))
+    expect(await screen.findByRole('heading', { name: 'Selamat datang, Sari' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('location-probe')).toHaveTextContent('/terima-undangan'))
+    expect(screen.getByTestId('location-probe')).not.toHaveTextContent('token=abc')
+  })
+
+  it('masuk sukses: URL tak lagi berisi ?token=, layar berhasil tetap tampil', async () => {
+    const user = userEvent.setup()
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    await user.click(screen.getByRole('button', { name: /Sudah punya akun Allstar/ }))
+    await screen.findByRole('heading', { name: 'Masuk untuk menerima' })
+    await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
+    await user.click(screen.getByRole('button', { name: 'Masuk & terima undangan' }))
+    expect(await screen.findByRole('heading', { name: 'Selamat datang, Sari' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('location-probe')).toHaveTextContent('/terima-undangan'))
+    expect(screen.getByTestId('location-probe')).not.toHaveTextContent('token=abc')
+  })
+})

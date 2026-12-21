@@ -18,9 +18,10 @@ import {
   useUpdateAthlete,
 } from '@/features/registration/queries'
 import { clearDraft, loadDraft, saveDraft } from '@/features/registration/draft'
-import { ageCategory, ageOf, initials, isEmail, isPhone, passwordError } from '@/features/registration/validation'
+import { ageCategory, ageOf, focusFirstError, initials, isEmail, isPhone, passwordError } from '@/features/registration/validation'
 import type { AthleteOut, Experience, Gear, Relation } from '@/features/registration/types'
 import { dateLong, timeRange } from '@/features/registration-review/model'
+import { useSendInvitation } from '@/features/family/queries'
 import './daftar.css'
 
 type Stage = 'pilih' | 'akun' | 'anak' | 'setuju' | 'ringkas' | 'status'
@@ -96,16 +97,6 @@ function fromServer(a: AthleteOut): AthleteDraftForm {
 
 function athleteMeta(a: AthleteOut): string {
   return `${a.age} th · ${ageCategory(a.age).split(' (')[0]} · ${a.program_name}`
-}
-
-/**
- * After a failed submit, move keyboard/screen-reader focus to the first
- * invalid control instead of leaving it on the submit button — the inline
- * error text alone isn't announced until the user tabs into that field.
- */
-function focusFirstError(fields: Array<{ err: string; ref: React.RefObject<HTMLElement | null> }>) {
-  const first = fields.find((f) => f.err)
-  first?.ref.current?.focus()
 }
 
 /** Header: logo + optional stepper, matches rg-top from the design. */
@@ -287,6 +278,7 @@ export function DaftarPage() {
   const akunPhoneRef = useRef<HTMLInputElement>(null)
   const akunEmailRef = useRef<HTMLInputElement>(null)
   const akunPwRef = useRef<HTMLInputElement>(null)
+  const inviteEmailRef = useRef<HTMLInputElement>(null)
   const kidNameRef = useRef<HTMLInputElement>(null)
   const kidDobRef = useRef<HTMLInputElement>(null)
   const kidSexRef = useRef<HTMLSelectElement>(null)
@@ -297,6 +289,12 @@ export function DaftarPage() {
 
   // Persetujuan
   const [consents, setConsents] = useState({ aturan: false, risiko: false, data: false, media: false })
+
+  // Undang ayah/ibu kedua (opsional, desain v6 papan 2.2 "inv2") — dikirim
+  // SETELAH pendaftaran berhasil, tidak menggagalkan pendaftaran bila gagal.
+  const [inviteOn, setInviteOn] = useState(false)
+  const [inviteEmail, setInviteEmail] = useState('')
+  const sendInvitation = useSendInvitation()
 
   const meQuery = useRegistrationMe(isAuthenticated)
   const programsQuery = usePrograms()
@@ -358,17 +356,19 @@ export function DaftarPage() {
   const phoneErr = !isPhone(phone) ? 'Nomor handphone diawali 08, 10–13 angka.' : ''
   const emailErr = via === 'google' ? '' : !isEmail(email) ? 'Format email belum benar.' : ''
   const pwErr = via === 'google' ? '' : passwordError(password)
+  const inviteErr = inviteOn && !isEmail(inviteEmail) ? 'Isi email ayah/ibu atau matikan pilihan undangan.' : ''
   const akunShown = tried
 
   async function submitAkunManual(e: React.FormEvent) {
     e.preventDefault()
-    if (nameErr || phoneErr || emailErr || pwErr) {
+    if (nameErr || phoneErr || emailErr || pwErr || inviteErr) {
       setTried(true)
       focusFirstError([
         { err: nameErr, ref: akunNameRef },
         { err: phoneErr, ref: akunPhoneRef },
         { err: emailErr, ref: akunEmailRef },
         { err: pwErr, ref: akunPwRef },
+        { err: inviteErr, ref: inviteEmailRef },
       ])
       return
     }
@@ -393,11 +393,12 @@ export function DaftarPage() {
 
   async function submitAkunGoogle(e: React.FormEvent) {
     e.preventDefault()
-    if (nameErr || phoneErr) {
+    if (nameErr || phoneErr || inviteErr) {
       setTried(true)
       focusFirstError([
         { err: nameErr, ref: akunNameRef },
         { err: phoneErr, ref: akunPhoneRef },
+        { err: inviteErr, ref: inviteEmailRef },
       ])
       return
     }
@@ -528,6 +529,13 @@ export function DaftarPage() {
         data: consents.data,
         media: consents.media,
       })
+      if (inviteOn && inviteEmail.trim()) {
+        try {
+          await sendInvitation.mutateAsync({ email: inviteEmail.trim() })
+        } catch (err) {
+          setFormError(apiMessage(err, 'Undangan gagal dikirim. Bisa dicoba lagi dari Profil anak › Keluarga & akses.'))
+        }
+      }
       setStage('status')
     } catch (err) {
       setFormError(apiMessage(err, 'Pengiriman gagal. Coba lagi.'))
@@ -676,7 +684,7 @@ export function DaftarPage() {
                     <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
                       <legend style={{ fontSize: 13, fontWeight: 500, padding: 0, marginBottom: 8 }}>Hubungan dengan anak</legend>
                       <div role="radiogroup" style={{ display: 'flex', gap: 6 }}>
-                        {(['Ayah', 'Ibu', 'Wali'] as Relation[]).map((r) => (
+                        {(['Ayah', 'Ibu'] as Relation[]).map((r) => (
                           <button
                             key={r}
                             type="button"
@@ -694,6 +702,45 @@ export function DaftarPage() {
                         ))}
                       </div>
                     </fieldset>
+                  )}
+                  {kind === 'parent' && (
+                    <div style={{ border: '1px solid #e2e3e3', borderRadius: 14, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10, background: '#fafafa' }}>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={inviteOn}
+                        onClick={() => setInviteOn((v) => !v)}
+                        style={{ display: 'flex', alignItems: 'center', gap: 10, border: 0, background: 'transparent', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 500, color: '#1b1c1e', textAlign: 'left' }}
+                      >
+                        <span style={{ width: 36, height: 22, flex: 'none', borderRadius: 999, padding: 3, boxSizing: 'border-box', background: inviteOn ? '#1f7d52' : '#c9cacb', display: 'flex', justifyContent: inviteOn ? 'flex-end' : 'flex-start' }}>
+                          <span style={{ width: 16, height: 16, borderRadius: '50%', background: '#ffffff' }} />
+                        </span>
+                        Undang {relation === 'Ibu' ? 'ayah' : 'ibu'} untuk ikut memantau (opsional)
+                      </button>
+                      {inviteOn ? (
+                        <label className="rg-lbl" htmlFor="daftar-akun-undang-email">
+                          Email {relation === 'Ibu' ? 'ayah' : 'ibu'}
+                          <input
+                            id="daftar-akun-undang-email"
+                            ref={inviteEmailRef}
+                            className="rg-fld"
+                            type="email"
+                            value={inviteEmail}
+                            onChange={(e) => setInviteEmail(e.target.value)}
+                            placeholder="nama@email.com"
+                            aria-invalid={akunShown && !!inviteErr}
+                            aria-describedby={akunShown && inviteErr ? 'daftar-akun-undang-email-error' : undefined}
+                            style={{ borderColor: akunShown && inviteErr ? '#c0402a' : '#dcdddd' }}
+                          />
+                          <span className="rg-hint">
+                            Undangan dikirim setelah pendaftaran terkirim. {relation === 'Ibu' ? 'Ayah' : 'Ibu'} membuat akun sendiri dan punya hak yang sama dengan Anda.
+                          </span>
+                          <span id="daftar-akun-undang-email-error" className="rg-err" aria-live="polite">{akunShown ? inviteErr : ''}</span>
+                        </label>
+                      ) : (
+                        <span className="rg-hint">Bisa juga nanti dari Profil anak › Keluarga &amp; akses.</span>
+                      )}
+                    </div>
                   )}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     <label className="rg-lbl" htmlFor="rg-wa">Nomor handphone</label>
@@ -1143,6 +1190,8 @@ export function DaftarPage() {
             tried={tried}
             formError={formError}
             submitting={submitRegistration.isPending}
+            inviteOn={inviteOn}
+            inviteEmail={inviteEmail}
             onEditAkun={() => setStage('akun')}
             onEditKid={(a) => { setCur(fromServer(a)); setReturnTo('ringkas'); setStage('anak') }}
             onAddKid={() => { setCur(blankKid()); setReturnTo('ringkas'); setStage('anak') }}
@@ -1277,6 +1326,8 @@ function RingkasStep({
   tried,
   formError,
   submitting,
+  inviteOn,
+  inviteEmail,
   onEditAkun,
   onEditKid,
   onAddKid,
@@ -1292,6 +1343,8 @@ function RingkasStep({
   tried: boolean
   formError: string
   submitting: boolean
+  inviteOn: boolean
+  inviteEmail: string
   onEditAkun: () => void
   onEditKid: (a: AthleteOut) => void
   onAddKid: () => void
@@ -1331,6 +1384,9 @@ function RingkasStep({
               <span><span className="rg-hint" style={{ display: 'block' }}>Nama</span>{me.name}{kind === 'parent' ? ` (${me.relation})` : ''}</span>
               <span><span className="rg-hint" style={{ display: 'block' }}>Handphone</span><span className="rg-mono">{me.phone}</span></span>
               <span><span className="rg-hint" style={{ display: 'block' }}>Email</span>{me.email} <span style={{ color: me.email_verified ? '#1f7d52' : '#96731a', fontSize: 12 }}>· {me.email_verified ? 'terverifikasi' : 'belum diverifikasi'}</span></span>
+              {inviteOn && inviteEmail.trim() && (
+                <span><span className="rg-hint" style={{ display: 'block' }}>Orang tua kedua</span>{inviteEmail.trim()} · undangan dikirim setelah pendaftaran</span>
+              )}
             </div>
           </section>
           {me.athletes.map((a) => (

@@ -7,13 +7,66 @@ import type {
   ContactPayload,
   FamilyAthleteDetail,
   FamilyAthleteListItem,
+  FamilyMembersOut,
   GearPayload,
   GeneralPayload,
   HealthPayload,
   InjuryPayload,
   SchoolPayload,
   SectionKey,
+  SendInvitationPayload,
 } from './types'
+
+function invalidateMembers(queryClient: ReturnType<typeof useQueryClient>) {
+  void queryClient.invalidateQueries({ queryKey: ['family', 'members'] })
+}
+
+// GET /family/members — keluarga-wide (tidak per anak): akun ayah/ibu yang
+// terhubung + undangan menunggu (bila ada).
+export function useFamilyMembers() {
+  return useQuery({
+    queryKey: ['family', 'members'],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiSuccess<FamilyMembersOut>>('/family/members')
+      return res.data.data
+    },
+  })
+}
+
+// POST /family/invitations {email}
+export function useSendInvitation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: SendInvitationPayload) => {
+      const res = await apiClient.post<ApiSuccess<null>>('/family/invitations', payload)
+      return res.data
+    },
+    onSuccess: () => invalidateMembers(queryClient),
+  })
+}
+
+// POST /family/invitations/{id}/resend
+export function useResendInvitation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await apiClient.post<ApiSuccess<null>>(`/family/invitations/${id}/resend`)
+      return res.data
+    },
+    onSuccess: () => invalidateMembers(queryClient),
+  })
+}
+
+// DELETE /family/invitations/{id}
+export function useCancelInvitation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.delete(`/family/invitations/${id}`)
+    },
+    onSuccess: () => invalidateMembers(queryClient),
+  })
+}
 
 // GET /family/athletes — anak milik akun (non-draft), untuk pemilih anak.
 export function useFamilyAthletes() {

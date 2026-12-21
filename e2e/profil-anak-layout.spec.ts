@@ -84,6 +84,19 @@ async function mockBackend(page: Page) {
     }
     return route.fallback()
   })
+
+  // Kontrak Keluarga & akses — default: satu orang tua, bisa mengundang.
+  await page.route('**/api/v1/family/members', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          members: [{ user_id: 'u1', name: 'Hendra Qurani', relation: 'Ayah', email: 'hendra@contoh.id', phone: '081211114471', is_owner: true, is_me: true }],
+          invitation: null, can_invite: true, invite_relation: 'Ibu', needs_relation: false,
+        },
+        message: 'OK',
+      },
+    }),
+  )
 }
 
 async function noOverflow(page: Page) {
@@ -164,7 +177,7 @@ for (const w of WIDTHS) {
       await mockBackend(page)
       await page.goto('/profil-anak?anak=rafa&tab=keluarga')
       await expect(page.getByRole('heading', { name: 'Profil Rafa' })).toBeVisible()
-      await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Yang bisa memantau Rafa' })).toBeVisible()
       await noOverflow(page)
     })
 
@@ -202,19 +215,20 @@ for (const w of WIDTHS) {
       await assertTouchTargets(page, ['[role="tab"]', 'button.pf-btn-ghost'])
     })
 
-    test(`nomor HP akun utama & kontak tampil dikelompokkan 4-4-sisanya (${w.name})`, async ({ page }) => {
+    test(`nomor HP pemilik & kontak tampil dikelompokkan 4-4-sisanya (${w.name})`, async ({ page }) => {
       await mockBackend(page)
       await page.goto('/profil-anak?tab=keluarga')
-      await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
-      await expect(page.getByText('0812 1111 4471')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Yang bisa memantau Medina' })).toBeVisible()
+      const section = page.locator('section', { has: page.getByRole('heading', { name: 'Yang bisa memantau Medina' }) })
+      await expect(section.getByText('0812 1111 4471', { exact: true })).toBeVisible()
       await expect(page.getByText('0813 2222 2290')).toBeVisible()
       await noOverflow(page)
     })
 
-    test(`akun utama kontak darurat 1: badge tampil & urutan "1" tidak ditawarkan di form (${w.name})`, async ({ page }) => {
+    test(`pemilik kontak darurat 1: badge tampil & urutan "1" tidak ditawarkan di form (${w.name})`, async ({ page }) => {
       await mockBackend(page)
       await page.goto('/profil-anak?tab=keluarga')
-      await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Yang bisa memantau Medina' })).toBeVisible()
       await expect(page.getByText('KONTAK DARURAT 1')).toBeVisible()
       await page.getByRole('button', { name: '＋ Tambah kontak' }).click()
       const options = await page.getByLabel('Kontak darurat ke').locator('option').allInnerTexts()
@@ -246,7 +260,7 @@ for (const w of WIDTHS) {
       await mockBackend(page)
       const scrollYBefore = await page.evaluate(() => window.scrollY)
       await page.goto('/profil-anak?tab=keluarga')
-      await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Yang bisa memantau Medina' })).toBeVisible()
       await expect(page.getByRole('tab', { name: 'Keluarga & akses' })).toHaveAttribute('aria-selected', 'true')
       await assertActiveTabVisibleInStrip(page)
       // Menggulir strip tab (horizontal) tidak boleh ikut menggulir halaman (vertikal).
@@ -261,6 +275,79 @@ for (const w of WIDTHS) {
       await page.getByRole('tab', { name: 'Galeri' }).click()
       await expect(page.getByRole('tab', { name: 'Galeri' })).toHaveAttribute('aria-selected', 'true')
       await assertActiveTabVisibleInStrip(page)
+      await noOverflow(page)
+    })
+
+    test(`Keluarga & akses — satu orang tua: kartu + tombol undang, tanpa overflow (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/profil-anak?tab=keluarga')
+      await expect(page.getByRole('heading', { name: 'Yang bisa memantau Medina' })).toBeVisible()
+      await expect(page.getByText('Hendra Qurani (Anda)')).toBeVisible()
+      await expect(page.getByRole('button', { name: '＋ Undang orang tua' })).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`Keluarga & akses — undangan menunggu: badge & aksi, tanpa overflow (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.route('**/api/v1/family/members', (route) =>
+        route.fulfill({
+          json: {
+            data: {
+              members: [{ user_id: 'u1', name: 'Hendra Qurani', relation: 'Ayah', email: 'hendra@contoh.id', phone: '081211114471', is_owner: true, is_me: true }],
+              invitation: { id: 'inv1', email: 'sari@contoh.id', relation: 'Ibu', status: 'pending', expires_at: '2026-12-28T03:00:00Z', invited_by_name: 'Hendra' },
+              can_invite: false, invite_relation: 'Ibu', needs_relation: false,
+            },
+            message: 'OK',
+          },
+        }),
+      )
+      await page.goto('/profil-anak?tab=keluarga')
+      await expect(page.getByText('UNDANGAN MENUNGGU')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Kirim ulang' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Batalkan' })).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`Keluarga & akses — dua orang tua: tanpa tombol undang, tanpa overflow (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.route('**/api/v1/family/members', (route) =>
+        route.fulfill({
+          json: {
+            data: {
+              members: [
+                { user_id: 'u1', name: 'Hendra Qurani', relation: 'Ayah', email: 'hendra@contoh.id', phone: '081211114471', is_owner: true, is_me: true },
+                { user_id: 'u2', name: 'Sari Qurani', relation: 'Ibu', email: 'sari@contoh.id', phone: '081322222290', is_owner: false, is_me: false },
+              ],
+              invitation: null, can_invite: false, invite_relation: null, needs_relation: false,
+            },
+            message: 'OK',
+          },
+        }),
+      )
+      await page.goto('/profil-anak?tab=keluarga')
+      await expect(page.getByText('Sari Qurani', { exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: '＋ Undang orang tua' })).toHaveCount(0)
+      await noOverflow(page)
+    })
+
+    test(`Keluarga & akses — needs_relation: form minta pilih Ayah/Ibu dulu (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.route('**/api/v1/family/members', (route) =>
+        route.fulfill({
+          json: {
+            data: {
+              members: [{ user_id: 'u1', name: 'Hendra Qurani', relation: 'Ayah', email: 'hendra@contoh.id', phone: '081211114471', is_owner: true, is_me: true }],
+              invitation: null, can_invite: true, invite_relation: null, needs_relation: true,
+            },
+            message: 'OK',
+          },
+        }),
+      )
+      await page.goto('/profil-anak?tab=keluarga')
+      await expect(page.getByRole('heading', { name: 'Yang bisa memantau Medina' })).toBeVisible()
+      await page.getByRole('button', { name: '＋ Undang orang tua' }).click()
+      await expect(page.getByText('Sebelum mengundang, pilih hubungan Anda dengan anak:')).toBeVisible()
+      await expect(page.getByLabel('Email')).toHaveCount(0)
       await noOverflow(page)
     })
   })
@@ -370,7 +457,7 @@ test.describe('Kontak darurat ke — urutan dipakai KONTAK LAIN (bukan akun utam
       }),
     )
     await page.goto('/profil-anak?tab=keluarga')
-    await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Yang bisa memantau Medina' })).toBeVisible()
     await page.getByRole('button', { name: '＋ Tambah kontak' }).click()
     const options = await page.getByLabel('Kontak darurat ke').locator('option').allInnerTexts()
     expect(options).toEqual(['Bukan kontak darurat', '2'])

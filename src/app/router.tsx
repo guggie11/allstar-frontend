@@ -68,6 +68,14 @@ export const router = createBrowserRouter([
   },
   // Tautan lama ke /register dibawa ke halaman Daftar yang baru.
   { path: '/register', element: <Navigate to="/daftar" replace /> },
+  // Terima undangan ayah/ibu kedua (publik, desain v6 papan 2.3).
+  {
+    path: '/terima-undangan',
+    lazy: async () => {
+      const { TerimaUndanganPage } = await import('../pages/terima-undangan')
+      return { Component: TerimaUndanganPage }
+    },
+  },
   // Profil anak (orang tua), Tahap 1 (desain v6 papan 3.8). Halaman ini
   // punya kerangka sendiri (sidebar atlet), bukan AppLayout admin.
   {

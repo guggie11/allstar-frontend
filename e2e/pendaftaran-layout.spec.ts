@@ -60,6 +60,7 @@ const DETAIL: Record<string, Record<string, unknown>> = {
     media_consent: false, submitted_at: '2026-12-17T03:00:00Z', waiting_days: 2, stage: 'baru', status: 'pending',
     parent: { name: 'Rina Dewi', relation: 'Ibu', phone: '0812 1111 2201', email: 'rina@test.com', kind: 'parent' },
     checks: { data: false, setuju: false, kontak: false, sehat: false }, trial: null, decision: null,
+    family: { members: [{ user_id: 'owner-a1', name: 'Rina Dewi', relation: 'Ibu', email: 'rina@test.com', is_owner: true }], invitation: null },
   },
   a3: {
     id: 'a3', reg_no: 'REG-2612-0042', name: 'Nadia Putri', birth_date: '2013-08-14', age: 13, age_category: 'Pra-remaja (10–12)', sex: 'P',
@@ -70,6 +71,7 @@ const DETAIL: Record<string, Record<string, unknown>> = {
     checks: { data: true, setuju: true, kontak: true, sehat: true },
     trial: { session_id: 'ts1', date: '2026-12-12', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach: { id: 'c1', name: 'Dani', specialization: 'Kelas Pemula' }, contacted: true, attended: null, absences: 0, scheduled_at: '2026-12-10T03:00:00Z' },
     decision: null,
+    family: { members: [{ user_id: 'owner-a3', name: 'Sari Wulandari', relation: 'Ibu', email: 'sari@test.com', is_owner: true }], invitation: null },
   },
   a5: {
     id: 'a5', reg_no: 'REG-2612-0039', name: 'Dimas Arya', birth_date: '2015-05-02', age: 11, age_category: 'Pra-remaja (10–12)', sex: 'L',
@@ -80,6 +82,7 @@ const DETAIL: Record<string, Record<string, unknown>> = {
     checks: { data: true, setuju: true, kontak: true, sehat: true },
     trial: { session_id: 'ts0', date: '2026-12-13', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach: { id: 'c1', name: 'Dani', specialization: 'Kelas Pemula' }, contacted: true, attended: true, absences: 0, scheduled_at: '2026-12-01T03:00:00Z' },
     decision: null,
+    family: { members: [{ user_id: 'owner-a5', name: 'Hendra Arya', relation: 'Ayah', email: 'hendra@test.com', is_owner: true }], invitation: null },
   },
   a8: {
     id: 'a8', reg_no: 'REG-2611-0028', name: 'Fajar Hidayat', birth_date: '2014-02-15', age: 12, age_category: 'Pra-remaja (10–12)', sex: 'L',
@@ -89,6 +92,7 @@ const DETAIL: Record<string, Record<string, unknown>> = {
     parent: { name: 'Yuni Hidayat', relation: 'Ibu', phone: '0815 6666 3307', email: 'yuni@test.com', kind: 'parent' },
     checks: { data: true, setuju: true, kontak: true, sehat: true }, trial: null,
     decision: { reason: 'Tidak hadir sesi coba 2 kali', note: 'Silakan daftar lagi untuk periode berikutnya.', decided_at: '2026-11-25T03:00:00Z', decided_by_name: 'Admin' },
+    family: { members: [{ user_id: 'owner-a8', name: 'Yuni Hidayat', relation: 'Ibu', email: 'yuni@test.com', is_owner: true }], invitation: null },
   },
 }
 

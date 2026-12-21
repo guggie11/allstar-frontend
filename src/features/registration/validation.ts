@@ -2,6 +2,7 @@
 // Mirrors the design's DCLogic rules (Register.dc.html) and the server's
 // own validators (normalize_phone / RegisterRequest password policy) so the
 // client never contradicts the API.
+import type { RefObject } from 'react'
 
 export function isEmail(v: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((v || '').trim())
@@ -56,4 +57,28 @@ export function initials(name: string): string {
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase())
     .join('')
+}
+
+/**
+ * After a failed submit, move keyboard/screen-reader focus to the first
+ * invalid control instead of leaving it on the submit button — the inline
+ * error text alone isn't announced until the user tabs into that field.
+ */
+export function focusFirstError(fields: Array<{ err: string; ref: RefObject<HTMLElement | null> }>) {
+  const first = fields.find((f) => f.err)
+  first?.ref.current?.focus()
+}
+
+/**
+ * Maps a server error code to the form field it belongs to, so field-level
+ * API errors (e.g. "EMAIL_TAKEN_OTHER_FAMILY", "INVALID_CREDENTIALS") bind to
+ * the right input instead of only surfacing in a general form alert. Codes
+ * without a recognizable field (e.g. "FAMILY_FULL") return null and should
+ * still go to the general alert.
+ */
+export function fieldForErrorCode(code: string | undefined): 'email' | 'password' | null {
+  if (!code) return null
+  if (code.includes('EMAIL')) return 'email'
+  if (code.includes('PASSWORD') || code.includes('CREDENTIAL')) return 'password'
+  return null
 }

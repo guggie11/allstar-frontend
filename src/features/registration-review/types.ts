@@ -121,6 +121,27 @@ export interface RegistrationDetail {
   checks: ReviewChecks
   trial: TrialDetail | null
   decision: DecisionDetail | null
+  family: FamilyAdminInfo
+}
+
+export interface FamilyAdminMember {
+  user_id: string
+  name: string
+  /** Null bila akun dibuat sebelum memilih Ayah/Ibu. */
+  relation: string | null
+  email: string
+  is_owner: boolean
+}
+
+export interface FamilyAdminInvitation {
+  email: string
+  relation: string
+  expires_at: string
+}
+
+export interface FamilyAdminInfo {
+  members: FamilyAdminMember[]
+  invitation: FamilyAdminInvitation | null
 }
 
 export interface TrialSlot {

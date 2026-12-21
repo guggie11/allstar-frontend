@@ -184,3 +184,16 @@ export function useReviewCoaches() {
     },
   })
 }
+
+// DELETE /admin/registrations/families/{owner_id}/members/{user_id} —
+// cabut akses akun ayah/ibu tertaut (bukan pemilik; akun pemilik → 409
+// CANNOT_REVOKE_OWNER, tombol tidak pernah ditampilkan untuknya).
+export function useRevokeFamilyMember(id: string, ownerId: string | null) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      await apiClient.delete(`/admin/registrations/families/${ownerId}/members/${userId}`)
+    },
+    onSuccess: () => invalidate(queryClient, id),
+  })
+}

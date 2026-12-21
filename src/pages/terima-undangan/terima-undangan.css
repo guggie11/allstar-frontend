@@ -1,0 +1,63 @@
+/* Terima undangan — desain v6 papan 2.3. Kelas berawalan .ti- supaya tidak
+   bentrok dengan halaman lain (rg- di daftar, pf- di profil-anak). */
+
+.ti {
+  min-height: 100vh;
+  background: #e9eaea;
+  color: #1b1c1e;
+  font-family: Geist, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  box-sizing: border-box;
+  padding: 24px 32px 32px;
+  display: flex;
+  justify-content: center;
+  /* Tanpa ini, .ti-card (flex item) memakai align-items default "stretch"
+     dan membentang ke tinggi penuh .ti (min-height:100vh) — menyisakan
+     ruang kosong besar di bawah elemen terakhir kartu. */
+  align-items: flex-start;
+}
+.ti a { color: inherit; }
+.ti a:focus-visible,
+.ti button:focus-visible,
+.ti input:focus-visible {
+  outline: 2px solid #d8452a;
+  outline-offset: 2px;
+}
+.ti-mono { font-family: 'Geist Mono', monospace; }
+
+.ti-card {
+  width: 100%;
+  max-width: 560px;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 20px 40px -30px rgba(27, 28, 30, 0.35);
+}
+
+.ti-fld {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1.5px solid #dcdddd;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 15px;
+  color: #1b1c1e;
+}
+.ti-fld:focus { border-color: #1b1c1e; outline: none; }
+.ti-fld[readonly] { background: #f4f4f4; color: #4a4c4e; }
+.ti-lbl { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #1b1c1e; }
+.ti-hint { font-size: 12px; font-weight: 400; color: #6c6e70; }
+
+@media (pointer: coarse) {
+  .ti-fld,
+  .ti button {
+    min-height: 44px;
+  }
+}

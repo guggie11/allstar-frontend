@@ -13,12 +13,18 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 import { useAuthStore } from '@/features/auth/store'
+import { usePatchRelation } from '@/features/registration/queries'
+import { fieldForErrorCode, focusFirstError, isEmail } from '@/features/registration/validation'
 import {
   useAddContact,
+  useCancelInvitation,
   useDeleteContact,
   useFamilyAthlete,
   useFamilyAthletes,
+  useFamilyMembers,
   useReportInjury,
+  useResendInvitation,
+  useSendInvitation,
   useSetConsent,
   useUpdateContact,
   useUpdateSection,
@@ -114,6 +120,7 @@ const ICONS: Record<string, string> = {
   folder: 'M3 7h6l2 2h10v10H3z',
   photo: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15 9a1.5 1.5 0 1 0 0 .1',
   contacts: 'M6 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M2 20c.8-3.5 3.5-5 7-5s6.2 1.5 7 5M15 6a3 3 0 1 1 3 5M18 15c2 .6 3.4 2.2 4 5',
+  mail: 'M4 6h16v12H4zM4 6l8 7 8-7',
 }
 
 function Icon({ name, size = 16, stroke = '#1b1c1e', width = 1.8 }: { name: string; size?: number; stroke?: string; width?: number }) {
@@ -590,6 +597,260 @@ function ContactForm({
   )
 }
 
+const FAMILY_RELATION_LABEL: Record<string, string> = { Ayah: 'Ayah', Ibu: 'Ibu' }
+
+function RelationLabel({ relation }: { relation: string | null }) {
+  if (!relation) {
+    return <span style={{ fontSize: 12, color: '#9a9c9e', fontStyle: 'italic' }}>Hubungan belum diisi</span>
+  }
+  return <span style={{ fontSize: 12, color: '#4a4c4e' }}>{FAMILY_RELATION_LABEL[relation] ?? relation}</span>
+}
+
+/**
+ * "Yang bisa memantau {anak}" — kontrak Keluarga & akses ayah-ibu (Tahap 2,
+ * desain v6 papan 3.8b). Keluarga-wide (BUKAN per anak): satu
+ * GET /family/members dipakai untuk semua anak di akun ini.
+ */
+function FamilyAccess({ firstName, ownerIsEmergencyContact }: { firstName: string; ownerIsEmergencyContact: boolean }) {
+  const membersQuery = useFamilyMembers()
+  const [inviteOpen, setInviteOpen] = useState(false)
+  const [email, setEmail] = useState('')
+  const [relationPick, setRelationPick] = useState<'Ayah' | 'Ibu'>('Ayah')
+  const [error, setError] = useState('')
+  const [emailFieldErr, setEmailFieldErr] = useState('')
+  const [tried, setTried] = useState(false)
+  const [flash, setFlash] = useState('')
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const sendInvitation = useSendInvitation()
+  const resendInvitation = useResendInvitation()
+  const cancelInvitation = useCancelInvitation()
+  const patchRelation = usePatchRelation()
+  const flashRef = useFocusOnChange<HTMLDivElement>(flash)
+  const emailRef = useRef<HTMLInputElement>(null)
+
+  if (membersQuery.isLoading || !membersQuery.data) {
+    return (
+      <section aria-labelledby="fa-h" className="pf-card">
+        <Skel width={220} height={16} />
+      </section>
+    )
+  }
+  const data = membersQuery.data
+
+  function toggleInvite() {
+    setInviteOpen((v) => !v)
+    setError('')
+    setEmailFieldErr('')
+    setTried(false)
+  }
+
+  function saveRelation(e: React.FormEvent) {
+    e.preventDefault()
+    patchRelation.mutate(relationPick, {
+      onError: (err) => setError(apiMessage(err, 'Hubungan gagal disimpan. Coba lagi.')),
+    })
+  }
+
+  const clientEmailErr = !isEmail(email) ? 'Isi email yang benar.' : ''
+  const emailErrShown = tried ? clientEmailErr || emailFieldErr : ''
+
+  function submitInvite(e: React.FormEvent) {
+    e.preventDefault()
+    if (clientEmailErr) {
+      setTried(true)
+      focusFirstError([{ err: clientEmailErr, ref: emailRef }])
+      return
+    }
+    setError('')
+    setEmailFieldErr('')
+    sendInvitation.mutate(
+      { email: email.trim() },
+      {
+        onSuccess: () => {
+          setInviteOpen(false)
+          setEmail('')
+          setError('')
+          setTried(false)
+          setFlash(`Undangan terkirim ke ${email.trim()}.`)
+        },
+        onError: (err) => {
+          const fallback = 'Undangan gagal dikirim. Coba lagi.'
+          if (fieldForErrorCode(apiCode(err)) === 'email') {
+            setTried(true)
+            setEmailFieldErr(apiMessage(err, fallback))
+            emailRef.current?.focus()
+          } else {
+            setError(apiMessage(err, fallback))
+          }
+        },
+      },
+    )
+  }
+
+  return (
+    <section aria-labelledby="fa-h" className="pf-card">
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+        <span aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 10, background: '#eef0f1', display: 'grid', placeItems: 'center', flex: 'none' }}>
+          <Icon name="contacts" />
+        </span>
+        <div style={{ flex: 1, minWidth: 220 }}>
+          <h2 id="fa-h" style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Yang bisa memantau {firstName}</h2>
+          <span style={{ fontSize: 12, color: '#6c6e70' }}>
+            Ayah dan ibu masuk dengan akun masing-masing, punya hak yang sama, dan bisa memantau semua anak. Tagihan dan kuitansi dikirim ke keduanya.
+          </span>
+        </div>
+        {data.can_invite && (
+          <button type="button" className="pf-btn-dark" onClick={toggleInvite} aria-expanded={inviteOpen}>
+            {inviteOpen ? 'Tutup' : '＋ Undang orang tua'}
+          </button>
+        )}
+      </div>
+
+      {inviteOpen && data.needs_relation && (
+        <form onSubmit={saveRelation} style={{ border: '1.5px solid #d8452a', borderRadius: 14, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <span style={{ fontSize: 13 }}>Sebelum mengundang, pilih hubungan Anda dengan anak:</span>
+          <div role="radiogroup" aria-label="Hubungan dengan anak" style={{ display: 'flex', gap: 6 }}>
+            {(['Ayah', 'Ibu'] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                role="radio"
+                aria-checked={relationPick === r}
+                onClick={() => setRelationPick(r)}
+                style={{ flex: 1, minHeight: 44, borderRadius: 12, border: `1.5px solid ${relationPick === r ? '#1b1c1e' : '#dcdddd'}`, background: relationPick === r ? '#1b1c1e' : '#ffffff', color: relationPick === r ? '#ffffff' : '#1b1c1e', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600 }}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+          {error && <span role="alert" style={{ fontSize: 12, color: '#b53a22' }}>{error}</span>}
+          <button type="submit" className="pf-btn-dark" style={{ alignSelf: 'flex-start' }} disabled={patchRelation.isPending}>
+            Lanjut
+          </button>
+        </form>
+      )}
+
+      {inviteOpen && !data.needs_relation && (
+        <form onSubmit={submitInvite} style={{ border: '1.5px solid #d8452a', borderRadius: 14, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10, fontSize: 12 }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, color: '#4a4c4e' }}>
+              Email
+              <input
+                id="fa-invite-email"
+                ref={emailRef}
+                type="email"
+                className="pf-fld"
+                value={email}
+                onChange={(e) => { setEmail(e.target.value); setEmailFieldErr('') }}
+                placeholder="nama@email.com"
+                aria-invalid={!!emailErrShown}
+                aria-describedby={emailErrShown ? 'fa-invite-email-error' : undefined}
+                style={{ borderColor: emailErrShown ? '#c0402a' : undefined }}
+              />
+              <span id="fa-invite-email-error" style={{ fontSize: 11, color: '#b53a22' }} aria-live="polite">{emailErrShown}</span>
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, color: '#4a4c4e' }}>
+              Hubungan dengan anak
+              <input className="pf-fld" readOnly value={data.invite_relation ?? ''} style={{ background: '#f4f4f4', color: '#4a4c4e' }} />
+            </label>
+          </div>
+          {error && <span role="alert" style={{ fontSize: 12, color: '#b53a22' }}>{error}</span>}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+            <button type="submit" className="pf-btn-dark" disabled={sendInvitation.isPending}>Kirim undangan</button>
+            <span style={{ fontSize: 11, color: '#6c6e70' }}>Undangan hanya dikirim lewat email.</span>
+          </div>
+        </form>
+      )}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {data.members.map((m) => (
+          <div key={m.user_id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, border: '1px solid #e2e3e3', borderRadius: 14, padding: '12px 14px', background: m.is_me ? '#fafafa' : '#ffffff' }}>
+            <span style={{ width: 38, height: 38, flex: 'none', borderRadius: '50%', background: '#1b1c1e', color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 600 }}>
+              {initialsOf(m.name)}
+            </span>
+            <div style={{ flex: 1, minWidth: 200, display: 'flex', flexDirection: 'column', gap: 3 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                <span style={{ fontSize: 14, fontWeight: 600 }}>{m.name}{m.is_me ? ' (Anda)' : ''}</span>
+                <RelationLabel relation={m.relation} />
+                <span className="pf-mono" style={{ fontSize: 9.5, padding: '3px 6px', borderRadius: 5, background: '#1b1c1e', color: '#ffffff' }}>ORANG TUA · AKSES PENUH</span>
+                <span className="pf-mono" style={{ fontSize: 9.5, padding: '3px 6px', borderRadius: 5, background: '#e8f5ee', color: '#1f7d52' }}>AKTIF</span>
+                {m.is_owner && ownerIsEmergencyContact && (
+                  <span className="pf-mono" style={{ fontSize: 9.5, letterSpacing: '0.04em', padding: '3px 6px', borderRadius: 5, background: '#eef0f1', color: '#4a4c4e' }}>
+                    KONTAK DARURAT 1
+                  </span>
+                )}
+              </div>
+              <span style={{ fontSize: 12, color: '#6c6e70' }}>{m.email}</span>
+              {m.phone && <span className="pf-mono" style={{ fontSize: 12 }}>{formatPhoneDisplay(m.phone)}</span>}
+            </div>
+          </div>
+        ))}
+        {data.invitation && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, border: '1px solid #e2e3e3', borderRadius: 14, padding: '12px 14px', background: '#ffffff' }}>
+            <span aria-hidden="true" style={{ width: 38, height: 38, flex: 'none', borderRadius: '50%', background: '#7d7f81', display: 'grid', placeItems: 'center' }}>
+              <Icon name="mail" stroke="#ffffff" />
+            </span>
+            <div style={{ flex: 1, minWidth: 200, display: 'flex', flexDirection: 'column', gap: 3 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+                <span style={{ fontSize: 14, fontWeight: 600 }}>{data.invitation.email}</span>
+                <span style={{ fontSize: 12, color: '#4a4c4e' }}>{FAMILY_RELATION_LABEL[data.invitation.relation] ?? data.invitation.relation}</span>
+                <span className="pf-mono" style={{ fontSize: 9.5, padding: '3px 6px', borderRadius: 5, background: '#fff3df', color: '#8a5a00' }}>UNDANGAN MENUNGGU</span>
+              </div>
+              <span style={{ fontSize: 12, color: '#6c6e70' }}>Diundang {data.invitation.invited_by_name} · berlaku s/d {dateShortWIB(data.invitation.expires_at)}</span>
+            </div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                type="button"
+                className="pf-btn-ghost"
+                disabled={resendInvitation.isPending}
+                onClick={() =>
+                  resendInvitation.mutate(data.invitation!.id, {
+                    onSuccess: () => setFlash(`Undangan untuk ${data.invitation!.email} dikirim ulang.`),
+                    onError: (err) => setFlash(apiMessage(err, 'Gagal mengirim ulang undangan.')),
+                  })
+                }
+              >
+                Kirim ulang
+              </button>
+              {confirmCancel ? (
+                <>
+                  <span style={{ fontSize: 12, color: '#6c6e70', alignSelf: 'center' }}>Yakin batalkan?</span>
+                  <button
+                    type="button"
+                    className="pf-btn-ghost"
+                    style={{ color: '#b53a22' }}
+                    onClick={() =>
+                      cancelInvitation.mutate(data.invitation!.id, {
+                        onSettled: () => setConfirmCancel(false),
+                        onSuccess: () => setFlash('Undangan dibatalkan.'),
+                      })
+                    }
+                  >
+                    Ya, batalkan
+                  </button>
+                  <button type="button" className="pf-btn-ghost" onClick={() => setConfirmCancel(false)}>Batal</button>
+                </>
+              ) : (
+                <button type="button" className="pf-btn-ghost" style={{ color: '#b53a22' }} onClick={() => setConfirmCancel(true)}>
+                  Batalkan
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+      <div style={{ fontSize: 12, lineHeight: 1.5, color: '#6c6e70', background: '#f7f7f7', borderRadius: 10, padding: '10px 12px' }}>
+        Akses ayah atau ibu tidak bisa dicabut dari aplikasi oleh orang tua lainnya. Bila ada perubahan hak asuh, hubungi admin Allstar dengan dokumen pendukung.
+      </div>
+      {flash && (
+        <div ref={flashRef} tabIndex={-1} role="status" style={{ fontSize: 12, background: '#e8f5ee', color: '#1f7d52', borderRadius: 10, padding: '10px 12px' }}>
+          {flash}
+        </div>
+      )}
+    </section>
+  )
+}
+
 function KeluargaAkses({ detail, athleteId }: { detail: FamilyAthleteDetail; athleteId: string }) {
   const [formOpen, setFormOpen] = useState<'new' | string | null>(null)
   const deleteMutation = useDeleteContact(athleteId)
@@ -603,28 +864,7 @@ function KeluargaAkses({ detail, athleteId }: { detail: FamilyAthleteDetail; ath
 
   return (
     <>
-      <section aria-labelledby="pf-ah" className="pf-card">
-        <h2 id="pf-ah" style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Akun utama</h2>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, border: '1px solid #e2e3e3', borderRadius: 14, padding: '12px 14px', background: '#fafafa' }}>
-          <span style={{ width: 38, height: 38, flex: 'none', borderRadius: '50%', background: '#1b1c1e', color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 600 }}>
-            {initialsOf(detail.account_holder.name)}
-          </span>
-          <div style={{ flex: 1, minWidth: 200, display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 14, fontWeight: 600 }}>{detail.account_holder.name}</span>
-              <span style={{ fontSize: 12, color: '#4a4c4e' }}>{detail.account_holder.relation}</span>
-              <span className="pf-mono" style={{ fontSize: 9.5, padding: '3px 6px', borderRadius: 5, background: '#1b1c1e', color: '#ffffff' }}>AKUN UTAMA</span>
-              {detail.account_holder.is_emergency_contact && (
-                <span className="pf-mono" style={{ fontSize: 9.5, letterSpacing: '0.04em', padding: '3px 6px', borderRadius: 5, background: '#eef0f1', color: '#4a4c4e' }}>
-                  KONTAK DARURAT 1
-                </span>
-              )}
-            </div>
-            <span className="pf-mono" style={{ fontSize: 12 }}>{formatPhoneDisplay(detail.account_holder.phone)}</span>
-            <span style={{ fontSize: 12, color: '#6c6e70' }}>{detail.account_holder.email}</span>
-          </div>
-        </div>
-      </section>
+      <FamilyAccess firstName={detail.first_name} ownerIsEmergencyContact={detail.account_holder.is_emergency_contact} />
 
       <section aria-labelledby="pf-kd" className="pf-card">
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
