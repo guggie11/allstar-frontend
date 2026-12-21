@@ -11,12 +11,14 @@
  * undangan ini — lihat kontrak keluarga-akses.md §Larangan. Hanya "Buat
  * akun" (email+kata sandi) dan "Masuk" yang tersedia di halaman ini.
  */
-import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 import { Loader2 } from 'lucide-react'
+import { useAuthStore } from '@/features/auth/store'
+import { useLogout } from '@/features/auth/queries'
 import { useAcceptLogin, useAcceptNew, useInvitationLookup } from '@/features/invitation/queries'
-import { isPhone, passwordError } from '@/features/registration/validation'
+import { fieldForErrorCode, focusFirstError, isPhone, passwordError } from '@/features/registration/validation'
 import type { ApiErrorBody } from '@/shared/api/types'
 import './terima-undangan.css'
 
@@ -28,10 +30,21 @@ function apiMessage(err: unknown, fallback: string): string {
   return fallback
 }
 
+function apiCode(err: unknown): string | undefined {
+  if (axios.isAxiosError(err)) {
+    const body = err.response?.data as ApiErrorBody | undefined
+    return body?.error?.code
+  }
+  return undefined
+}
+
 export function TerimaUndanganPage() {
+  const navigate = useNavigate()
   const [params] = useSearchParams()
   const token = params.get('token')
   const lookup = useInvitationLookup(token)
+  const currentUser = useAuthStore((s) => s.user)
+  const logout = useLogout()
 
   const [mode, setMode] = useState<'new' | 'login'>('new')
   const [name, setName] = useState('')
@@ -39,18 +52,27 @@ export function TerimaUndanganPage() {
   const [password, setPassword] = useState('')
   const [terms, setTerms] = useState(false)
   const [loginPassword, setLoginPassword] = useState('')
-  const [error, setError] = useState('')
+  const [tried, setTried] = useState(false)
+  const [generalError, setGeneralError] = useState('')
+  const [fieldErr, setFieldErr] = useState<{ phone?: string; password?: string }>({})
   const [done, setDone] = useState<string | null>(null)
+
+  const nameRef = useRef<HTMLInputElement>(null)
+  const phoneRef = useRef<HTMLInputElement>(null)
+  const pwRef = useRef<HTMLInputElement>(null)
+  const loginPwRef = useRef<HTMLInputElement>(null)
 
   const acceptNew = useAcceptNew()
   const acceptLogin = useAcceptLogin()
 
-  if (!token) {
-    return <TidakBerlaku />
-  }
-
+  // Berhasil diterima: layar sukses tidak lagi bergantung pada token di URL,
+  // jadi cek ini lebih dulu — token boleh sudah dibersihkan dari alamat.
   if (done) {
     return <Berhasil firstName={done} />
+  }
+
+  if (!token) {
+    return <TidakBerlaku />
   }
 
   if (lookup.isLoading) {
@@ -70,27 +92,41 @@ export function TerimaUndanganPage() {
 
   const inv = lookup.data
 
+  const nameErr = name.trim().length < 3 ? 'Isi nama lengkap.' : ''
+  const phoneErr = !isPhone(phone) ? 'Nomor handphone belum benar.' : ''
+  const pwErr = passwordError(password)
+  const termsErr = !terms ? 'Setujui Ketentuan layanan dan Kebijakan privasi untuk melanjutkan.' : ''
+
   function submitNew(e: React.FormEvent) {
     e.preventDefault()
-    if (name.trim().length < 3 || !isPhone(phone)) {
-      setError('Isi nama dan nomor handphone yang benar.')
+    if (nameErr || phoneErr || pwErr || termsErr) {
+      setTried(true)
+      focusFirstError([
+        { err: nameErr, ref: nameRef },
+        { err: phoneErr, ref: phoneRef },
+        { err: pwErr, ref: pwRef },
+      ])
       return
     }
-    const pwErr = passwordError(password)
-    if (pwErr) {
-      setError(pwErr)
-      return
-    }
-    if (!terms) {
-      setError('Setujui Ketentuan layanan dan Kebijakan privasi untuk melanjutkan.')
-      return
-    }
-    setError('')
+    setGeneralError('')
+    setFieldErr({})
     acceptNew.mutate(
       { token: token!, name: name.trim(), phone: phone.trim(), password, terms: true },
       {
-        onSuccess: (data) => setDone(data.user.name.split(' ')[0]),
-        onError: (err) => setError(apiMessage(err, 'Pembuatan akun gagal. Coba lagi.')),
+        onSuccess: (data) => {
+          setDone(data.user.name.split(' ')[0])
+          navigate('/terima-undangan', { replace: true })
+        },
+        onError: (err) => {
+          const fallback = 'Pembuatan akun gagal. Coba lagi.'
+          const field = fieldForErrorCode(apiCode(err))
+          if (field === 'password') {
+            setFieldErr({ password: apiMessage(err, fallback) })
+            pwRef.current?.focus()
+          } else {
+            setGeneralError(apiMessage(err, fallback))
+          }
+        },
       },
     )
   }
@@ -98,15 +134,29 @@ export function TerimaUndanganPage() {
   function submitLogin(e: React.FormEvent) {
     e.preventDefault()
     if (loginPassword.length < 1) {
-      setError('Masukkan kata sandi akun Anda.')
+      setTried(true)
+      loginPwRef.current?.focus()
       return
     }
-    setError('')
+    setGeneralError('')
+    setFieldErr({})
     acceptLogin.mutate(
       { token: token!, email: inv.email, password: loginPassword },
       {
-        onSuccess: (data) => setDone(data.user.name.split(' ')[0]),
-        onError: (err) => setError(apiMessage(err, 'Masuk gagal. Coba lagi.')),
+        onSuccess: (data) => {
+          setDone(data.user.name.split(' ')[0])
+          navigate('/terima-undangan', { replace: true })
+        },
+        onError: (err) => {
+          const fallback = 'Masuk gagal. Coba lagi.'
+          const field = fieldForErrorCode(apiCode(err))
+          if (field === 'password') {
+            setFieldErr({ password: apiMessage(err, fallback) })
+          } else {
+            setGeneralError(apiMessage(err, fallback))
+          }
+          loginPwRef.current?.focus()
+        },
       },
     )
   }
@@ -129,68 +179,140 @@ export function TerimaUndanganPage() {
           <li>Akses orang tua hanya bisa dicabut lewat admin Allstar.</li>
         </ul>
 
-        {mode === 'new' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Buat akun untuk menerima</h2>
-            <form onSubmit={submitNew} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <label className="ti-lbl" htmlFor="ti-name">
-                Nama lengkap
-                <input id="ti-name" className="ti-fld" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-              </label>
-              <label className="ti-lbl">
-                Email
-                <input className="ti-fld" value={inv.email} readOnly />
-                <span className="ti-hint">Mengikuti email undangan, sudah terverifikasi lewat tautan ini.</span>
-              </label>
-              <label className="ti-lbl" htmlFor="ti-phone">
-                Nomor handphone
-                <input id="ti-phone" className="ti-fld" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08xx xxxx xxxx" autoComplete="tel" />
-                <span className="ti-hint">Untuk dihubungi admin dan coach. Tanpa kode SMS.</span>
-              </label>
-              <label className="ti-lbl" htmlFor="ti-pw">
-                Kata sandi
-                <input id="ti-pw" className="ti-fld" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Minimal 8 karakter" autoComplete="new-password" />
-              </label>
-              <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13, lineHeight: 1.5, color: '#4a4c4e', cursor: 'pointer' }}>
-                <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} style={{ width: 18, height: 18, marginTop: 1, accentColor: '#1b1c1e' }} />
-                <span>
-                  Saya menyetujui{' '}
-                  <a href="https://allstarinlineskate.com/terms-of-service" target="_blank" rel="noreferrer" style={{ color: '#1b1c1e' }}>Ketentuan layanan</a>{' '}
-                  dan{' '}
-                  <a href="https://allstarinlineskate.com/privacy-policy" target="_blank" rel="noreferrer" style={{ color: '#1b1c1e' }}>Kebijakan privasi</a>, termasuk pengelolaan data anak.
-                </span>
-              </label>
-              {error && <span role="alert" style={{ fontSize: 13, color: '#b53a22' }}>{error}</span>}
-              <button type="submit" disabled={acceptNew.isPending} style={{ minHeight: 50, borderRadius: 12, border: 0, background: '#d8452a', color: '#ffffff', cursor: 'pointer', fontFamily: 'inherit', fontSize: 15, fontWeight: 600 }}>
-                Buat akun & terima undangan
-              </button>
-              <button type="button" onClick={() => { setMode('login'); setError('') }} style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, color: '#4a4c4e', textDecoration: 'underline' }}>
-                Sudah punya akun Allstar dengan email ini? Masuk
-              </button>
-            </form>
+        {currentUser ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, border: '1px solid #e2e3e3', borderRadius: 14, padding: 14 }}>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>
+              Anda sedang masuk sebagai <b style={{ fontWeight: 600 }}>{currentUser.name}</b> ({currentUser.email}). Keluar dulu untuk menerima undangan ini.
+            </p>
+            <button
+              type="button"
+              disabled={logout.isPending}
+              onClick={() => logout.mutate()}
+              style={{ alignSelf: 'flex-start', minHeight: 46, padding: '0 18px', borderRadius: 12, border: 0, background: '#1b1c1e', color: '#ffffff', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600 }}
+            >
+              Keluar
+            </button>
           </div>
-        )}
+        ) : (
+          <>
+            {mode === 'new' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Buat akun untuk menerima</h2>
+                <form onSubmit={submitNew} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <label className="ti-lbl" htmlFor="ti-name">
+                    Nama lengkap
+                    <input
+                      id="ti-name"
+                      ref={nameRef}
+                      className="ti-fld"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      autoComplete="name"
+                      aria-invalid={tried && !!nameErr}
+                      aria-describedby={tried && nameErr ? 'ti-name-error' : undefined}
+                      style={{ borderColor: tried && nameErr ? '#c0402a' : undefined }}
+                    />
+                    <span id="ti-name-error" className="ti-hint" style={{ color: '#b53a22' }} aria-live="polite">
+                      {tried ? nameErr : ''}
+                    </span>
+                  </label>
+                  <label className="ti-lbl">
+                    Email
+                    <input className="ti-fld" value={inv.email} readOnly />
+                    <span className="ti-hint">Mengikuti email undangan, sudah terverifikasi lewat tautan ini.</span>
+                  </label>
+                  <label className="ti-lbl" htmlFor="ti-phone">
+                    Nomor handphone
+                    <input
+                      id="ti-phone"
+                      ref={phoneRef}
+                      className="ti-fld"
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="08xx xxxx xxxx"
+                      autoComplete="tel"
+                      aria-invalid={tried && !!phoneErr}
+                      aria-describedby={tried && phoneErr ? 'ti-phone-error' : undefined}
+                      style={{ borderColor: tried && phoneErr ? '#c0402a' : undefined }}
+                    />
+                    <span className="ti-hint">Untuk dihubungi admin dan coach. Tanpa kode SMS.</span>
+                    <span id="ti-phone-error" className="ti-hint" style={{ color: '#b53a22' }} aria-live="polite">{tried ? phoneErr : ''}</span>
+                  </label>
+                  <label className="ti-lbl" htmlFor="ti-pw">
+                    Kata sandi
+                    <input
+                      id="ti-pw"
+                      ref={pwRef}
+                      className="ti-fld"
+                      type="password"
+                      value={password}
+                      onChange={(e) => { setPassword(e.target.value); setFieldErr((f) => ({ ...f, password: undefined })) }}
+                      placeholder="Minimal 8 karakter"
+                      autoComplete="new-password"
+                      aria-invalid={(tried && !!pwErr) || !!fieldErr.password}
+                      aria-describedby={(tried && pwErr) || fieldErr.password ? 'ti-pw-error' : undefined}
+                      style={{ borderColor: (tried && pwErr) || fieldErr.password ? '#c0402a' : undefined }}
+                    />
+                    <span id="ti-pw-error" className="ti-hint" style={{ color: '#b53a22' }} aria-live="polite">{fieldErr.password || (tried ? pwErr : '')}</span>
+                  </label>
+                  <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13, lineHeight: 1.5, color: '#4a4c4e', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} style={{ width: 18, height: 18, marginTop: 1, accentColor: '#1b1c1e' }} />
+                    <span>
+                      Saya menyetujui{' '}
+                      <a href="https://allstarinlineskate.com/terms-of-service" target="_blank" rel="noreferrer" style={{ color: '#1b1c1e' }}>Ketentuan layanan</a>{' '}
+                      dan{' '}
+                      <a href="https://allstarinlineskate.com/privacy-policy" target="_blank" rel="noreferrer" style={{ color: '#1b1c1e' }}>Kebijakan privasi</a>, termasuk pengelolaan data anak.
+                    </span>
+                  </label>
+                  {generalError && <span role="alert" style={{ fontSize: 13, color: '#b53a22' }}>{generalError}</span>}
+                  {tried && termsErr && !generalError && <span role="alert" style={{ fontSize: 13, color: '#b53a22' }}>{termsErr}</span>}
+                  <button type="submit" disabled={acceptNew.isPending} style={{ minHeight: 50, borderRadius: 12, border: 0, background: '#d8452a', color: '#ffffff', cursor: 'pointer', fontFamily: 'inherit', fontSize: 15, fontWeight: 600 }}>
+                    Buat akun & terima undangan
+                  </button>
+                  <button type="button" onClick={() => { setMode('login'); setGeneralError(''); setFieldErr({}) }} style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, color: '#4a4c4e', textDecoration: 'underline' }}>
+                    Sudah punya akun Allstar dengan email ini? Masuk
+                  </button>
+                </form>
+              </div>
+            )}
 
-        {mode === 'login' && (
-          <form onSubmit={submitLogin} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Masuk untuk menerima</h2>
-            <label className="ti-lbl">
-              Email
-              <input className="ti-fld" value={inv.email} readOnly />
-            </label>
-            <label className="ti-lbl" htmlFor="ti-login-pw">
-              Kata sandi
-              <input id="ti-login-pw" className="ti-fld" type="password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} autoComplete="current-password" />
-              <a href="/forgot-password" className="ti-hint" style={{ color: '#4a4c4e' }}>Lupa kata sandi? Atur ulang lewat email.</a>
-            </label>
-            {error && <span role="alert" style={{ fontSize: 13, color: '#b53a22' }}>{error}</span>}
-            <button type="submit" disabled={acceptLogin.isPending} style={{ minHeight: 50, borderRadius: 12, border: 0, background: '#d8452a', color: '#ffffff', cursor: 'pointer', fontFamily: 'inherit', fontSize: 15, fontWeight: 600 }}>
-              Masuk & terima undangan
-            </button>
-            <button type="button" onClick={() => { setMode('new'); setError('') }} style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, color: '#4a4c4e', textDecoration: 'underline' }}>
-              Belum punya akun? Buat akun
-            </button>
-          </form>
+            {mode === 'login' && (
+              <form onSubmit={submitLogin} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Masuk untuk menerima</h2>
+                <label className="ti-lbl">
+                  Email
+                  <input className="ti-fld" value={inv.email} readOnly />
+                </label>
+                <label className="ti-lbl" htmlFor="ti-login-pw">
+                  Kata sandi
+                  <input
+                    id="ti-login-pw"
+                    ref={loginPwRef}
+                    className="ti-fld"
+                    type="password"
+                    value={loginPassword}
+                    onChange={(e) => { setLoginPassword(e.target.value); setFieldErr((f) => ({ ...f, password: undefined })) }}
+                    autoComplete="current-password"
+                    aria-invalid={(tried && loginPassword.length < 1) || !!fieldErr.password}
+                    aria-describedby={(tried && loginPassword.length < 1) || fieldErr.password ? 'ti-login-pw-error' : undefined}
+                    style={{ borderColor: (tried && loginPassword.length < 1) || fieldErr.password ? '#c0402a' : undefined }}
+                  />
+                  <a href="/forgot-password" className="ti-hint" style={{ color: '#4a4c4e' }}>Lupa kata sandi? Atur ulang lewat email.</a>
+                  <span id="ti-login-pw-error" className="ti-hint" style={{ color: '#b53a22' }} aria-live="polite">
+                    {fieldErr.password || (tried && loginPassword.length < 1 ? 'Masukkan kata sandi akun Anda.' : '')}
+                  </span>
+                </label>
+                {generalError && <span role="alert" style={{ fontSize: 13, color: '#b53a22' }}>{generalError}</span>}
+                <button type="submit" disabled={acceptLogin.isPending} style={{ minHeight: 50, borderRadius: 12, border: 0, background: '#d8452a', color: '#ffffff', cursor: 'pointer', fontFamily: 'inherit', fontSize: 15, fontWeight: 600 }}>
+                  Masuk & terima undangan
+                </button>
+                <button type="button" onClick={() => { setMode('new'); setGeneralError(''); setFieldErr({}) }} style={{ border: 0, background: 'transparent', padding: 0, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, color: '#4a4c4e', textDecoration: 'underline' }}>
+                  Belum punya akun? Buat akun
+                </button>
+              </form>
+            )}
+          </>
         )}
       </main>
     </div>

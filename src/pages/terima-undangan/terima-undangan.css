@@ -11,6 +11,10 @@
   padding: 24px 32px 32px;
   display: flex;
   justify-content: center;
+  /* Tanpa ini, .ti-card (flex item) memakai align-items default "stretch"
+     dan membentang ke tinggi penuh .ti (min-height:100vh) — menyisakan
+     ruang kosong besar di bawah elemen terakhir kartu. */
+  align-items: flex-start;
 }
 .ti a { color: inherit; }
 .ti a:focus-visible,
