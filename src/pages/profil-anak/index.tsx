@@ -913,6 +913,7 @@ function ContentSkeleton() {
 function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <div
+      role="alert"
       className="pf-card"
       style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, maxWidth: 420 }}
     >

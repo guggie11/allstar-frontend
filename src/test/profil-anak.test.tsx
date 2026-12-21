@@ -590,8 +590,35 @@ describe('GET /family/athletes gagal — tidak boleh diam di kerangka selamanya'
     const user = userEvent.setup()
     renderPage()
     expect(await screen.findByText('Server lagi bermasalah.')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Gagal memuat')
     expect(screen.queryByText('HALAMAN DAFTAR')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Coba lagi' }))
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+  })
+
+  it('"Coba lagi" langsung berganti kerangka (tidak bisa diklik ganda selama memuat ulang)', async () => {
+    let attempt = 0
+    let release: () => void = () => {}
+    const held = new Promise<void>((r) => {
+      release = r
+    })
+    server.use(
+      http.get(`${BASE}/athletes`, async () => {
+        attempt += 1
+        if (attempt === 1) {
+          return HttpResponse.json({ error: { code: 'SERVER_ERROR', message: 'Server lagi bermasalah.', details: [], request_id: 'x' } }, { status: 500 })
+        }
+        await held
+        return HttpResponse.json({ data: athletesList, message: 'OK' })
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Server lagi bermasalah.')
+    await user.click(screen.getByRole('button', { name: 'Coba lagi' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Coba lagi' })).not.toBeInTheDocument())
+    expect(attempt).toBe(2)
+    release()
     await screen.findByRole('heading', { name: 'Profil Medina' })
   })
 })
