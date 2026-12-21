@@ -3,7 +3,7 @@ import { apiClient } from '@/shared/api/client'
 import { useAuthStore } from '@/features/auth/store'
 import { toAuthUser } from '@/features/auth/usePermission'
 import type { ApiSuccess, TokenData } from '@/shared/api/types'
-import type { AcceptGooglePayload, AcceptLoginPayload, AcceptNewPayload, InvitationLookup } from './types'
+import type { AcceptLoginPayload, AcceptNewPayload, InvitationLookup } from './types'
 
 // Sama dengan pola registration/queries completeAuth: respons terima
 // undangan sama bentuknya dengan TokenResponse pendaftaran akun.
@@ -45,18 +45,6 @@ export function useAcceptLogin() {
   return useMutation({
     mutationFn: async (payload: AcceptLoginPayload) => {
       const res = await apiClient.post<ApiSuccess<TokenData>>('/family/invitations/accept/login', payload)
-      return res.data.data
-    },
-    onSuccess: completeAuth,
-  })
-}
-
-// POST /family/invitations/accept/google — memakai tiket Google (cookie
-// allstar_signup) yang sama dengan alur Google pendaftaran biasa.
-export function useAcceptGoogle() {
-  return useMutation({
-    mutationFn: async (payload: AcceptGooglePayload) => {
-      const res = await apiClient.post<ApiSuccess<TokenData>>('/family/invitations/accept/google', payload)
       return res.data.data
     },
     onSuccess: completeAuth,

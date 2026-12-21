@@ -41,6 +41,7 @@ for (const w of WIDTHS) {
       await page.goto('/terima-undangan?token=abc')
       await expect(page.getByText(/Hendra Qurani \(Ayah\)/)).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Buat akun untuk menerima' })).toBeVisible()
+      await expect(page.getByRole('button', { name: /Google/ })).toHaveCount(0)
       await noOverflow(page)
     })
 

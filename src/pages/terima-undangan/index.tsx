@@ -1,15 +1,21 @@
 /**
  * Terima undangan (publik, tanpa login) — desain v6 papan 2.3. Kontrak:
  * GET /family/invitations/lookup?token= lalu salah satu dari
- * accept/{new,login,google}. "used" dan "invalid" tampil sebagai SATU layar
+ * accept/{new,login}. "used" dan "invalid" tampil sebagai SATU layar
  * "Undangan tidak berlaku" (kontrak §Larangan: jangan beri petunjuk mana
  * yang terjadi — tidak membocorkan status undangan ke penyerang).
+ *
+ * PENYIMPANGAN DISENGAJA: tombol "Lanjut dengan Google" TIDAK dibuat.
+ * Backend menghentikan endpoint accept/google karena cookie tiket Google
+ * (allstar_signup) di-scope ke path pendaftaran biasa, bukan ke alur
+ * undangan ini — lihat kontrak keluarga-akses.md §Larangan. Hanya "Buat
+ * akun" (email+kata sandi) dan "Masuk" yang tersedia di halaman ini.
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 import { Loader2 } from 'lucide-react'
-import { useAcceptGoogle, useAcceptLogin, useAcceptNew, useInvitationLookup } from '@/features/invitation/queries'
+import { useAcceptLogin, useAcceptNew, useInvitationLookup } from '@/features/invitation/queries'
 import { isPhone, passwordError } from '@/features/registration/validation'
 import type { ApiErrorBody } from '@/shared/api/types'
 import './terima-undangan.css'
@@ -22,21 +28,9 @@ function apiMessage(err: unknown, fallback: string): string {
   return fallback
 }
 
-function GoogleMark() {
-  return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
-      <path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h5.9c-.3 1.4-1 2.5-2.2 3.3v2.7h3.6c2-1.9 3.2-4.7 3.2-8z" />
-      <path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8C3.9 20.6 7.7 23 12 23z" />
-      <path fill="#FBBC05" d="M5.8 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V7H2.1C1.4 8.5 1 10.2 1 12s.4 3.5 1.1 5l3.7-2.8z" />
-      <path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2C17.5 2.1 15 1 12 1 7.7 1 3.9 3.4 2.1 7l3.7 2.8c.9-2.6 3.3-4.4 6.2-4.4z" />
-    </svg>
-  )
-}
-
 export function TerimaUndanganPage() {
   const [params] = useSearchParams()
   const token = params.get('token')
-  const viaGoogle = params.get('google') === '1'
   const lookup = useInvitationLookup(token)
 
   const [mode, setMode] = useState<'new' | 'login'>('new')
@@ -50,22 +44,6 @@ export function TerimaUndanganPage() {
 
   const acceptNew = useAcceptNew()
   const acceptLogin = useAcceptLogin()
-  const acceptGoogle = useAcceptGoogle()
-
-  // Kembali dari Google (ticket allstar_signup sudah tersimpan di cookie
-  // lewat alur Google yang sama dengan pendaftaran) — selesaikan otomatis.
-  useEffect(() => {
-    if (viaGoogle && token && !done && !acceptGoogle.isPending && !acceptGoogle.isError) {
-      acceptGoogle.mutate(
-        { token },
-        {
-          onSuccess: (data) => setDone(data.user.name.split(' ')[0]),
-          onError: (err) => setError(apiMessage(err, 'Masuk dengan Google gagal. Coba lagi.')),
-        },
-      )
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viaGoogle, token])
 
   if (!token) {
     return <TidakBerlaku />
@@ -75,7 +53,7 @@ export function TerimaUndanganPage() {
     return <Berhasil firstName={done} />
   }
 
-  if (lookup.isLoading || (viaGoogle && (acceptGoogle.isPending || (!acceptGoogle.isError && !done)))) {
+  if (lookup.isLoading) {
     return (
       <div className="ti">
         <main className="ti-card" style={{ alignItems: 'center', textAlign: 'center' }} role="status">
@@ -133,10 +111,6 @@ export function TerimaUndanganPage() {
     )
   }
 
-  function startGoogle() {
-    window.location.href = `/api/v1/auth/oauth/google?intent=invite_accept&token=${encodeURIComponent(token!)}`
-  }
-
   return (
     <div className="ti">
       <main className="ti-card">
@@ -158,18 +132,6 @@ export function TerimaUndanganPage() {
         {mode === 'new' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Buat akun untuk menerima</h2>
-            <button
-              type="button"
-              onClick={startGoogle}
-              style={{ minHeight: 48, borderRadius: 12, border: '1.5px solid #dcdddd', background: '#ffffff', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}
-            >
-              <GoogleMark /> Lanjut dengan Google
-            </button>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: '#6c6e70' }}>
-              <span style={{ flex: 1, height: 1, background: '#e2e3e3' }} />
-              atau isi data
-              <span style={{ flex: 1, height: 1, background: '#e2e3e3' }} />
-            </div>
             <form onSubmit={submitNew} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <label className="ti-lbl" htmlFor="ti-name">
                 Nama lengkap

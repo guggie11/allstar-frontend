@@ -80,6 +80,13 @@ describe('Terima undangan — valid: kartu undangan + pilihan Buat akun / Masuk'
     expect(screen.getByRole('heading', { name: 'Buat akun untuk menerima' })).toBeInTheDocument()
   })
 
+  it('tidak ada tombol Google atau pemisah "atau isi data" (backend tidak membangun accept/google)', async () => {
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    expect(screen.queryByRole('button', { name: /Google/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('atau isi data')).not.toBeInTheDocument()
+  })
+
   it('tanpa token → langsung layar tidak berlaku (tanpa memanggil lookup)', async () => {
     renderAt('/terima-undangan')
     expect(await screen.findByText('UNDANGAN TIDAK BERLAKU')).toBeInTheDocument()

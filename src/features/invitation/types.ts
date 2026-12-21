@@ -31,7 +31,3 @@ export interface AcceptLoginPayload {
   email: string
   password: string
 }
-
-export interface AcceptGooglePayload {
-  token: string
-}
