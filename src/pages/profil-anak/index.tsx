@@ -36,6 +36,7 @@ import {
   initialsOf,
   kidColorAt,
   monthYearWIB,
+  monthYearLongWIB,
   todayISOWIB,
   trimOrNull,
 } from '@/features/family/model'
@@ -499,12 +500,13 @@ const CONTACT_LABEL_TAG = (c: AthleteContact): string => {
 function ContactForm({
   athleteId,
   existing,
-  orderOneTaken,
+  takenOrders,
   onClose,
 }: {
   athleteId: string
   existing: AthleteContact | null
-  orderOneTaken: boolean
+  /** Urutan (1/2) yang sudah dipakai akun utama atau kontak LAIN — kontak ini sendiri (saat diubah) tetap boleh mempertahankan urutannya. */
+  takenOrders: Array<1 | 2>
   onClose: () => void
 }) {
   const [name, setName] = useState(existing?.name ?? '')
@@ -555,8 +557,8 @@ function ContactForm({
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>Kontak darurat ke
           <select className="pf-fld" value={order} onChange={(e) => setOrder(e.target.value)}>
             <option value="">Bukan kontak darurat</option>
-            {!orderOneTaken && <option value="1">1</option>}
-            <option value="2">2</option>
+            {(!takenOrders.includes(1) || existing?.emergency_order === 1) && <option value="1">1</option>}
+            {(!takenOrders.includes(2) || existing?.emergency_order === 2) && <option value="2">2</option>}
           </select>
         </label>
       </div>
@@ -580,6 +582,12 @@ function KeluargaAkses({ detail, athleteId }: { detail: FamilyAthleteDetail; ath
   const [formOpen, setFormOpen] = useState<'new' | string | null>(null)
   const deleteMutation = useDeleteContact(athleteId)
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  // Urutan sudah dipakai akun utama + SEMUA kontak (dikurangi urutan milik
+  // kontak yang sedang diubah sendiri, dilakukan di ContactForm itu sendiri).
+  const takenOrders: Array<1 | 2> = [
+    ...(detail.account_holder.is_emergency_contact ? ([1] as const) : []),
+    ...detail.contacts.map((c) => c.emergency_order).filter((o): o is 1 | 2 => o !== null),
+  ]
 
   return (
     <>
@@ -615,12 +623,12 @@ function KeluargaAkses({ detail, athleteId }: { detail: FamilyAthleteDetail; ath
         </div>
         {detail.contacts.length >= 6 && <span style={{ fontSize: 11, color: '#6c6e70' }}>Maksimal 6 kontak per anak.</span>}
         {formOpen === 'new' && (
-          <ContactForm athleteId={athleteId} existing={null} orderOneTaken={detail.account_holder.is_emergency_contact} onClose={() => setFormOpen(null)} />
+          <ContactForm athleteId={athleteId} existing={null} takenOrders={takenOrders} onClose={() => setFormOpen(null)} />
         )}
         {detail.contacts.map((c) => (
           <div key={c.id} style={{ border: '1px solid #e2e3e3', borderRadius: 14, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 4 }}>
             {formOpen === c.id ? (
-              <ContactForm athleteId={athleteId} existing={c} orderOneTaken={detail.account_holder.is_emergency_contact} onClose={() => setFormOpen(null)} />
+              <ContactForm athleteId={athleteId} existing={c} takenOrders={takenOrders} onClose={() => setFormOpen(null)} />
             ) : (
               <>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center' }}>
@@ -824,6 +832,9 @@ function HeaderCard({ detail, color }: { detail: FamilyAthleteDetail; color: str
   const levelFull = detail.level ?? 'Ditentukan setelah sesi coba'
   const levelShort = detail.level ?? 'Setelah sesi coba'
   const coach = detail.coach ?? '—'
+  const joinedFull = `Mendaftar ${monthYearLongWIB(detail.submitted_at)}`
+  const joinedShort = monthYearWIB(detail.submitted_at)
+  const nowrap: React.CSSProperties = { margin: 0, fontSize: 13, whiteSpace: 'nowrap' }
   return (
     <div className="pf-card" style={{ borderRadius: 20 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
@@ -831,12 +842,12 @@ function HeaderCard({ detail, color }: { detail: FamilyAthleteDetail; color: str
           {detail.initials}
         </span>
         <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px 18px', flex: 1 }}>
-          <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>No. pendaftaran</dt><dd className="pf-mono" style={{ margin: 0, fontSize: 13 }}>{detail.reg_no}</dd></div>
-          <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Level</dt><dd style={{ margin: 0, fontSize: 13, whiteSpace: 'nowrap' }} title={levelFull} aria-label={levelFull}>{levelShort}</dd></div>
-          <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Kelas</dt><dd style={{ margin: 0, fontSize: 13 }}>{detail.program.name}</dd></div>
-          <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Coach</dt><dd style={{ margin: 0, fontSize: 13 }}>{coach}</dd></div>
-          <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Bergabung</dt><dd style={{ margin: 0, fontSize: 13 }}>Mendaftar {monthYearWIB(detail.submitted_at)}</dd></div>
-          <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Usia</dt><dd style={{ margin: 0, fontSize: 13 }}>{detail.age} tahun</dd></div>
+          <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>No. pendaftaran</dt><dd className="pf-mono" style={nowrap}>{detail.reg_no}</dd></div>
+          <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Level</dt><dd style={nowrap} title={levelFull} aria-label={levelFull}>{levelShort}</dd></div>
+          <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Kelas</dt><dd style={nowrap}>{detail.program.name}</dd></div>
+          <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Coach</dt><dd style={nowrap}>{coach}</dd></div>
+          <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Bergabung</dt><dd style={nowrap} title={joinedFull} aria-label={joinedFull}>{joinedShort}</dd></div>
+          <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Usia</dt><dd style={nowrap}>{detail.age} tahun</dd></div>
         </dl>
       </div>
     </div>
@@ -919,6 +930,35 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
   const [tab, setTab] = useState(tabParam === 'keluarga' ? 'keluarga' : 'umum')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const isDrawer = useIsDrawer()
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+
+  // Jaga tab aktif selalu terlihat SEPENUHNYA di dalam strip (gulir
+  // horizontal saja — tidak pernah menggulir halaman secara vertikal), baik
+  // saat mount (mis. ?tab=keluarga, termasuk begitu kerangka/skeleton
+  // selesai dan tab sungguhan baru terpasang ke DOM) maupun saat ganti tab.
+  // Catatan: scrollIntoView({inline:'nearest'}) bawaan browser hanya
+  // menjamin SATU sisi elemen masuk ke area terlihat (bukan keduanya), jadi
+  // dihitung manual supaya sisi kiri & kanan tab sama-sama di dalam strip.
+  useEffect(() => {
+    const scrollActiveIntoView = () => {
+      const el = tabRefs.current[tab]
+      const strip = el?.parentElement
+      if (!el || !strip) return
+      const elRect = el.getBoundingClientRect()
+      const stripRect = strip.getBoundingClientRect()
+      if (elRect.left < stripRect.left) {
+        strip.scrollLeft -= stripRect.left - elRect.left
+      } else if (elRect.right > stripRect.right) {
+        strip.scrollLeft += elRect.right - stripRect.right
+      }
+    }
+    scrollActiveIntoView()
+    // Font kustom (Geist) bisa memuat belakangan dan menggeser lebar tab
+    // (FOUT) setelah pengukuran pertama — ukur ulang begitu font stabil.
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(scrollActiveIntoView)
+    }
+  }, [tab, detailQuery.isLoading])
 
   useEffect(() => {
     if (tabParam === 'keluarga') setTab('keluarga')
@@ -1003,6 +1043,9 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
             return (
               <button
                 key={t.key}
+                ref={(el) => {
+                  tabRefs.current[t.key] = el
+                }}
                 role="tab"
                 aria-selected={on}
                 className="pf-tab"

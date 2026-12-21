@@ -106,6 +106,36 @@ async function assertTouchTargets(page: Page, selectors: string[]) {
 
 const TAB_LABELS = ['Informasi umum', 'Sekolah', 'Kesehatan', 'Perlengkapan', 'Keluarga & akses', 'Riwayat cedera', 'Dokumen & izin', 'Galeri']
 
+/** Setiap nilai (dd) di kartu anak (HeaderCard) harus satu baris, tidak pecah ke 2 baris — terutama di 390. */
+async function assertHeaderCardValuesOneLine(page: Page) {
+  const values = page.locator('.pf-card').first().locator('dl > div > dd')
+  const count = await values.count()
+  expect(count, 'tidak ada nilai kartu anak ditemukan').toBeGreaterThan(0)
+  for (let i = 0; i < count; i++) {
+    const dd = values.nth(i)
+    const box = await dd.boundingBox()
+    expect(box, `nilai kartu anak[${i}] harus punya bounding box`).not.toBeNull()
+    if (!box) continue
+    const lineHeight = await dd.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
+    const text = await dd.textContent()
+    expect(box.height, `nilai kartu anak[${i}] "${text}" tinggi ${box.height}px (line-height ${lineHeight}px) — berarti pecah ke 2 baris`).toBeLessThanOrEqual(lineHeight + 2)
+  }
+}
+
+/** Tab aktif (role=tab[aria-selected=true]) harus sepenuhnya terlihat di DALAM kotak gulir strip tab (.pf-tablist), bukan tergulir keluar. */
+async function assertActiveTabVisibleInStrip(page: Page) {
+  const strip = page.getByRole('tablist', { name: 'Bagian profil' })
+  const activeTab = page.getByRole('tab', { selected: true })
+  const stripBox = await strip.boundingBox()
+  const tabBox = await activeTab.boundingBox()
+  expect(stripBox, 'strip tab harus punya bounding box').not.toBeNull()
+  expect(tabBox, 'tab aktif harus punya bounding box').not.toBeNull()
+  if (!stripBox || !tabBox) return
+  const tol = 1
+  expect(tabBox.x, 'tab aktif tergulir keluar di kiri strip').toBeGreaterThanOrEqual(stripBox.x - tol)
+  expect(tabBox.x + tabBox.width, 'tab aktif tergulir keluar di kanan strip').toBeLessThanOrEqual(stripBox.x + stripBox.width + tol)
+}
+
 for (const w of WIDTHS) {
   test.describe(`tata letak /profil-anak @ ${w.name}`, () => {
     test.use({ viewport: { width: w.width, height: w.height }, hasTouch: w.hasTouch, isMobile: w.isMobile })
@@ -203,6 +233,36 @@ for (const w of WIDTHS) {
       expect(rafaBg).not.toBe(medinaBg)
       await noOverflow(page)
     })
+
+    test(`setiap nilai kartu anak satu baris, tidak pecah ke 2 baris (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/profil-anak')
+      await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
+      await assertHeaderCardValuesOneLine(page)
+      await noOverflow(page)
+    })
+
+    test(`?tab=keluarga saat mount: tab aktif terlihat di dalam strip, bukan tergulir keluar (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      const scrollYBefore = await page.evaluate(() => window.scrollY)
+      await page.goto('/profil-anak?tab=keluarga')
+      await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
+      await expect(page.getByRole('tab', { name: 'Keluarga & akses' })).toHaveAttribute('aria-selected', 'true')
+      await assertActiveTabVisibleInStrip(page)
+      // Menggulir strip tab (horizontal) tidak boleh ikut menggulir halaman (vertikal).
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollYBefore)
+      await noOverflow(page)
+    })
+
+    test(`klik tab lain: tab aktif baru tetap terlihat di dalam strip (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/profil-anak')
+      await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
+      await page.getByRole('tab', { name: 'Galeri' }).click()
+      await expect(page.getByRole('tab', { name: 'Galeri' })).toHaveAttribute('aria-selected', 'true')
+      await assertActiveTabVisibleInStrip(page)
+      await noOverflow(page)
+    })
   })
 }
 
@@ -234,5 +294,27 @@ test.describe('Status memuat — kerangka (skeleton)', () => {
     await expect(page.locator('.pf-skel').first()).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
     await expect(page.locator('.pf-skel')).toHaveCount(0)
+  })
+})
+
+test.describe('Kontak darurat ke — urutan dipakai KONTAK LAIN (bukan akun utama)', () => {
+  test('urutan "1" tidak ditawarkan bila kontak lain (bukan akun utama) sudah memegangnya', async ({ page }) => {
+    await mockBackend(page)
+    await page.route('**/api/v1/family/athletes/medina', (route) =>
+      route.fulfill({
+        json: {
+          data: athleteDetail({
+            account_holder: { name: 'Hendra Qurani', relation: 'Ayah', phone: '081211114471', email: 'hendra@contoh.id', is_emergency_contact: false },
+            contacts: [{ id: 'c9', name: 'Nenek Ani', relation: 'Nenek', phone: '081700001111', can_pickup: true, emergency_order: 1, note: null }],
+          }),
+          message: 'OK',
+        },
+      }),
+    )
+    await page.goto('/profil-anak?tab=keluarga')
+    await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
+    await page.getByRole('button', { name: '＋ Tambah kontak' }).click()
+    const options = await page.getByLabel('Kontak darurat ke').locator('option').allInnerTexts()
+    expect(options).toEqual(['Bukan kontak darurat', '2'])
   })
 })

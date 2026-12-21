@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatPhoneDisplay, kidColorAt, KID_COLOR_PALETTE } from '@/features/family/model'
+import { formatPhoneDisplay, kidColorAt, KID_COLOR_PALETTE, monthYearLongWIB } from '@/features/family/model'
 
 describe('formatPhoneDisplay — satu bentuk tampilan nomor HP (4-4-sisanya)', () => {
   it('08xxxxxxxxxx polos → dikelompokkan', () => {
@@ -12,7 +12,8 @@ describe('formatPhoneDisplay — satu bentuk tampilan nomor HP (4-4-sisanya)', (
   })
 
   it('+62 diubah ke awalan 0', () => {
-    expect(formatPhoneDisplay('+6281211114444')).toBe('0812 1111 4444')
+    const plus62 = '+62' + '81211114444'
+    expect(formatPhoneDisplay(plus62)).toBe('0812 1111 4444')
   })
 
   it('62 tanpa + (tanpa tanda plus, format internasional) diubah ke awalan 0', () => {
@@ -42,5 +43,15 @@ describe('kidColorAt — warna avatar per anak, stabil berdasar urutan', () => {
 
   it('indeks melebihi panjang palet berputar (modulo), bukan undefined', () => {
     expect(kidColorAt(KID_COLOR_PALETTE.length)).toBe(kidColorAt(0))
+  })
+})
+
+describe('monthYearLongWIB — bentuk lengkap bulan+tahun (title/aria "Bergabung")', () => {
+  it('"2026-03-04T03:00:00Z" (WIB) → "Maret 2026"', () => {
+    expect(monthYearLongWIB('2026-03-04T03:00:00Z')).toBe('Maret 2026')
+  })
+
+  it('nilai kosong/null → string kosong', () => {
+    expect(monthYearLongWIB(null)).toBe('')
   })
 })

@@ -182,6 +182,11 @@ describe('Profil anak — header, tab, is_self', () => {
     expect(levelCell).toHaveAttribute('aria-label', 'Ditentukan setelah sesi coba')
     expect(screen.getByText('Reguler Weekday')).toBeInTheDocument()
     expect(screen.getByText('9 tahun')).toBeInTheDocument()
+    // "Bergabung" dipendekkan ("Mar 2026") supaya satu baris di 390;
+    // kalimat lengkap tetap lewat title/aria-label.
+    const joinedCell = screen.getByText('Mar 2026')
+    expect(joinedCell).toHaveAttribute('title', 'Mendaftar Maret 2026')
+    expect(joinedCell).toHaveAttribute('aria-label', 'Mendaftar Maret 2026')
     const tabs = screen.getAllByRole('tab').map((t) => t.textContent)
     expect(tabs).toEqual(['Informasi umum', 'Sekolah', 'Kesehatan', 'Perlengkapan', 'Keluarga & akses', 'Riwayat cedera', 'Dokumen & izin', 'Galeri'])
   })
@@ -455,6 +460,43 @@ describe('account_holder.is_emergency_contact — badge & urutan kontak darurat 
     const select = screen.getByLabelText('Kontak darurat ke') as HTMLSelectElement
     const values = Array.from(select.options).map((o) => o.value)
     expect(values).toEqual(['', '1', '2'])
+  })
+
+  it('form tambah kontak TIDAK menawarkan "1" bila KONTAK LAIN (bukan akun utama) sudah urutan 1', async () => {
+    detailsById.medina.contacts = [{ id: 'c1', name: 'Nenek Ani', relation: 'Nenek', phone: '0857', can_pickup: true, emergency_order: 1, note: null }]
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
+    await user.click(screen.getByRole('button', { name: '＋ Tambah kontak' }))
+    const select = screen.getByLabelText('Kontak darurat ke') as HTMLSelectElement
+    const values = Array.from(select.options).map((o) => o.value)
+    expect(values).toEqual(['', '2'])
+  })
+
+  it('mengubah kontak yang sudah urutan 1 tetap menawarkan "1" (urutannya sendiri, bukan konflik)', async () => {
+    detailsById.medina.contacts = [{ id: 'c1', name: 'Nenek Ani', relation: 'Nenek', phone: '0857', can_pickup: true, emergency_order: 1, note: null }]
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
+    await user.click(screen.getByRole('button', { name: 'Ubah' }))
+    const select = screen.getByLabelText('Kontak darurat ke') as HTMLSelectElement
+    const values = Array.from(select.options).map((o) => o.value)
+    expect(values).toEqual(['', '1', '2'])
+    expect(select.value).toBe('1')
+  })
+
+  it('bila urutan 1 DAN 2 sudah dipakai kontak lain, form tambah hanya menawarkan "Bukan kontak darurat"', async () => {
+    detailsById.medina.contacts = [
+      { id: 'c1', name: 'Nenek Ani', relation: 'Nenek', phone: '0857', can_pickup: true, emergency_order: 1, note: null },
+      { id: 'c2', name: 'Kakek Budi', relation: 'Kakek', phone: '0811', can_pickup: true, emergency_order: 2, note: null },
+    ]
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Keluarga & akses' }))
+    await user.click(screen.getByRole('button', { name: '＋ Tambah kontak' }))
+    const select = screen.getByLabelText('Kontak darurat ke') as HTMLSelectElement
+    const values = Array.from(select.options).map((o) => o.value)
+    expect(values).toEqual([''])
   })
 
   it('409 CONTACT_ORDER_TAKEN dari server tampil apa adanya', async () => {

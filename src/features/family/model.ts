@@ -30,6 +30,13 @@ export function monthYearWIB(iso: string | null): string {
   return `${MONTHS_SHORT[m - 1].charAt(0) + MONTHS_SHORT[m - 1].slice(1).toLowerCase()} ${y}`
 }
 
+/** "Maret 2025" — bentuk lengkap bulan+tahun, dipakai di title/aria-label kartu anak (teks tampilan dipendekkan di 390). */
+export function monthYearLongWIB(iso: string | null): string {
+  if (!iso) return ''
+  const { y, m } = jakartaParts(iso)
+  return `${MONTHS[m - 1]} ${y}`
+}
+
 /** "14 Maret 2017" — tanggal lahir, dari YYYY-MM-DD (tidak perlu konversi zona). */
 export function birthDateLong(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number)
