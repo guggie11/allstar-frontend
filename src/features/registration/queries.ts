@@ -101,6 +101,23 @@ function invalidateMe(queryClient: ReturnType<typeof useQueryClient>) {
   void queryClient.invalidateQueries({ queryKey: ['registration', 'me'] })
 }
 
+// PATCH /registration/me {relation} — akun lama tanpa hubungan (NULL) harus
+// memilih Ayah/Ibu sebelum bisa mengundang orang tua kedua (kontrak Keluarga
+// & akses, §needs_relation).
+export function usePatchRelation() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (relation: 'Ayah' | 'Ibu') => {
+      const res = await apiClient.patch<ApiSuccess<RegistrationOut>>('/registration/me', { relation })
+      return res.data.data
+    },
+    onSuccess: () => {
+      invalidateMe(queryClient)
+      void queryClient.invalidateQueries({ queryKey: ['family', 'members'] })
+    },
+  })
+}
+
 // POST /registration/athletes
 export function useAddAthlete() {
   const queryClient = useQueryClient()

@@ -185,3 +185,37 @@ export interface InjuryPayload {
   what: string
   care: string | null
 }
+
+// Types for /api/v1/family/members + /family/invitations (kontrak Keluarga &
+// akses ayah-ibu, Tahap 2, desain v6 papan 3.8b).
+
+export interface FamilyMember {
+  user_id: string
+  name: string
+  relation: string
+  email: string
+  phone: string
+  is_owner: boolean
+  is_me: boolean
+}
+
+export interface FamilyPendingInvitation {
+  id: string
+  email: string
+  relation: string
+  status: 'pending'
+  expires_at: string
+  invited_by_name: string
+}
+
+export interface FamilyMembersOut {
+  members: FamilyMember[]
+  invitation: FamilyPendingInvitation | null
+  can_invite: boolean
+  invite_relation: 'Ayah' | 'Ibu' | null
+  needs_relation: boolean
+}
+
+export interface SendInvitationPayload {
+  email: string
+}
