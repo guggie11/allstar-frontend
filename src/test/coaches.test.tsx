@@ -112,6 +112,15 @@ describe('certificates and KPIs', () => {
     expect(k.staffNoAccount).toBe(1)
   })
 
+  it('a staff whose linked account was soft-deleted counts as "tanpa akun aplikasi"', () => {
+    const staff = [
+      staffMember('s1', 'Rina', { account: { user_id: 'u1', email: 'r@x', account_status: 'active', role_names: ['Admin'], deleted: true } }),
+      staffMember('s2', 'Budi'),
+    ]
+    const k = kpis([], staff, levels, () => ({ hours: [], total: 0, sessions: [] }), today)
+    expect(k.staffNoAccount).toBe(2)
+  })
+
   it('moves a public coach within the landing-page order', () => {
     const cs = [coach('a', 'A', { is_public: true, public_order: 1 }), coach('b', 'B', { is_public: true, public_order: 2 }), coach('c', 'C')]
     expect(moved(cs, 'b', -1)).toEqual(['b', 'a'])
@@ -393,6 +402,50 @@ describe('CoachesPage', () => {
     expect(within(card).getByText('AKUN DIHAPUS')).toBeInTheDocument()
     expect(within(card).getByText('Akun sudah dihapus')).toBeInTheDocument()
     expect(within(card).queryByRole('link', { name: /Atur di Pengguna & akses/ })).toBeNull()
+  })
+
+  it('editing another field does not resend a stale account_email of a soft-deleted account', async () => {
+    staffList = staffList.map((s) => (s.id === 'rina-adm' ? { ...s, account: { ...s.account!, deleted: true } } : s))
+    login(MANAGE)
+    renderPage()
+    await userEvent.click(await within(list()).findByRole('button', { name: /Rina Admin/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ubah profil' }))
+    const form = screen.getByRole('article', { name: 'Ubah profil' })
+    const spec = within(form).getByLabelText('Tugas')
+    await userEvent.clear(spec)
+    await userEvent.type(spec, 'Tugas baru')
+    await userEvent.click(within(form).getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(staffPatches).toHaveLength(1))
+    expect(staffPatches[0].body).not.toHaveProperty('account_email')
+    expect(staffPatches[0].body.duties).toBe('Tugas baru')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('changing the account email field sends the new value', async () => {
+    login(MANAGE)
+    renderPage()
+    await userEvent.click(await within(list()).findByRole('button', { name: /Rina Admin/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ubah profil' }))
+    const form = screen.getByRole('article', { name: 'Ubah profil' })
+    const email = within(form).getByLabelText('Email akun (opsional)')
+    await userEvent.clear(email)
+    await userEvent.type(email, 'baru@x.com')
+    await userEvent.click(within(form).getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(staffPatches).toHaveLength(1))
+    expect(staffPatches[0].body.account_email).toBe('baru@x.com')
+  })
+
+  it('clearing the account email field unlinks it with an empty string', async () => {
+    login(MANAGE)
+    renderPage()
+    await userEvent.click(await within(list()).findByRole('button', { name: /Rina Admin/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ubah profil' }))
+    const form = screen.getByRole('article', { name: 'Ubah profil' })
+    const email = within(form).getByLabelText('Email akun (opsional)')
+    await userEvent.clear(email)
+    await userEvent.click(within(form).getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(staffPatches).toHaveLength(1))
+    expect(staffPatches[0].body.account_email).toBe('')
   })
 
   it('Kontrak & honor and Kinerja are static placeholders with no numbers or buttons', async () => {

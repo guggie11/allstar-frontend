@@ -190,7 +190,7 @@ export function kpis(
     ratio: '—',
     uncovered: levels.filter((l) => l.is_active && !covered.has(l.id)),
     staffCount: staff.length,
-    staffNoAccount: staff.filter((s) => !s.account).length,
+    staffNoAccount: staff.filter((s) => !s.account || s.account.deleted).length,
     expiring: [...coachExpiring.map((c) => c.name), ...staffExpiring.map((s) => s.name)],
     publicCount: coaches.filter((c) => c.is_public).length,
   }

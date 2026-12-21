@@ -69,6 +69,7 @@ interface FormState {
   bio: string
   note: string
   accountEmail: string
+  initialAccountEmail: string
 }
 const emptyForm = (group: Group): FormState => ({
   id: null,
@@ -83,6 +84,7 @@ const emptyForm = (group: Group): FormState => ({
   bio: '',
   note: '',
   accountEmail: '',
+  initialAccountEmail: '',
 })
 const orNull = (s: string) => (s.trim() ? s.trim() : null)
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -190,13 +192,14 @@ export function CoachesPage() {
       setForm({
         id: selCoach.id, group: 'coach', name: selCoach.name, email: selCoach.email, role: selCoach.position,
         spec: selCoach.specialization ?? '', phone: selCoach.phone ?? '', extra: selCoach.experience ?? '',
-        status: selCoach.status, bio: selCoach.bio ?? '', note: selCoach.note ?? '', accountEmail: '',
+        status: selCoach.status, bio: selCoach.bio ?? '', note: selCoach.note ?? '', accountEmail: '', initialAccountEmail: '',
       })
     } else if (selStaff) {
+      const accountEmail = selStaff.account?.email ?? ''
       setForm({
         id: selStaff.id, group: 'staff', name: selStaff.name, email: '', role: selStaff.job,
         spec: selStaff.duties ?? '', phone: selStaff.phone ?? '', extra: selStaff.work_hours ?? '',
-        status: selStaff.status, bio: '', note: selStaff.note ?? '', accountEmail: selStaff.account?.email ?? '',
+        status: selStaff.status, bio: '', note: selStaff.note ?? '', accountEmail, initialAccountEmail: accountEmail,
       })
     }
   }
@@ -212,7 +215,6 @@ export function CoachesPage() {
     if (f.phone.length > 30) errs.phone = 'No. handphone maksimal 30 karakter'
     if (f.note.length > 500) errs.note = 'Catatan maksimal 500 karakter'
     if (f.group === 'staff' && f.accountEmail.trim() && !EMAIL_RE.test(f.accountEmail.trim())) errs.accountEmail = 'Format email tidak valid'
-    if (!f.id && f.group === 'coach' && !f.email.trim()) errs.accountEmail = undefined // placeholder, email handled below
     return errs
   }
 
@@ -264,7 +266,17 @@ export function CoachesPage() {
         phone: orNull(form.phone),
         work_hours: orNull(form.extra),
         note: orNull(form.note),
-        account_email: form.accountEmail.trim() || null,
+        // Only send account_email when the user actually touched it: on
+        // edit, unconditionally resending the current value re-validates a
+        // link that may have gone stale (e.g. the account was soft-deleted
+        // since), turning an unrelated field edit into a 422 ACCOUNT_NOT_FOUND.
+        ...(form.id
+          ? form.accountEmail.trim() !== form.initialAccountEmail.trim()
+            ? { account_email: form.accountEmail.trim() }
+            : {}
+          : form.accountEmail.trim()
+            ? { account_email: form.accountEmail.trim() }
+            : {}),
       }
       await run(async () => {
         if (form.id) {
