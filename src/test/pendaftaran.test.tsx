@@ -46,6 +46,9 @@ let athletes: Athlete[] = []
 let checksById: Record<string, { data: boolean; setuju: boolean; kontak: boolean; sehat: boolean }> = {}
 let trialById: Record<string, { session_id: string; date: string; start: string; end: string; venue: string; coach: { id: string; name: string; specialization: string | null } | null; contacted: boolean; attended: boolean | null; absences: number; scheduled_at: string }> = {}
 let decisionById: Record<string, { reason: string; note: string | null; decided_at: string; decided_by_name: string | null }> = {}
+let familyById: Record<string, { members: Array<{ user_id: string; name: string; relation: string; email: string; is_owner: boolean }>; invitation: { email: string; relation: string; expires_at: string } | null }> = {}
+let revokeCalls: Array<{ ownerId: string; userId: string }> = []
+let nextRevokeFails: { status: number; code: string; message: string } | null = null
 let scheduleCalls: Array<{ id: string; body: unknown }> = []
 let rejectCalls: Array<{ id: string; body: unknown }> = []
 let capacityCalls: Array<unknown> = []
@@ -98,6 +101,14 @@ beforeEach(() => {
     a4: { reason: 'Tidak hadir sesi coba 2 kali', note: 'Silakan daftar lagi.', decided_at: '2026-12-01T03:00:00Z', decided_by_name: 'Admin' },
     a5: { reason: 'Kelas penuh · masuk daftar tunggu', note: null, decided_at: '2026-12-16T03:00:00Z', decided_by_name: 'Admin' },
   }
+  familyById = {
+    a1: {
+      members: [{ user_id: 'owner-a1', name: 'Rina Dewi', relation: 'Ibu', email: 'rina@test.com', is_owner: true }],
+      invitation: null,
+    },
+  }
+  revokeCalls = []
+  nextRevokeFails = null
   scheduleCalls = []
   rejectCalls = []
   capacityCalls = []
@@ -177,6 +188,18 @@ beforeEach(() => {
       return new HttpResponse(null, { status: 204 })
     }),
     http.get(`${BASE}/coaches`, () => HttpResponse.json({ data: COACHES, message: 'OK' })),
+    http.delete('http://localhost:8000/api/v1/admin/registrations/families/:ownerId/members/:userId', ({ params }) => {
+      const ownerId = String(params.ownerId)
+      const userId = String(params.userId)
+      revokeCalls.push({ ownerId, userId })
+      if (nextRevokeFails) {
+        return HttpResponse.json({ error: { code: nextRevokeFails.code, message: nextRevokeFails.message, details: [], request_id: 'x' } }, { status: nextRevokeFails.status })
+      }
+      for (const key of Object.keys(familyById)) {
+        familyById[key] = { ...familyById[key], members: familyById[key].members.filter((m) => m.user_id !== userId) }
+      }
+      return new HttpResponse(null, { status: 204 })
+    }),
     http.get(`${BASE}/:id`, ({ params }) => {
       const a = athletes.find((x) => x.id === params.id)
       if (!a) return HttpResponse.json({ error: { code: 'NOT_FOUND', message: 'Tidak ditemukan', details: [], request_id: 'x' } }, { status: 404 })
@@ -190,6 +213,7 @@ beforeEach(() => {
           checks: checksById[a.id] ?? { data: false, setuju: false, kontak: false, sehat: false },
           trial: trialById[a.id] ?? null,
           decision: decisionById[a.id] ?? null,
+          family: familyById[a.id] ?? { members: [{ user_id: 'owner-' + a.id, name: a.parent_name, relation: 'Ibu', email: 'rina@test.com', is_owner: true }], invitation: null },
         },
         message: 'OK',
       })
@@ -613,5 +637,65 @@ describe('Fokus setelah aksi gagal/berhasil', () => {
     await user.click(screen.getByRole('button', { name: 'Simpan jadwal sesi coba' }))
     const status = await screen.findByRole('status')
     await waitFor(() => expect(status).toHaveFocus())
+  })
+})
+
+describe('Akun keluarga — kontrak admin §5 (daftar akun + undangan + cabut akses)', () => {
+  it('menampilkan akun pemilik tanpa tombol "Cabut akses"', async () => {
+    renderPage('/pendaftaran?id=a1')
+    const card = await screen.findByRole('heading', { name: 'Akun keluarga' })
+    const section = card.closest('div')!
+    expect(within(section).getByText('Rina Dewi')).toBeInTheDocument()
+    expect(within(section).getByText('AKUN UTAMA')).toBeInTheDocument()
+    expect(within(section).queryByRole('button', { name: 'Cabut akses' })).not.toBeInTheDocument()
+  })
+
+  it('akun tertaut: "Cabut akses" perlu konfirmasi lalu memanggil DELETE dengan owner_id pemilik', async () => {
+    familyById.a1 = {
+      members: [
+        { user_id: 'owner-a1', name: 'Rina Dewi', relation: 'Ibu', email: 'rina@test.com', is_owner: true },
+        { user_id: 'linked-a1', name: 'Budi Dewi', relation: 'Ayah', email: 'budi@test.com', is_owner: false },
+      ],
+      invitation: null,
+    }
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a1')
+    await screen.findByRole('heading', { name: 'Akun keluarga' })
+    expect(screen.getByText('Budi Dewi')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cabut akses' }))
+    expect(screen.getByText(/Yakin cabut akses Budi/)).toBeInTheDocument()
+    expect(revokeCalls).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Ya, cabut' }))
+    await waitFor(() => expect(revokeCalls).toEqual([{ ownerId: 'owner-a1', userId: 'linked-a1' }]))
+    await waitFor(() => expect(screen.queryByText('Budi Dewi')).not.toBeInTheDocument())
+  })
+
+  it('409 CANNOT_REVOKE_OWNER dari server tampil apa adanya', async () => {
+    familyById.a1 = {
+      members: [
+        { user_id: 'owner-a1', name: 'Rina Dewi', relation: 'Ibu', email: 'rina@test.com', is_owner: true },
+        { user_id: 'linked-a1', name: 'Budi Dewi', relation: 'Ayah', email: 'budi@test.com', is_owner: false },
+      ],
+      invitation: null,
+    }
+    nextRevokeFails = { status: 409, code: 'CANNOT_REVOKE_OWNER', message: 'Tidak bisa mencabut akses akun pemilik.' }
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a1')
+    await screen.findByRole('heading', { name: 'Akun keluarga' })
+    await user.click(screen.getByRole('button', { name: 'Cabut akses' }))
+    await user.click(screen.getByRole('button', { name: 'Ya, cabut' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tidak bisa mencabut akses akun pemilik.')
+    expect(screen.getByText('Budi Dewi')).toBeInTheDocument()
+  })
+
+  it('undangan menunggu tampil dengan lencana dan tanpa tombol cabut', async () => {
+    familyById.a1 = {
+      members: [{ user_id: 'owner-a1', name: 'Rina Dewi', relation: 'Ibu', email: 'rina@test.com', is_owner: true }],
+      invitation: { email: 'budi@test.com', relation: 'Ayah', expires_at: '2026-12-28T03:00:00Z' },
+    }
+    renderPage('/pendaftaran?id=a1')
+    await screen.findByRole('heading', { name: 'Akun keluarga' })
+    expect(screen.getByText('UNDANGAN MENUNGGU')).toBeInTheDocument()
+    expect(screen.getByText(/budi@test.com/)).toBeInTheDocument()
   })
 })
