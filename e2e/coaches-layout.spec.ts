@@ -81,8 +81,13 @@ async function assertTouchTargets(page: Page, selectors: string[]) {
   }
 }
 
-async function cardScreenshot(page: Page, path: string) {
-  await page.locator('.cm-card').screenshot({ path })
+/** Review screenshots go to Playwright's per-test output dir (local and CI alike). */
+function shot(name: string): string {
+  return test.info().outputPath(`${name}.png`)
+}
+
+async function cardScreenshot(page: Page, name: string) {
+  await page.locator('.cm-card').screenshot({ path: shot(name) })
 }
 
 for (const w of WIDTHS) {
@@ -99,7 +104,7 @@ for (const w of WIDTHS) {
       await expect(group.getByRole('button', { name: /^Coach/ })).toBeVisible()
       await expect(group.getByRole('button', { name: /Pegawai/ })).toBeVisible()
       await noOverflow(page)
-      await page.screenshot({ path: `/home/ubuntu/.hermes/cache/scratch/cp-list-${w.name}.png`, fullPage: true })
+      await page.screenshot({ path: shot(`cp-list-${w.name}`), fullPage: true })
 
       await group.getByRole('button', { name: /Pegawai/ }).click()
       await expect(page.getByRole('button', { name: /Rina Admin/ })).toBeVisible()
@@ -116,7 +121,7 @@ for (const w of WIDTHS) {
       await expect(page.getByText('Diatur setelah fitur Honor & gaji tersedia.')).toBeVisible()
       await expect(page.getByText('Muncul setelah absensi & penilaian berjalan.')).toBeVisible()
       await noOverflow(page)
-      await cardScreenshot(page, `/home/ubuntu/.hermes/cache/scratch/cp-coach-detail-${w.name}.png`)
+      await cardScreenshot(page, `cp-coach-detail-${w.name}`)
     })
 
     test(`detail asisten: LEVEL YANG DIDAMPINGI (${w.name})`, async ({ page }) => {
@@ -127,7 +132,7 @@ for (const w of WIDTHS) {
       await expect(page.getByText('LEVEL YANG DIDAMPINGI')).toBeVisible()
       await expect(page.getByText('Asisten mendampingi coach utama; tidak menggeser pemegang level.')).toBeVisible()
       await noOverflow(page)
-      await cardScreenshot(page, `/home/ubuntu/.hermes/cache/scratch/cp-assistant-detail-${w.name}.png`)
+      await cardScreenshot(page, `cp-assistant-detail-${w.name}`)
     })
 
     test(`detail pegawai dengan akun (${w.name})`, async ({ page }) => {
@@ -144,7 +149,7 @@ for (const w of WIDTHS) {
       await expect(page.getByText('0813 0000 0001')).toBeVisible()
       await expect(page.getByRole('link', { name: /Atur di Pengguna & akses/ })).toBeVisible()
       await noOverflow(page)
-      await cardScreenshot(page, `/home/ubuntu/.hermes/cache/scratch/cp-staff-with-account-${w.name}.png`)
+      await cardScreenshot(page, `cp-staff-with-account-${w.name}`)
     })
 
     test(`detail pegawai tanpa akun (${w.name})`, async ({ page }) => {
@@ -155,7 +160,7 @@ for (const w of WIDTHS) {
       await expect(page.getByText('Tanpa akun aplikasi', { exact: true })).toBeVisible()
       await expect(page.getByRole('link', { name: /Atur di Pengguna & akses/ })).toHaveCount(0)
       await noOverflow(page)
-      await cardScreenshot(page, `/home/ubuntu/.hermes/cache/scratch/cp-staff-no-account-${w.name}.png`)
+      await cardScreenshot(page, `cp-staff-no-account-${w.name}`)
     })
 
     test(`form tambah orang — coach & pegawai (${w.name})`, async ({ page }) => {
@@ -168,7 +173,7 @@ for (const w of WIDTHS) {
       await expect(page.getByLabel('Spesialisasi')).toBeVisible()
       await expect(page.getByLabel('Bio singkat (tampil di landing page)')).toBeVisible()
       await noOverflow(page)
-      await cardScreenshot(page, `/home/ubuntu/.hermes/cache/scratch/cp-form-coach-${w.name}.png`)
+      await cardScreenshot(page, `cp-form-coach-${w.name}`)
 
       await page.locator('select.cm-fi').first().selectOption('staff')
       await expect(page.getByLabel('Jabatan')).toBeVisible()
@@ -177,7 +182,7 @@ for (const w of WIDTHS) {
       await expect(page.getByText('Pegawai tidak dibuatkan akun aplikasi. Kontrak dan gaji diatur nanti di Honor & gaji.')).toBeVisible()
       await expect(page.getByLabel('Email akun (opsional)')).toBeVisible()
       await noOverflow(page)
-      await cardScreenshot(page, `/home/ubuntu/.hermes/cache/scratch/cp-form-staff-${w.name}.png`)
+      await cardScreenshot(page, `cp-form-staff-${w.name}`)
     })
 
     test(`kotak hapus/nonaktifkan (${w.name})`, async ({ page }) => {
@@ -190,7 +195,7 @@ for (const w of WIDTHS) {
       await expect(page.getByRole('button', { name: 'Ya, hapus' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Nonaktifkan', exact: true })).toBeVisible()
       await noOverflow(page)
-      await cardScreenshot(page, `/home/ubuntu/.hermes/cache/scratch/cp-delete-box-${w.name}.png`)
+      await cardScreenshot(page, `cp-delete-box-${w.name}`)
     })
 
     test(`eyebrow halaman tidak menampilkan penanda desain (${w.name})`, async ({ page }) => {
@@ -228,7 +233,7 @@ for (const w of WIDTHS) {
       await expect(card.getByRole('link', { name: /Atur di Pengguna & akses/ })).toHaveCount(0)
       await expect(card.getByRole('switch', { name: 'Tampilkan di landing page' })).toBeDisabled()
       await noOverflow(page)
-      await cardScreenshot(page, '/home/ubuntu/.hermes/cache/scratch/cp-account-deleted-1440.png')
+      await cardScreenshot(page, 'cp-account-deleted-1440')
     })
 
     test(`target sentuh >=44px (${w.name})`, async ({ page }) => {
