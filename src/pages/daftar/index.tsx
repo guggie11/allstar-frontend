@@ -18,7 +18,7 @@ import {
   useUpdateAthlete,
 } from '@/features/registration/queries'
 import { clearDraft, loadDraft, saveDraft } from '@/features/registration/draft'
-import { ageCategory, ageOf, initials, isEmail, isPhone, passwordError } from '@/features/registration/validation'
+import { ageCategory, ageOf, focusFirstError, initials, isEmail, isPhone, passwordError } from '@/features/registration/validation'
 import type { AthleteOut, Experience, Gear, Relation } from '@/features/registration/types'
 import { dateLong, timeRange } from '@/features/registration-review/model'
 import { useSendInvitation } from '@/features/family/queries'
@@ -97,16 +97,6 @@ function fromServer(a: AthleteOut): AthleteDraftForm {
 
 function athleteMeta(a: AthleteOut): string {
   return `${a.age} th · ${ageCategory(a.age).split(' (')[0]} · ${a.program_name}`
-}
-
-/**
- * After a failed submit, move keyboard/screen-reader focus to the first
- * invalid control instead of leaving it on the submit button — the inline
- * error text alone isn't announced until the user tabs into that field.
- */
-function focusFirstError(fields: Array<{ err: string; ref: React.RefObject<HTMLElement | null> }>) {
-  const first = fields.find((f) => f.err)
-  first?.ref.current?.focus()
 }
 
 /** Header: logo + optional stepper, matches rg-top from the design. */
@@ -288,6 +278,7 @@ export function DaftarPage() {
   const akunPhoneRef = useRef<HTMLInputElement>(null)
   const akunEmailRef = useRef<HTMLInputElement>(null)
   const akunPwRef = useRef<HTMLInputElement>(null)
+  const inviteEmailRef = useRef<HTMLInputElement>(null)
   const kidNameRef = useRef<HTMLInputElement>(null)
   const kidDobRef = useRef<HTMLInputElement>(null)
   const kidSexRef = useRef<HTMLSelectElement>(null)
@@ -365,17 +356,19 @@ export function DaftarPage() {
   const phoneErr = !isPhone(phone) ? 'Nomor handphone diawali 08, 10–13 angka.' : ''
   const emailErr = via === 'google' ? '' : !isEmail(email) ? 'Format email belum benar.' : ''
   const pwErr = via === 'google' ? '' : passwordError(password)
+  const inviteErr = inviteOn && !isEmail(inviteEmail) ? 'Isi email ayah/ibu atau matikan pilihan undangan.' : ''
   const akunShown = tried
 
   async function submitAkunManual(e: React.FormEvent) {
     e.preventDefault()
-    if (nameErr || phoneErr || emailErr || pwErr) {
+    if (nameErr || phoneErr || emailErr || pwErr || inviteErr) {
       setTried(true)
       focusFirstError([
         { err: nameErr, ref: akunNameRef },
         { err: phoneErr, ref: akunPhoneRef },
         { err: emailErr, ref: akunEmailRef },
         { err: pwErr, ref: akunPwRef },
+        { err: inviteErr, ref: inviteEmailRef },
       ])
       return
     }
@@ -400,11 +393,12 @@ export function DaftarPage() {
 
   async function submitAkunGoogle(e: React.FormEvent) {
     e.preventDefault()
-    if (nameErr || phoneErr) {
+    if (nameErr || phoneErr || inviteErr) {
       setTried(true)
       focusFirstError([
         { err: nameErr, ref: akunNameRef },
         { err: phoneErr, ref: akunPhoneRef },
+        { err: inviteErr, ref: inviteEmailRef },
       ])
       return
     }
@@ -728,15 +722,20 @@ export function DaftarPage() {
                           Email {relation === 'Ibu' ? 'ayah' : 'ibu'}
                           <input
                             id="daftar-akun-undang-email"
+                            ref={inviteEmailRef}
                             className="rg-fld"
                             type="email"
                             value={inviteEmail}
                             onChange={(e) => setInviteEmail(e.target.value)}
                             placeholder="nama@email.com"
+                            aria-invalid={akunShown && !!inviteErr}
+                            aria-describedby={akunShown && inviteErr ? 'daftar-akun-undang-email-error' : undefined}
+                            style={{ borderColor: akunShown && inviteErr ? '#c0402a' : '#dcdddd' }}
                           />
                           <span className="rg-hint">
                             Undangan dikirim setelah pendaftaran terkirim. {relation === 'Ibu' ? 'Ayah' : 'Ibu'} membuat akun sendiri dan punya hak yang sama dengan Anda.
                           </span>
+                          <span id="daftar-akun-undang-email-error" className="rg-err" aria-live="polite">{akunShown ? inviteErr : ''}</span>
                         </label>
                       ) : (
                         <span className="rg-hint">Bisa juga nanti dari Profil anak › Keluarga &amp; akses.</span>

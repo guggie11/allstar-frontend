@@ -143,6 +143,31 @@ describe('Daftar (orang tua) — hubungan Ayah/Ibu tanpa Wali + undangan opsiona
     expect(screen.getByLabelText(/^Email ayah/)).toBeInTheDocument()
   })
 
+  it('sakelar ON tapi email kosong/tak valid memblokir langkah dengan error di field, bukan alert umum', async () => {
+    const user = userEvent.setup()
+    renderAt('/daftar')
+    await user.click(await screen.findByRole('button', { name: /Saya orang tua, ingin mendaftarkan anak/ }))
+    await screen.findByRole('heading', { name: 'Buat akun orang tua' })
+    await user.type(screen.getByLabelText(/^Nama lengkap/), 'Hendra Qurani')
+    await user.type(screen.getByLabelText(/^Nomor handphone/), '081234567890')
+    await user.type(screen.getByLabelText(/^Email/), 'hendra@contoh.id')
+    await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
+    await user.click(screen.getByRole('switch'))
+    await user.click(screen.getByRole('button', { name: 'Buat akun & lanjut' }))
+
+    const emailField = screen.getByLabelText(/^Email (ayah|ibu)/)
+    expect(emailField).toHaveAttribute('aria-invalid', 'true')
+    expect(emailField).toHaveFocus()
+    const describedBy = emailField.getAttribute('aria-describedby')!
+    expect(document.getElementById(describedBy)).toHaveTextContent('Isi email ayah/ibu atau matikan pilihan undangan.')
+    // Tetap di langkah Akun (tidak lanjut ke Data anak).
+    expect(screen.queryByRole('heading', { name: 'Data anak' })).not.toBeInTheDocument()
+
+    await user.type(emailField, 'sari@contoh.id')
+    await user.click(screen.getByRole('button', { name: 'Buat akun & lanjut' }))
+    await screen.findByRole('heading', { name: 'Data anak' })
+  })
+
   it('undangan dikirim SETELAH submit sukses, dan ringkasan menampilkan baris "Orang tua kedua"', async () => {
     const user = userEvent.setup()
     renderAt('/daftar')
