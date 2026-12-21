@@ -554,3 +554,194 @@ describe('Status memuat — kerangka (skeleton), bukan hanya teks', () => {
     expect(document.querySelectorAll('.pf-skel').length).toBeGreaterThan(0)
   })
 })
+
+describe('GET /family/athletes gagal — tidak boleh diam di kerangka selamanya', () => {
+  it('403 FORBIDDEN (akun non-pendaftar, mis. staf/admin) → dialihkan ke /daftar', async () => {
+    server.use(
+      http.get(`${BASE}/athletes`, () =>
+        HttpResponse.json({ error: { code: 'FORBIDDEN', message: 'Akses ditolak', details: [], request_id: 'x' } }, { status: 403 }),
+      ),
+    )
+    renderPage()
+    await screen.findByText('HALAMAN DAFTAR')
+  })
+
+  it('401 (sesi habis) → dialihkan ke /daftar', async () => {
+    server.use(
+      http.get(`${BASE}/athletes`, () =>
+        HttpResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Sesi berakhir.', details: [], request_id: 'x' } }, { status: 401 }),
+      ),
+    )
+    renderPage()
+    await screen.findByText('HALAMAN DAFTAR')
+  })
+
+  it('500 (error lain) → status gagal dengan pesan server & tombol "Coba lagi" yang memuat ulang', async () => {
+    let attempt = 0
+    server.use(
+      http.get(`${BASE}/athletes`, () => {
+        attempt += 1
+        if (attempt === 1) {
+          return HttpResponse.json({ error: { code: 'SERVER_ERROR', message: 'Server lagi bermasalah.', details: [], request_id: 'x' } }, { status: 500 })
+        }
+        return HttpResponse.json({ data: athletesList, message: 'OK' })
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+    expect(await screen.findByText('Server lagi bermasalah.')).toBeInTheDocument()
+    expect(screen.queryByText('HALAMAN DAFTAR')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Coba lagi' }))
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+  })
+})
+
+describe('GET /family/athletes/:id gagal — ?anak= basi atau error lain', () => {
+  it('404 ATHLETE_NOT_FOUND (?anak= anak yang sudah dihapus/bukan milik akun) → jatuh ke anak pertama', async () => {
+    renderPage('/profil-anak?anak=anak-yang-tidak-ada')
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+  })
+
+  it('500 (error lain pada detail anak) → status gagal dengan tombol "Coba lagi"', async () => {
+    let attempt = 0
+    server.use(
+      http.get(`${BASE}/athletes/:id`, ({ params }) => {
+        attempt += 1
+        if (attempt === 1) {
+          return HttpResponse.json({ error: { code: 'SERVER_ERROR', message: 'Profil anak gagal dimuat.', details: [], request_id: 'x' } }, { status: 500 })
+        }
+        const d = detailsById[String(params.id)]
+        return HttpResponse.json({ data: d, message: 'OK' })
+      }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+    expect(await screen.findByText('Profil anak gagal dimuat.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Coba lagi' }))
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+  })
+})
+
+function mockDrawerMode() {
+  window.matchMedia = ((query: string) => ({
+    matches: query === '(max-width: 1023px)',
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+}
+
+describe('Laci (≤1023px) — fokus modal (APG), jebakan Tab, Escape, kunci gulir', () => {
+  it('membuka laci memindahkan fokus ke elemen pertama di panel (logo ALLSTAR)', async () => {
+    mockDrawerMode()
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+    await user.click(screen.getByRole('button', { name: 'Buka menu' }))
+    const dialog = screen.getByRole('dialog', { name: 'Menu navigasi' })
+    await waitFor(() => expect(within(dialog).getByRole('link', { name: /ALLSTAR/i })).toHaveFocus())
+  })
+
+  it('Tab dari elemen terakhir melingkar ke elemen pertama (jebakan fokus)', async () => {
+    mockDrawerMode()
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+    await user.click(screen.getByRole('button', { name: 'Buka menu' }))
+    const dialog = screen.getByRole('dialog', { name: 'Menu navigasi' })
+    const focusables = within(dialog).getAllByRole('link')
+    const last = focusables[focusables.length - 1]
+    last.focus()
+    await user.tab()
+    expect(focusables[0]).toHaveFocus()
+  })
+
+  it('Shift+Tab dari elemen pertama melingkar ke elemen terakhir', async () => {
+    mockDrawerMode()
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+    await user.click(screen.getByRole('button', { name: 'Buka menu' }))
+    const dialog = screen.getByRole('dialog', { name: 'Menu navigasi' })
+    const focusables = within(dialog).getAllByRole('link')
+    focusables[0].focus()
+    await user.tab({ shift: true })
+    expect(focusables[focusables.length - 1]).toHaveFocus()
+  })
+
+  it('Escape menutup laci dan mengembalikan fokus ke tombol "☰ Menu"', async () => {
+    mockDrawerMode()
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+    const toggle = screen.getByRole('button', { name: 'Buka menu' })
+    await user.click(toggle)
+    expect(screen.getByRole('dialog', { name: 'Menu navigasi' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Menu navigasi' })).not.toBeInTheDocument()
+    expect(toggle).toHaveFocus()
+  })
+
+  it('gulir body terkunci (overflow:hidden) selama laci terbuka, lepas saat ditutup', async () => {
+    mockDrawerMode()
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+    expect(document.body.style.overflow).not.toBe('hidden')
+    await user.click(screen.getByRole('button', { name: 'Buka menu' }))
+    expect(document.body.style.overflow).toBe('hidden')
+    await user.keyboard('{Escape}')
+    expect(document.body.style.overflow).not.toBe('hidden')
+  })
+})
+
+describe('Tab bagian profil — roving tabindex & navigasi panah (APG)', () => {
+  it('hanya tab aktif yang tabIndex=0; yang lain -1', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+    const tabs = screen.getAllByRole('tab')
+    tabs.forEach((t) => {
+      expect(t).toHaveAttribute('tabindex', t.getAttribute('aria-selected') === 'true' ? '0' : '-1')
+    })
+  })
+
+  it('ArrowRight memindah fokus KE tab berikutnya DAN langsung mengaktifkannya (aktivasi otomatis)', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+    const umum = screen.getByRole('tab', { name: 'Informasi umum' })
+    umum.focus()
+    await user.keyboard('{ArrowRight}')
+    const sekolah = screen.getByRole('tab', { name: 'Sekolah' })
+    expect(sekolah).toHaveFocus()
+    expect(sekolah).toHaveAttribute('aria-selected', 'true')
+    expect(umum).toHaveAttribute('aria-selected', 'false')
+  })
+
+  it('ArrowLeft dari tab pertama menggulung ke tab terakhir (Galeri)', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+    screen.getByRole('tab', { name: 'Informasi umum' }).focus()
+    await user.keyboard('{ArrowLeft}')
+    const galeri = screen.getByRole('tab', { name: 'Galeri' })
+    expect(galeri).toHaveFocus()
+    expect(galeri).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('End memindah & mengaktifkan tab terakhir; Home kembali ke tab pertama', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+    screen.getByRole('tab', { name: 'Informasi umum' }).focus()
+    await user.keyboard('{End}')
+    expect(screen.getByRole('tab', { name: 'Galeri' })).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{Home}')
+    expect(screen.getByRole('tab', { name: 'Informasi umum' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Informasi umum' })).toHaveFocus()
+  })
+})

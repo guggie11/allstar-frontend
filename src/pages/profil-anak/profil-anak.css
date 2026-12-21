@@ -191,7 +191,10 @@ textarea.pf-fld { min-height: 60px; padding: 8px 10px; resize: vertical; line-he
 .pf-drawer-toggle { display: none; }
 
 @media (max-width: 1023px) {
-  .pf-sb { display: none; }
+  /* Sembunyikan sidebar statis, TAPI bukan salinannya di dalam laci
+     (.pf-drawer__panel .pf-sb) — kalau tidak, isi laci selalu kosong/tak
+     bisa difokus walau panelnya sendiri terlihat. */
+  .pf-sb:not(.pf-drawer__panel .pf-sb) { display: none; }
   .pf-drawer-toggle {
     display: inline-flex;
     align-items: center;

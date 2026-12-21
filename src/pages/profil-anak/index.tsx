@@ -62,6 +62,18 @@ function apiMessage(err: unknown, fallback: string): string {
   return fallback
 }
 
+function apiStatus(err: unknown): number | undefined {
+  return axios.isAxiosError(err) ? err.response?.status : undefined
+}
+
+function apiCode(err: unknown): string | undefined {
+  if (axios.isAxiosError(err)) {
+    const body = err.response?.data as ApiErrorBody | undefined
+    return body?.error?.code
+  }
+  return undefined
+}
+
 /** Di bawah lebar ini (tablet/ponsel) sidebar jadi laci, seperti AppLayout. */
 const DRAWER_QUERY = '(max-width: 1023px)'
 
@@ -897,6 +909,22 @@ function ContentSkeleton() {
   )
 }
 
+/** Status gagal generik (pesan server + tombol "Coba lagi" yang memuat ulang). */
+function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div
+      className="pf-card"
+      style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, maxWidth: 420 }}
+    >
+      <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Gagal memuat</h2>
+      <p style={{ margin: 0, fontSize: 14, color: '#6c6e70' }}>{message}</p>
+      <button type="button" className="pf-btn-dark" onClick={onRetry}>
+        Coba lagi
+      </button>
+    </div>
+  )
+}
+
 /** Kerangka halaman penuh (sidebar + header + kartu), dipakai sebelum daftar anak diketahui. */
 function PageSkeleton() {
   return (
@@ -931,6 +959,65 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
   const [drawerOpen, setDrawerOpen] = useState(false)
   const isDrawer = useIsDrawer()
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const drawerPanelRef = useRef<HTMLDivElement | null>(null)
+  const drawerToggleRef = useRef<HTMLButtonElement | null>(null)
+  const drawerWasOpenRef = useRef(false)
+
+  function drawerFocusables(panel: HTMLElement): HTMLElement[] {
+    return Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    )
+  }
+
+  // Laci (≤1023px), seperti dialog modal APG: pindahkan fokus ke elemen
+  // terfokus pertama saat dibuka, jebak Tab/Shift+Tab di dalam panel,
+  // Escape menutup, kunci gulir latar belakang selama terbuka.
+  useEffect(() => {
+    if (!isDrawer || !drawerOpen) return
+    const panel = drawerPanelRef.current
+    if (!panel) return
+    const items = drawerFocusables(panel)
+    items[0]?.focus()
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setDrawerOpen(false)
+        return
+      }
+      if (e.key !== 'Tab' || !panel) return
+      const items = drawerFocusables(panel)
+      if (items.length === 0) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousOverflow
+    }
+  }, [isDrawer, drawerOpen])
+
+  // Fokus kembali ke tombol "☰ Menu" begitu laci ditutup (lewat Escape,
+  // klik backdrop, atau cara lain) — bukan hilang ke <body>.
+  useEffect(() => {
+    if (drawerWasOpenRef.current && !drawerOpen) {
+      drawerToggleRef.current?.focus()
+    }
+    drawerWasOpenRef.current = drawerOpen
+  }, [drawerOpen])
 
   // Jaga tab aktif selalu terlihat SEPENUHNYA di dalam strip (gulir
   // horizontal saja — tidak pernah menggulir halaman secara vertikal), baik
@@ -964,6 +1051,48 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
     if (tabParam === 'keluarga') setTab('keluarga')
   }, [tabParam, athleteId])
 
+  // ?anak= basi (anak sudah dihapus/dipindah akun lain) → server membalas
+  // 404 ATHLETE_NOT_FOUND. Lepas parameter supaya halaman induk otomatis
+  // jatuh ke anak pertama, alih-alih diam di kerangka selamanya.
+  useEffect(() => {
+    if (detailQuery.isError && apiCode(detailQuery.error) === 'ATHLETE_NOT_FOUND') {
+      setParams(
+        (p) => {
+          const next = new URLSearchParams(p)
+          next.delete('anak')
+          return next
+        },
+        { replace: true },
+      )
+    }
+  }, [detailQuery.isError, detailQuery.error, setParams])
+
+  if (detailQuery.isError) {
+    if (apiCode(detailQuery.error) === 'ATHLETE_NOT_FOUND') {
+      // Sedang dialihkan ke anak pertama (lihat efek di atas) — tampilkan
+      // kerangka, bukan status gagal, supaya tidak berkedip sesaat.
+      return (
+        <div className="pf-shell">
+          {!isDrawer && <Sidebar athletes={list} />}
+          <main className="pf-main">
+            <ContentSkeleton />
+          </main>
+        </div>
+      )
+    }
+    return (
+      <div className="pf-shell">
+        {!isDrawer && <Sidebar athletes={list} />}
+        <main className="pf-main">
+          <ErrorState
+            message={apiMessage(detailQuery.error, 'Gagal memuat profil anak.')}
+            onRetry={() => void detailQuery.refetch()}
+          />
+        </main>
+      </div>
+    )
+  }
+
   if (detailQuery.isLoading || !detailQuery.data) {
     return (
       <div className="pf-shell">
@@ -986,12 +1115,31 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
     })
   }
 
+  // APG tabs pattern — roving tabindex + aktivasi otomatis: fokus
+  // mengikuti pilihan (ArrowLeft/Right menggulung, Home/End ke ujung,
+  // tab yang dipilih langsung aktif, bukan menunggu Enter/Space).
+  function moveTab(key: string) {
+    setTab(key)
+    tabRefs.current[key]?.focus()
+  }
+
+  function onTabKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+    e.preventDefault()
+    let nextIndex = index
+    if (e.key === 'ArrowLeft') nextIndex = (index - 1 + visibleTabs.length) % visibleTabs.length
+    else if (e.key === 'ArrowRight') nextIndex = (index + 1) % visibleTabs.length
+    else if (e.key === 'Home') nextIndex = 0
+    else if (e.key === 'End') nextIndex = visibleTabs.length - 1
+    moveTab(visibleTabs[nextIndex].key)
+  }
+
   return (
     <div className="pf-shell">
       {isDrawer ? (
-        <div className="pf-drawer" data-open={drawerOpen || undefined}>
+        <div className="pf-drawer" data-open={drawerOpen || undefined} hidden={!drawerOpen}>
           <div className="pf-drawer__backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
-          <div className="pf-drawer__panel" role="dialog" aria-modal="true" aria-label="Menu navigasi">
+          <div className="pf-drawer__panel" ref={drawerPanelRef} role="dialog" aria-modal="true" aria-label="Menu navigasi">
             <Sidebar athletes={list} />
           </div>
         </div>
@@ -1000,7 +1148,7 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
       )}
       <main className="pf-main">
         {isDrawer && (
-          <button type="button" className="pf-drawer-toggle" onClick={() => setDrawerOpen(true)} aria-label="Buka menu">
+          <button type="button" ref={drawerToggleRef} className="pf-drawer-toggle" onClick={() => setDrawerOpen(true)} aria-label="Buka menu">
             ☰ Menu
           </button>
         )}
@@ -1038,7 +1186,7 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
         <HeaderCard detail={detail} color={kidColor(athleteId)} />
 
         <div role="tablist" aria-label="Bagian profil" className="pf-tablist">
-          {visibleTabs.map((t) => {
+          {visibleTabs.map((t, i) => {
             const on = tab === t.key
             return (
               <button
@@ -1048,9 +1196,11 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
                 }}
                 role="tab"
                 aria-selected={on}
+                tabIndex={on ? 0 : -1}
                 className="pf-tab"
                 style={{ background: on ? '#1b1c1e' : 'transparent', color: on ? '#ffffff' : '#1b1c1e', fontWeight: on ? 600 : 500 }}
                 onClick={() => setTab(t.key)}
+                onKeyDown={(e) => onTabKeyDown(e, i)}
               >
                 {t.label}
               </button>
@@ -1089,6 +1239,18 @@ export function ProfilAnakPage() {
     }
   }, [athletesQuery.isSuccess, list.length, navigate])
 
+  // 401/403 (termasuk FORBIDDEN dari _me untuk akun non-pendaftar, mis.
+  // staf/admin tanpa anak) → perlakukan sama seperti daftar kosong: ke
+  // /daftar, bukan diam di kerangka selamanya.
+  useEffect(() => {
+    if (athletesQuery.isError) {
+      const status = apiStatus(athletesQuery.error)
+      if (status === 401 || status === 403) {
+        navigate('/daftar', { replace: true })
+      }
+    }
+  }, [athletesQuery.isError, athletesQuery.error, navigate])
+
   if (athletesQuery.isLoading) {
     return (
       <div className="pf">
@@ -1096,7 +1258,30 @@ export function ProfilAnakPage() {
       </div>
     )
   }
-  if (athletesQuery.isError || !activeId) {
+  if (athletesQuery.isError) {
+    const status = apiStatus(athletesQuery.error)
+    if (status === 401 || status === 403) {
+      // Sedang dialihkan ke /daftar (lihat efek di atas) — kerangka, bukan status gagal.
+      return (
+        <div className="pf">
+          <PageSkeleton />
+        </div>
+      )
+    }
+    return (
+      <div className="pf">
+        <div className="pf-shell">
+          <main className="pf-main">
+            <ErrorState
+              message={apiMessage(athletesQuery.error, 'Gagal memuat daftar anak.')}
+              onRetry={() => void athletesQuery.refetch()}
+            />
+          </main>
+        </div>
+      </div>
+    )
+  }
+  if (!activeId) {
     return (
       <div className="pf">
         <PageSkeleton />

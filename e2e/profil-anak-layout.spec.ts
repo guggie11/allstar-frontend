@@ -297,6 +297,64 @@ test.describe('Status memuat — kerangka (skeleton)', () => {
   })
 })
 
+test.describe('Laci (820) — fokus modal APG: trap, Escape, kunci gulir', () => {
+  test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: false })
+
+  test('membuka laci: fokus masuk ke panel, Escape menutup & fokus kembali ke "Menu", gulir terkunci', async ({ page }) => {
+    await mockBackend(page)
+    await page.goto('/profil-anak')
+    await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
+    const toggle = page.getByRole('button', { name: 'Buka menu' })
+    await toggle.click()
+    const dialog = page.getByRole('dialog', { name: 'Menu navigasi' })
+    await expect(dialog).toBeVisible()
+    // Fokus harus di DALAM panel (elemen pertama fokus adalah tautan ALLSTAR).
+    await expect(dialog.getByRole('link', { name: /ALLSTAR/i })).toBeFocused()
+    // Gulir latar belakang terkunci selama laci terbuka.
+    expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).toBe('hidden')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(toggle).toBeFocused()
+    expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe('hidden')
+  })
+
+  test('Tab dari elemen terakhir di panel melingkar ke elemen pertama (jebakan fokus)', async ({ page }) => {
+    await mockBackend(page)
+    await page.goto('/profil-anak')
+    await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
+    await page.getByRole('button', { name: 'Buka menu' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Menu navigasi' })
+    const links = dialog.getByRole('link')
+    const first = links.first()
+    const last = links.last()
+    await last.focus()
+    await page.keyboard.press('Tab')
+    await expect(first).toBeFocused()
+  })
+})
+
+test.describe('Tab bagian profil (1440) — roving tabindex & navigasi panah', () => {
+  test('ArrowRight pindah & aktifkan tab berikutnya; End ke tab terakhir', async ({ page }) => {
+    await mockBackend(page)
+    await page.goto('/profil-anak')
+    await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
+    const umum = page.getByRole('tab', { name: 'Informasi umum' })
+    await umum.focus()
+    await expect(umum).toHaveAttribute('tabindex', '0')
+    await expect(page.getByRole('tab', { name: 'Sekolah' })).toHaveAttribute('tabindex', '-1')
+    await page.keyboard.press('ArrowRight')
+    const sekolah = page.getByRole('tab', { name: 'Sekolah' })
+    await expect(sekolah).toBeFocused()
+    await expect(sekolah).toHaveAttribute('aria-selected', 'true')
+    await expect(sekolah).toHaveAttribute('tabindex', '0')
+    await expect(umum).toHaveAttribute('tabindex', '-1')
+    await page.keyboard.press('End')
+    const galeri = page.getByRole('tab', { name: 'Galeri' })
+    await expect(galeri).toBeFocused()
+    await expect(galeri).toHaveAttribute('aria-selected', 'true')
+  })
+})
+
 test.describe('Kontak darurat ke — urutan dipakai KONTAK LAIN (bukan akun utama)', () => {
   test('urutan "1" tidak ditawarkan bila kontak lain (bukan akun utama) sudah memegangnya', async ({ page }) => {
     await mockBackend(page)
