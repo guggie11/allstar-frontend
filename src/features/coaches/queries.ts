@@ -33,7 +33,10 @@ export interface CoachProfile {
   program_ids: string[]
   /** Class levels this coach leads. */
   level_ids: string[]
+  /** Class levels this assistant supports; only meaningful when position = 'assistant'. */
+  assisted_level_ids: string[]
   certifications: Certification[]
+  note: string | null
 }
 
 export interface CoachInput {
@@ -48,6 +51,8 @@ export interface CoachInput {
   discipline_ids?: string[]
   program_ids?: string[]
   level_ids?: string[]
+  assisted_level_ids?: string[]
+  note?: string | null
 }
 
 export interface CoachCreated {

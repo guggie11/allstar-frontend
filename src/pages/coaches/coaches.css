@@ -1,4 +1,4 @@
-/* Manajemen coach — design v3 board 10, values taken from the board. */
+/* Coach & pegawai — design v6 board 5.4, values taken from the board. */
 
 .cm-page {
   padding: 0 0 24px;
@@ -81,7 +81,7 @@
 /* ── KPI ── */
 .cm-kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
   gap: 10px;
 }
 .cm-kpi {
@@ -124,7 +124,7 @@
   gap: 16px;
 }
 .cm-list {
-  flex: 1 1 300px;
+  flex: 1 1 340px;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
@@ -148,7 +148,7 @@
   flex: 1 1 auto;
   white-space: nowrap;
   min-height: 34px;
-  padding: 0 6px;
+  padding: 0 8px;
   border: 0;
   border-radius: 9px;
   cursor: pointer;
@@ -234,7 +234,7 @@
 /* ── Detail card ── */
 /* List and card stay side by side down to an iPad with the sidebar open. */
 .cm-card {
-  flex: 999 1 520px;
+  flex: 999 1 560px;
   box-sizing: border-box;
   min-width: 0;
   background: #fff;
@@ -684,6 +684,69 @@
   font-size: 13px;
   width: 18px;
   text-align: center;
+}
+
+/* Placeholder cards: Kontrak & honor / Kinerja — not built in this scope. */
+.cm-placeholder {
+  border: 1px solid #e2e3e3;
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cm-placeholder__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Account status card. */
+.cm-acc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid #efefef;
+  padding-top: 14px;
+}
+.cm-acc__icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+}
+.cm-acc__text {
+  flex: 1;
+  min-width: 220px;
+}
+.cm-acc__title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.cm-acc__link {
+  font-size: 12px;
+  font-weight: 600;
+  color: #2f5f85;
+  text-decoration: underline;
+}
+
+/* Field validation error text. */
+.cm-err {
+  font-size: 11px;
+  color: #c0402a;
+}
+
+/* Pegawai: CATATAN read-only box (same look as DOKUMEN/TUGAS cards). */
+.cm-note-box {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #4a4c4e;
+  background: #f4f4f4;
+  border-radius: 12px;
+  padding: 10px 12px;
 }
 
 /* Fingers on an iPad: every control at least 44px. */
