@@ -11,6 +11,7 @@ import {
   useRegistrationList,
   useRejectRegistration,
   useReviewCoaches,
+  useRevokeFamilyMember,
   useScheduleTrial,
   useTrialSlots,
   useUpdateCapacity,
@@ -313,7 +314,79 @@ function DetailPanel({
           {detail.stage === 'selesai' && <SelesaiStage detail={detail} />}
         </>
       )}
+      <AkunKeluarga detail={detail} />
     </>
+  )
+}
+
+/** Blok "Akun keluarga" — kontrak admin §5: daftar akun ayah/ibu + undangan
+ * menunggu, dengan "Cabut akses" (konfirmasi inline, pola yang sama dengan
+ * hapus slot khusus di BaruStage). */
+function AkunKeluarga({ detail }: { detail: RegistrationDetail }) {
+  const ownerId = detail.family.members.find((m) => m.is_owner)?.user_id ?? null
+  const revoke = useRevokeFamilyMember(detail.id, ownerId)
+  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [err, setErr] = useState('')
+
+  return (
+    <div className="pa-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <h3 style={{ margin: 0, fontSize: 16 }}>Akun keluarga</h3>
+      {err && <span role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{err}</span>}
+      {detail.family.members.map((m) => {
+        const confirming = confirmId === m.user_id
+        return (
+          <div key={m.user_id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, border: '1px solid #e2e3e3', borderRadius: 12, padding: '10px 12px' }}>
+            <span style={{ flex: '1 1 220px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>{m.name} <span style={{ fontWeight: 400, color: '#4a4c4e' }}>· {m.relation}</span></span>
+              <span style={{ fontSize: 12, color: '#6c6e70' }}>{m.email}</span>
+            </span>
+            <span className="pa-mono" style={{ fontSize: 9.5, padding: '3px 6px', borderRadius: 5, background: m.is_owner ? '#1b1c1e' : '#eef0f1', color: m.is_owner ? '#ffffff' : '#4a4c4e' }}>
+              {m.is_owner ? 'AKUN UTAMA' : 'TERTAUT'}
+            </span>
+            {!m.is_owner && !confirming && (
+              <button type="button" className="pa-btn2" style={{ color: '#b53a22', borderColor: '#f0cfc6' }} onClick={() => setConfirmId(m.user_id)}>
+                Cabut akses
+              </button>
+            )}
+            {!m.is_owner && confirming && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fdf6f4', borderRadius: 10, padding: '6px 10px' }}>
+                <span style={{ fontSize: 12 }}>Yakin cabut akses {m.name.split(' ')[0]}?</span>
+                <button
+                  type="button"
+                  className="pa-btn2"
+                  style={{ color: '#b53a22', borderColor: '#f0cfc6' }}
+                  disabled={revoke.isPending}
+                  onClick={() =>
+                    revoke.mutate(m.user_id, {
+                      onSuccess: () => setConfirmId(null),
+                      onError: (e) => {
+                        setConfirmId(null)
+                        setErr(apiMessage(e, 'Akses gagal dicabut. Coba lagi.'))
+                      },
+                    })
+                  }
+                >
+                  Ya, cabut
+                </button>
+                <button type="button" className="pa-btn2" onClick={() => setConfirmId(null)}>Batal</button>
+              </div>
+            )}
+          </div>
+        )
+      })}
+      {detail.family.invitation && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, border: '1px solid #e2e3e3', borderRadius: 12, padding: '10px 12px' }}>
+          <span style={{ flex: '1 1 220px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <span style={{ fontSize: 13, fontWeight: 600 }}>{detail.family.invitation.email} <span style={{ fontWeight: 400, color: '#4a4c4e' }}>· {detail.family.invitation.relation}</span></span>
+            <span style={{ fontSize: 12, color: '#6c6e70' }}>Berlaku s/d {dateShort(detail.family.invitation.expires_at.slice(0, 10))}</span>
+          </span>
+          <span className="pa-mono" style={{ fontSize: 9.5, padding: '3px 6px', borderRadius: 5, background: '#fff3df', color: '#8a5a00' }}>UNDANGAN MENUNGGU</span>
+        </div>
+      )}
+      {detail.family.members.length <= 1 && !detail.family.invitation && (
+        <span style={{ fontSize: 12, color: '#6c6e70' }}>Belum ada orang tua kedua yang terhubung atau diundang.</span>
+      )}
+    </div>
   )
 }
 
