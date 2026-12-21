@@ -44,7 +44,7 @@ function getPageTitle(pathname: string, search: string): string {
     '/profile': 'Profile',
     '/training': 'Kelola pelatihan',
     '/studio': 'Pelatihan studio',
-    '/coaches': 'Manajemen coach',
+    '/coaches': 'Coach & pegawai',
     '/master-data': 'Master data',
     '/pendaftaran': 'Proses pendaftaran',
   }

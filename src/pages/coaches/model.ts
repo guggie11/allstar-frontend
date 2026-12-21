@@ -1,8 +1,10 @@
 /**
- * Manajemen coach (design v3, board 10): what the page derives from coach
- * profiles, class levels and program slots. Pure, so it is tested directly.
+ * Coach & pegawai (design v6, board 5.4): what the page derives from coach
+ * profiles, staff, class levels and program slots. Pure, so it is tested
+ * directly.
  */
 import type { CoachPosition, CoachProfile, CoachStatus } from '@/features/coaches/queries'
+import type { Staff, StaffJob, StaffStatus } from '@/features/staff/queries'
 import type { ClassLevel, Program, Venue } from '@/features/training/queries'
 
 export const POSITION_LABEL: Record<CoachPosition, string> = {
@@ -15,12 +17,21 @@ export const POSITION_LOOK: Record<CoachPosition, [string, string]> = {
   coach: ['#e9eaea', '#4a4c4e'],
   assistant: ['#eaf1f7', '#4a6f8c'],
 }
-export const STATUS_LABEL: Record<CoachStatus, string> = { active: 'Aktif', leave: 'Cuti', inactive: 'Nonaktif' }
-export const STATUS_LOOK: Record<CoachStatus, [string, string]> = {
+export const STATUS_LABEL: Record<CoachStatus | StaffStatus, string> = { active: 'Aktif', leave: 'Cuti', inactive: 'Nonaktif' }
+export const STATUS_LOOK: Record<CoachStatus | StaffStatus, [string, string]> = {
   active: ['#e8f4ed', '#1f7d52'],
   leave: ['#fbf3dd', '#96731a'],
   inactive: ['#e9eaea', '#6c6e70'],
 }
+export const JOB_LABEL: Record<StaffJob, string> = {
+  admin_ops: 'Admin operasional',
+  social_media: 'Sosial media',
+  cleaning: 'Kebersihan',
+  other: 'Lainnya',
+}
+export const JOBS = Object.keys(JOB_LABEL) as StaffJob[]
+/** The design gives every pegawai row the same tag colour, whatever the jabatan. */
+export const STAFF_TAG: [string, string] = ['#f4f4f4', '#55575a']
 
 export const DAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES']
@@ -59,10 +70,12 @@ export interface WeekLoad {
 
 /**
  * Weekly hours from the slots of the coach's programs that meet with a level
- * the coach leads. A slot for one level counts when the coach leads that
- * level; a slot for the whole program counts when the coach leads any of the
- * program's levels (or the program takes every level). A coach on leave or
- * switched off, or leading no level, has no schedule.
+ * the coach leads (or, for an assistant, a level they assist on — they sit
+ * in on the same sessions as the main coach). A slot for one level counts
+ * when the coach leads/assists that level; a slot for the whole program
+ * counts when the coach leads/assists any of the program's levels (or the
+ * program takes every level). A coach on leave or switched off, or with no
+ * level to lead or assist, has no schedule.
  */
 export function weekLoad(
   coach: CoachProfile,
@@ -71,10 +84,11 @@ export function weekLoad(
   venues: Venue[],
 ): WeekLoad {
   const hours = [0, 0, 0, 0, 0, 0, 0]
-  if (coach.status !== 'active' || coach.level_ids.length === 0) return { hours, total: 0, sessions: [] }
+  const taught = [...coach.level_ids, ...coach.assisted_level_ids]
+  if (coach.status !== 'active' || taught.length === 0) return { hours, total: 0, sessions: [] }
   const levelName = new Map(levels.map((l) => [l.id, l.name]))
   const venueName = new Map(venues.map((v) => [v.id, v.name]))
-  const mine = new Set(coach.level_ids)
+  const mine = new Set(taught)
   const groups = new Map<string, { days: number[]; start: string; end: string; what: string; where: string }>()
 
   for (const program of programs.filter((p) => coach.program_ids.includes(p.id) && p.is_active)) {
@@ -107,14 +121,20 @@ export function weekLoad(
 
 export type CertState = 'valid' | 'expiring' | 'expired'
 
-/** Days from today to the expiry date (negative once expired). */
-export function daysLeft(validUntil: string, today = new Date()): number {
+/** "Today" as a date-only value in WIB (UTC+7), independent of the browser's local timezone. */
+export function wibToday(now = new Date()): Date {
+  const wib = new Date(now.getTime() + 7 * 3_600_000)
+  return new Date(wib.getUTCFullYear(), wib.getUTCMonth(), wib.getUTCDate())
+}
+
+/** Days from today (WIB) to the expiry date (negative once expired). */
+export function daysLeft(validUntil: string, today = wibToday()): number {
   const end = new Date(`${validUntil}T00:00:00`)
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate())
   return Math.round((end.getTime() - start.getTime()) / 86_400_000)
 }
 
-export function certState(validUntil: string | null, today = new Date()): CertState {
+export function certState(validUntil: string | null, today = wibToday()): CertState {
   if (!validUntil) return 'valid'
   const left = daysLeft(validUntil, today)
   if (left < 0) return 'expired'
@@ -137,32 +157,41 @@ export function monthYear(iso: string | null): string {
 export interface Kpi {
   active: number
   heads: number
-  onLeave: number
+  assistants: number
   hours: number
+  /** "—" when there is no athlete count to compute a ratio from (always, for now). */
+  ratio: string
   /** Active class levels without an active lead coach, ladder order. */
   uncovered: ClassLevel[]
-  /** Coaches holding a certificate that expires within 90 days or already has. */
+  staffCount: number
+  staffNoAccount: number
+  /** Coaches/pegawai with a certificate or document expiring within 90 days (WIB), or already expired. */
   expiring: string[]
   publicCount: number
 }
 
 export function kpis(
   coaches: CoachProfile[],
+  staff: Staff[],
   levels: ClassLevel[],
   load: (c: CoachProfile) => WeekLoad,
-  today = new Date(),
+  today = wibToday(),
 ): Kpi {
   const active = coaches.filter((c) => c.status === 'active')
+  // Assistants do not hold a main level, so they never cover one.
   const covered = new Set(active.flatMap((c) => c.level_ids))
+  const coachExpiring = coaches.filter((c) => c.certifications.some((x) => certState(x.valid_until, today) !== 'valid'))
+  const staffExpiring = staff.filter((s) => s.documents.some((x) => certState(x.valid_until, today) !== 'valid'))
   return {
     active: active.length,
     heads: coaches.filter((c) => c.position === 'head_coach').length,
-    onLeave: coaches.filter((c) => c.status === 'leave').length,
+    assistants: coaches.filter((c) => c.position === 'assistant').length,
     hours: Math.round(active.reduce((a, c) => a + load(c).total, 0) * 10) / 10,
+    ratio: '—',
     uncovered: levels.filter((l) => l.is_active && !covered.has(l.id)),
-    expiring: coaches
-      .filter((c) => c.certifications.some((x) => certState(x.valid_until, today) !== 'valid'))
-      .map((c) => c.name),
+    staffCount: staff.length,
+    staffNoAccount: staff.filter((s) => !s.account || s.account.deleted).length,
+    expiring: [...coachExpiring.map((c) => c.name), ...staffExpiring.map((s) => s.name)],
     publicCount: coaches.filter((c) => c.is_public).length,
   }
 }
