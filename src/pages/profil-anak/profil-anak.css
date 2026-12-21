@@ -1,0 +1,220 @@
+/* Halaman Profil anak (orang tua), Tahap 1 — desain v6 papan 3.8/3.8b,
+   ProfilAnak.dc.html / ProfilKeluarga.dc.html. Kelas berawalan .pf- supaya
+   tidak bentrok dengan halaman lain (rg- di daftar, pa- di pendaftaran). */
+
+.pf {
+  min-height: 100vh;
+  background: #e9eaea;
+  color: #1b1c1e;
+  font-family: Geist, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.pf a { color: inherit; text-decoration: none; }
+.pf a:hover { color: #b53a22; }
+.pf a:focus-visible,
+.pf button:focus-visible,
+.pf input:focus-visible,
+.pf select:focus-visible,
+.pf textarea:focus-visible {
+  outline: 2px solid #d8452a;
+  outline-offset: 2px;
+}
+.pf-mono { font-family: 'Geist Mono', monospace; }
+
+.pf-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.pf-sb {
+  flex: 1 1 248px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 22px 16px;
+  border-right: 1px solid #dcdddd;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.pf-sb-nav { display: flex; flex-direction: column; gap: 2px; }
+.pf-sb-nav a,
+.pf-sb-nav span.pf-nav-disabled {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+.pf-nav-disabled { color: #a3a5a7; cursor: default; }
+.pf-nav-disabled:hover { color: #a3a5a7 !important; }
+
+.pf-main {
+  flex: 999 1 560px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 24px 32px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pf-tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 16px;
+}
+.pf-tab {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.pf-card {
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pf-card-row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.pf-dl { margin: 0; flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; }
+.pf-row {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid #f0f0f0;
+  align-items: baseline;
+}
+.pf-dt { flex: 0 0 132px; font-size: 12px; color: #6c6e70; }
+.pf-dd { margin: 0; flex: 1; min-width: 0; font-size: 13px; line-height: 1.45; }
+
+.pf-fld {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid #dcdddd;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+}
+textarea.pf-fld { min-height: 60px; padding: 8px 10px; resize: vertical; line-height: 1.4; }
+.pf-fld[aria-invalid='true'] { border-color: #c0402a; }
+
+.pf-btn-ghost {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid #dcdddd;
+  background: #ffffff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pf-btn-dark {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 0;
+  background: #1b1c1e;
+  color: #ffffff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pf-btn-dark:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.pf-switch {
+  flex: none;
+  width: 42px;
+  height: 24px;
+  border-radius: 12px;
+  border: 0;
+  padding: 2px;
+  cursor: pointer;
+  display: flex;
+}
+.pf-switch > span {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.pf-drawer { position: fixed; inset: 0; z-index: 40; display: none; }
+.pf-drawer[data-open] { display: block; }
+.pf-drawer__backdrop { position: absolute; inset: 0; background: rgba(27, 28, 30, 0.45); }
+.pf-drawer__panel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 272px;
+  max-width: 85vw;
+  background: #e9eaea;
+  overflow-y: auto;
+}
+.pf-drawer-toggle { display: none; }
+
+@media (max-width: 1023px) {
+  .pf-sb { display: none; }
+  .pf-drawer-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid #dcdddd;
+    background: #ffffff;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
+@media (max-width: 480px) {
+  .pf-main { padding: 16px !important; }
+  .pf-tablist {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pf-card-row { flex-direction: column; }
+  .pf-row { flex-direction: column; gap: 2px; }
+  .pf-dt { flex: none; }
+}
+
+/* Target sentuh 44px minimum pada perangkat layar sentuh. */
+@media (pointer: coarse) {
+  .pf-tab,
+  .pf-btn-ghost,
+  .pf-btn-dark,
+  .pf-sb-nav a,
+  .pf-nav-disabled,
+  .pf-drawer-toggle {
+    min-height: 44px;
+  }
+}

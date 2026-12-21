@@ -1,0 +1,191 @@
+import { test, expect, type Page } from '@playwright/test'
+
+/**
+ * Tata letak halaman orang tua /profil-anak (desain v6 papan 3.8/3.8b) —
+ * API dipalsukan lewat page.route (CI tidak punya backend berjalan).
+ * Diuji di 1440 (desktop), 820 (tablet, hasTouch — sidebar jadi laci) dan
+ * 390 (mobile, isMobile — tab bisa digulir horizontal): tidak ada scroll
+ * horizontal dan target sentuh utama >=44px di pointer:coarse.
+ */
+
+const WIDTHS: Array<{ name: string; width: number; height: number; hasTouch: boolean; isMobile: boolean }> = [
+  { name: '1440', width: 1440, height: 900, hasTouch: false, isMobile: false },
+  { name: '820', width: 820, height: 1180, hasTouch: true, isMobile: false },
+  { name: '390', width: 390, height: 844, hasTouch: true, isMobile: true },
+]
+
+function athleteDetail(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'medina', name: 'Medina Qurani', first_name: 'Medina', initials: 'MQ', reg_no: 'AS-2503-0117',
+    status: 'active', is_self: false, program: { id: 'p1', name: 'Reguler Weekday' }, level: null, coach: null,
+    submitted_at: '2026-03-04T03:00:00Z', age: 9, sex: 'P', birth_date: '2017-03-14',
+    general: { nickname: 'Medina', birth_place: 'Bandung', address: null, dominant_hand: 'right', updated_at: '2026-12-02T05:00:00Z', updated_by_role: 'parent' },
+    school: { school_name: 'SD Bandung Timur', school_grade: 'Kelas 4', school_pickup: 'Senin–Jumat 13.30', school_note: null, updated_at: null, updated_by_role: null },
+    health: {
+      blood_type: 'O', allergy: 'Udang (gatal ringan)', health_condition: 'Asma ringan saat sangat lelah', medication_carried: 'Inhaler',
+      routine_medication: null, doctor: null, insurance: 'BPJS Kesehatan aktif', coach_message: 'Beri istirahat bila napas berat.',
+      height_cm: null, weight_kg: null, updated_at: '2026-12-02T05:00:00Z', updated_by_role: 'parent',
+    },
+    gear: { shoe: 'Allstar 3x110 · ukuran 34', helmet: 'S', protector: 'Lutut, siku, tangan · S', jersey: 'Anak M', registration_gear: 'advice', updated_at: null, updated_by_role: null },
+    account_holder: { name: 'Hendra Qurani', relation: 'Ayah', phone: '0812 1111 4471', email: 'hendra@contoh.id' },
+    contacts: [
+      { id: 'c1', name: 'Sari Qurani', relation: 'Ibu', phone: '0813 2222 2290', can_pickup: true, emergency_order: 2, note: null },
+    ],
+    injuries: [
+      { id: 'i1', occurred_on: '2026-09-17', what: 'Pergelangan tangan kiri terkilir ringan', care: 'Kompres es, istirahat 2 minggu.', source: 'coach', status: 'recovered', created_at: '2026-09-17T03:00:00Z' },
+    ],
+    consents: {
+      media: { granted: false, updated_at: null },
+      internal: { granted: true, updated_at: null },
+      external_race: { granted: true, updated_at: null },
+      ai: { granted: false, updated_at: null },
+    },
+    documents: [
+      { key: 'birth_cert', label: 'Akta kelahiran', status: 'missing', required: true },
+      { key: 'health_letter', label: 'Surat keterangan sehat', status: 'missing', required: true },
+      { key: 'photo', label: 'Pas foto', status: 'missing', required: false },
+    ],
+    ...overrides,
+  }
+}
+
+const ATHLETES = {
+  medina: athleteDetail(),
+  rafa: athleteDetail({ id: 'rafa', name: 'Rafa Qurani', first_name: 'Rafa', initials: 'RQ', reg_no: 'AS-2609-0342', age: 6, school: null, contacts: [], injuries: [] }),
+}
+
+async function mockBackend(page: Page) {
+  await page.route('**/api/v1/auth/refresh', (route) => route.fulfill({ json: { data: { access_token: 'test-token' }, message: 'OK' } }))
+  await page.route('**/api/v1/auth/me', (route) =>
+    route.fulfill({ json: { data: { id: 'u1', name: 'Hendra Qurani', email: 'hendra@contoh.id', status: 'active', roles: [], permissions: [] }, message: 'OK' } }),
+  )
+  await page.route('**/api/v1/settings/public', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
+  await page.route('**/api/v1/menus/my-menu**', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
+  await page.route('**/api/v1/notifications/**', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
+
+  await page.route('**/api/v1/family/athletes', (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const items = Object.values(ATHLETES).map((a) => ({
+      id: a.id, name: a.name, first_name: a.first_name, initials: a.initials, reg_no: a.reg_no, status: a.status,
+      is_self: a.is_self, program: a.program, level: a.level, coach: a.coach, submitted_at: a.submitted_at, age: a.age,
+    }))
+    return route.fulfill({ json: { data: items, message: 'OK' } })
+  })
+  await page.route('**/api/v1/family/athletes/*', (route) => {
+    const url = new URL(route.request().url())
+    const id = url.pathname.split('/').pop()!
+    const a = (ATHLETES as Record<string, ReturnType<typeof athleteDetail>>)[id]
+    if (!a) return route.fulfill({ status: 404, json: { error: { code: 'ATHLETE_NOT_FOUND', message: 'Tidak ditemukan', details: [], request_id: 'x' } } })
+    return route.fulfill({ json: { data: a, message: 'OK' } })
+  })
+  await page.route('**/api/v1/family/athletes/*/consents', (route) => {
+    if (route.request().method() === 'PUT') {
+      return route.fulfill({ status: 500, json: { error: { code: 'SERVER_ERROR', message: 'Gagal menyimpan izin.', details: [], request_id: 'x' } } })
+    }
+    return route.fallback()
+  })
+}
+
+async function noOverflow(page: Page) {
+  const hasHScroll = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)
+  expect(hasHScroll, 'tidak boleh ada scroll horizontal').toBe(false)
+}
+
+async function assertTouchTargets(page: Page, selectors: string[]) {
+  for (const sel of selectors) {
+    const locator = page.locator(sel)
+    const count = await locator.count()
+    expect(count, `${sel}: tidak ditemukan satupun`).toBeGreaterThan(0)
+    for (let i = 0; i < count; i++) {
+      const box = await locator.nth(i).boundingBox()
+      expect(box, `${sel}[${i}] harus punya bounding box`).not.toBeNull()
+      if (box) expect(box.height, `${sel}[${i}] tinggi ${box.height}px < 44px`).toBeGreaterThanOrEqual(44)
+    }
+  }
+}
+
+const TAB_LABELS = ['Informasi umum', 'Sekolah', 'Kesehatan', 'Perlengkapan', 'Keluarga & akses', 'Riwayat cedera', 'Dokumen & izin', 'Galeri']
+
+for (const w of WIDTHS) {
+  test.describe(`tata letak /profil-anak @ ${w.name}`, () => {
+    test.use({ viewport: { width: w.width, height: w.height }, hasTouch: w.hasTouch, isMobile: w.isMobile })
+
+    test(`header & kartu anak tampil, tidak ada scroll horizontal (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/profil-anak')
+      await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
+      await expect(page.getByText('AS-2503-0117')).toBeVisible()
+      await expect(page.getByText('Ditentukan setelah sesi coba')).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`semua 8 tab bisa dibuka tanpa overflow (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/profil-anak')
+      await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
+      for (const label of TAB_LABELS) {
+        await page.getByRole('tab', { name: label }).click()
+        await expect(page.getByRole('tab', { name: label })).toHaveAttribute('aria-selected', 'true')
+        await noOverflow(page)
+      }
+    })
+
+    test(`?anak=rafa & ?tab=keluarga membuka anak & tab yang diminta (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/profil-anak?anak=rafa&tab=keluarga')
+      await expect(page.getByRole('heading', { name: 'Profil Rafa' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Akun utama' })).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`Perlengkapan: Ubah menampilkan field, Batal mengembalikan nilai (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/profil-anak')
+      await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
+      await page.getByRole('tab', { name: 'Perlengkapan' }).click()
+      await expect(page.getByText('Allstar 3x110 · ukuran 34')).toBeVisible()
+      await page.getByRole('button', { name: 'Ubah' }).click()
+      await page.getByLabel('Sepatu').fill('Sepatu baru - jangan simpan')
+      await page.getByRole('button', { name: 'Batal' }).click()
+      await expect(page.getByText('Sepatu baru - jangan simpan')).not.toBeVisible()
+      await expect(page.getByText('Allstar 3x110 · ukuran 34')).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`sakelar izin: gagal di server mengembalikan posisi semula (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/profil-anak')
+      await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
+      await page.getByRole('tab', { name: 'Dokumen & izin' }).click()
+      const sw = page.getByRole('switch', { name: 'Foto & video untuk publikasi' })
+      await expect(sw).toHaveAttribute('aria-checked', 'false')
+      await sw.click()
+      await expect(sw).toHaveAttribute('aria-checked', 'false') // PUT consents dipalsukan gagal (500)
+      await noOverflow(page)
+    })
+
+    test(`target sentuh >=44px pada kontrol utama (${w.name})`, async ({ page }) => {
+      test.skip(!w.hasTouch, 'hanya relevan di pointer:coarse')
+      await mockBackend(page)
+      await page.goto('/profil-anak')
+      await expect(page.getByRole('heading', { name: 'Profil Medina' })).toBeVisible()
+      await assertTouchTargets(page, ['[role="tab"]', 'button.pf-btn-ghost'])
+    })
+  })
+}
+
+test.describe('Sekolah tersembunyi untuk is_self', () => {
+  test('tab Sekolah tidak tampil dan judul jadi "Profil saya"', async ({ page }) => {
+    await mockBackend(page)
+    await page.route('**/api/v1/family/athletes', (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      return route.fulfill({ json: { data: [{ id: 'medina', name: 'Medina Qurani', first_name: 'Medina', initials: 'MQ', reg_no: 'AS-2503-0117', status: 'active', is_self: true, program: { id: 'p1', name: 'Reguler Weekday' }, level: null, coach: null, submitted_at: '2026-03-04T03:00:00Z', age: 19 }], message: 'OK' } })
+    })
+    await page.route('**/api/v1/family/athletes/medina', (route) =>
+      route.fulfill({ json: { data: athleteDetail({ is_self: true, age: 19 }), message: 'OK' } }),
+    )
+    await page.goto('/profil-anak')
+    await expect(page.getByRole('heading', { name: 'Profil saya' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Sekolah' })).toHaveCount(0)
+  })
+})

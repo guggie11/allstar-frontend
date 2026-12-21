@@ -68,6 +68,21 @@ export const router = createBrowserRouter([
   },
   // Tautan lama ke /register dibawa ke halaman Daftar yang baru.
   { path: '/register', element: <Navigate to="/daftar" replace /> },
+  // Profil anak (orang tua), Tahap 1 (desain v6 papan 3.8). Halaman ini
+  // punya kerangka sendiri (sidebar atlet), bukan AppLayout admin.
+  {
+    path: '/profil-anak',
+    lazy: async () => {
+      const { ProfilAnakPage } = await import('../pages/profil-anak')
+      return {
+        Component: () => (
+          <ProtectedRoute>
+            <ProfilAnakPage />
+          </ProtectedRoute>
+        ),
+      }
+    },
+  },
   {
     path: '/forgot-password',
     lazy: async () => {
