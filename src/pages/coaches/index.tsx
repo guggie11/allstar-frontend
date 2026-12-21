@@ -24,6 +24,7 @@ import {
   useUpdateStaff,
 } from '@/features/staff/queries'
 import { classLevels, disciplines as disciplineApi, programs as programApi, venues as venueApi } from '@/features/training/queries'
+import { formatPhoneDisplay } from '@/features/family/model'
 import { apiMessage } from '@/pages/curriculum/model'
 import {
   CERT_LOOK,
@@ -286,7 +287,7 @@ export function CoachesPage() {
     <div className="cm-page">
       <header className="cm-head">
         <div className="cm-head__text">
-          <span className="cm-mono cm-eyebrow">PROFIL · KONTRAK · PENUGASAN · DATA CONTOH</span>
+          <span className="cm-mono cm-eyebrow">PROFIL · PENUGASAN · DOKUMEN</span>
           <h1 className="cm-h1">Coach &amp; pegawai</h1>
         </div>
         {canCreate && (
@@ -340,7 +341,7 @@ export function CoachesPage() {
 
       <div className="cm-body">
         <section aria-label="Daftar coach dan pegawai" className="cm-list">
-          <div role="group" aria-label="Kelompok" className="cm-seg">
+          <div role="group" aria-label="Saring daftar" className="cm-seg">
             {FILTERS.map(([key, label]) => {
               const count = key === 'all' ? rows.length : key === 'coach' ? presentCoaches.length : presentStaff.length
               return (
@@ -587,11 +588,12 @@ function AccountCard({
 }
 
 function DeleteBox({
-  blocked, name, blockedNames, busy, canDelete, onDelete, onToggleStatus, onClose, statusBtn,
+  blocked, name, blockedNames, nonBlockedText, busy, canDelete, onDelete, onToggleStatus, onClose, statusBtn,
 }: {
   blocked: boolean
   name: string
   blockedNames: string
+  nonBlockedText: string
   busy: boolean
   canDelete: boolean
   onDelete: () => void
@@ -603,7 +605,7 @@ function DeleteBox({
     <div role="alert" className="cm-confirm" style={{ background: blocked ? '#fbf3dd' : '#fdece8', color: blocked ? '#96731a' : '#c0402a' }}>
       {blocked
         ? `${name} masih memegang ${blockedNames}. Pindahkan level ke coach lain dulu, atau nonaktifkan saja supaya riwayat penilaiannya tetap tersimpan.`
-        : `Hapus ${name} permanen? Riwayat slip honor & gaji yang sudah dibayar tetap tersimpan.`}
+        : nonBlockedText}
       <div className="cm-row">
         {!blocked && canDelete && (
           <button type="button" className="cm-btn cm-btn--danger" onClick={onDelete} disabled={busy}>
@@ -910,9 +912,8 @@ function CoachDetail(p: CoachDetailProps) {
   const blocked = sel.level_ids.length > 0
   const order = publicOrder(p.coaches)
   const rank = sel.is_public ? order.findIndex((c) => c.id === sel.id) + 1 : null
-  const meta = [sel.phone, sel.joined_year ? `BERGABUNG ${sel.joined_year}` : null, sel.experience?.toUpperCase()]
-    .filter(Boolean)
-    .join(' · ')
+  const metaParts = [sel.phone ? formatPhoneDisplay(sel.phone) : null, sel.joined_year ? `BERGABUNG ${sel.joined_year}` : null, sel.experience?.toUpperCase()].filter(Boolean)
+  const meta = metaParts.join(' · ') + (sel.account_status === 'pending' && metaParts.length ? ' · undangan belum diterima' : '')
   const max = Math.max(4, ...p.load.hours)
   const asst = sel.position === 'assistant'
 
@@ -964,6 +965,7 @@ function CoachDetail(p: CoachDetailProps) {
           blocked={blocked}
           name={sel.name}
           blockedNames={led}
+          nonBlockedText={`Hapus profil coach ${sel.name}? Akunnya tetap ada, hanya tidak lagi menjadi coach.`}
           busy={p.busy}
           canDelete={p.canDelete}
           onDelete={p.onDelete}
@@ -1132,16 +1134,25 @@ function StaffDetail(p: StaffDetailProps) {
   const { sel } = p
   const [rBg, rFg] = STAFF_TAG
   const [sBg, sFg] = STATUS_LOOK[sel.status]
-  const meta = [sel.phone, sel.joined_year ? `BERGABUNG ${sel.joined_year}` : null].filter(Boolean).join(' · ')
+  const metaParts = [sel.phone ? formatPhoneDisplay(sel.phone) : null, sel.joined_year ? `BERGABUNG ${sel.joined_year}` : null].filter(Boolean)
+  const meta = metaParts.join(' · ') + (sel.account?.account_status === 'pending' && metaParts.length ? ' · undangan belum diterima' : '')
 
   const accLook = sel.account
-    ? {
-        bg: '#e6eff6', fg: '#2f5f85',
-        icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
-        title: `Akun manajemen: ${sel.account.role_names.join(', ') || '—'}`,
-        text: 'Login hanya untuk mengelola sistem (pendaftaran, anggota, buku kas). Tidak ada menu slip pribadi.',
-        link: true,
-      }
+    ? sel.account.role_names.length
+      ? {
+          bg: '#e6eff6', fg: '#2f5f85',
+          icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
+          title: `Akun manajemen: ${sel.account.role_names.join(', ')}`,
+          text: 'Login hanya untuk mengelola sistem (pendaftaran, anggota, buku kas). Tidak ada menu slip pribadi.',
+          link: true,
+        }
+      : {
+          bg: '#e6eff6', fg: '#2f5f85',
+          icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
+          title: 'Akun aplikasi: belum ada peran',
+          text: 'Akun ini belum diberi peran. Atur perannya di Pengguna & akses.',
+          link: true,
+        }
     : {
         bg: '#f4f4f4', fg: '#6c6e70',
         icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM4 4l16 16',
@@ -1190,6 +1201,7 @@ function StaffDetail(p: StaffDetailProps) {
           blocked={false}
           name={sel.name}
           blockedNames=""
+          nonBlockedText={`Hapus ${sel.name} permanen? Data dan dokumennya ikut terhapus.`}
           busy={p.busy}
           canDelete={p.canDelete}
           onDelete={p.onDelete}

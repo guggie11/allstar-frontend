@@ -162,14 +162,14 @@ beforeEach(() => {
   staffDeletes = []
   coaches = [
     coach('hc', 'Rina Head', { position: 'head_coach', level_ids: ['sirius'], program_ids: ['weekend'], is_public: true, public_order: 1,
-      specialization: 'Speed Slalom', phone: '0812', experience: '8 tahun melatih', bio: 'Pembina atlet Pro',
+      specialization: 'Speed Slalom', phone: '081200001111', account_status: 'pending', experience: '8 tahun melatih', bio: 'Pembina atlet Pro',
       certifications: [{ id: 'c1', name: 'Lisensi pelatih', valid_until: '2099-12-31' }] }),
     coach('b', 'Budi Coach', { level_ids: ['swift'], program_ids: ['weekday'], is_public: true, public_order: 2 }),
     coach('as', 'Sari Asisten', { position: 'assistant', status: 'leave' }),
   ]
   staffList = [
-    staffMember('rina-adm', 'Rina Admin', { job: 'admin_ops', duties: 'Pendaftaran & buku kas', work_hours: 'Sen–Sab · 09.00–17.00',
-      account: { user_id: 'u-rina', email: 'rina@x.com', account_status: 'active', role_names: ['Admin operasional'] } }),
+    staffMember('rina-adm', 'Rina Admin', { job: 'admin_ops', duties: 'Pendaftaran & buku kas', work_hours: 'Sen–Sab · 09.00–17.00', phone: '081300002222',
+      account: { user_id: 'u-rina', email: 'rina@x.com', account_status: 'pending', role_names: ['Admin operasional'] } }),
     staffMember('bersih', 'Petugas Kebersihan', { job: 'cleaning', duties: 'Kebersihan area latihan', work_hours: 'Sen–Sab · 07.00–12.00' }),
   ]
   createReply = { coach: coach('new', 'Coach Baru'), invite_sent: false, invite_link: 'https://x/accept-invitation?token=abc' }
@@ -235,7 +235,7 @@ describe('CoachesPage', () => {
     login(MANAGE)
     renderPage()
     await screen.findByRole('article', { name: 'Rina Head' })
-    const group = within(screen.getByRole('group', { name: 'Kelompok' }))
+    const group = within(screen.getByRole('group', { name: 'Saring daftar' }))
     expect(group.getByRole('button', { name: /Semua/ })).toHaveTextContent('5')
     expect(group.getByRole('button', { name: /^Coach/ })).toHaveTextContent('3')
     expect(group.getByRole('button', { name: /Pegawai/ })).toHaveTextContent('2')
@@ -274,6 +274,7 @@ describe('CoachesPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Hapus atau nonaktifkan' }))
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent('Budi Coach masih memegang Swift')
+    expect(alert).not.toHaveTextContent('slip honor')
     expect(within(alert).queryByRole('button', { name: 'Ya, hapus' })).toBeNull()
     await userEvent.click(within(alert).getByRole('button', { name: 'Nonaktifkan' }))
     await waitFor(() => expect(patches).toEqual([{ id: 'b', body: { status: 'inactive' } }]))
@@ -285,7 +286,8 @@ describe('CoachesPage', () => {
     await userEvent.click(await within(list()).findByRole('button', { name: /Petugas Kebersihan/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Hapus atau nonaktifkan' }))
     const alert = screen.getByRole('alert')
-    expect(alert).toHaveTextContent('Hapus Petugas Kebersihan permanen?')
+    expect(alert).toHaveTextContent('Hapus Petugas Kebersihan permanen? Data dan dokumennya ikut terhapus.')
+    expect(alert).not.toHaveTextContent('slip honor')
     await userEvent.click(within(alert).getByRole('button', { name: 'Ya, hapus' }))
     await waitFor(() => expect(staffDeletes).toEqual(['bersih']))
     await waitFor(() => expect(within(list()).queryByRole('button', { name: /Petugas Kebersihan/ })).toBeNull())
@@ -321,6 +323,51 @@ describe('CoachesPage', () => {
     const card = await screen.findByRole('article', { name: 'Rina Head' })
     expect(within(card).getByText('Akun aplikasi: Head coach')).toBeInTheDocument()
     expect(within(card).getByRole('link', { name: /Atur di Pengguna & akses/ })).toHaveAttribute('href', '/users')
+  })
+
+  it('phone numbers are grouped 4-4-rest, and a pending invitation is flagged in the meta line', async () => {
+    login(MANAGE)
+    renderPage()
+    const card = await screen.findByRole('article', { name: 'Rina Head' })
+    expect(within(card).getByText(/0812 0000 1111/)).toBeInTheDocument()
+    expect(within(card).getByText(/undangan belum diterima/)).toBeInTheDocument()
+
+    await userEvent.click(await within(list()).findByRole('button', { name: /Rina Admin/ }))
+    const staffCard = screen.getByRole('article', { name: 'Rina Admin' })
+    expect(within(staffCard).getByText(/0813 0000 2222/)).toBeInTheDocument()
+    expect(within(staffCard).getByText(/undangan belum diterima/)).toBeInTheDocument()
+  })
+
+  it('a linked pegawai account with no role shown as "Akun aplikasi: belum ada peran"', async () => {
+    staffList = [...staffList, staffMember('no-role', 'Tanpa Peran', {
+      account: { user_id: 'u-nr', email: 'nr@x.com', account_status: 'active', role_names: [] },
+    })]
+    login(MANAGE)
+    renderPage()
+    await userEvent.click(await within(list()).findByRole('button', { name: /Tanpa Peran/ }))
+    const card = screen.getByRole('article', { name: 'Tanpa Peran' })
+    expect(within(card).getByText('Akun aplikasi: belum ada peran')).toBeInTheDocument()
+    expect(within(card).getByText('Akun ini belum diberi peran. Atur perannya di Pengguna & akses.')).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: /Atur di Pengguna & akses/ })).toHaveAttribute('href', '/users')
+  })
+
+  it('the page eyebrow never shows the design\'s sample-data or unbuilt-Kontrak markers', async () => {
+    login(MANAGE)
+    renderPage()
+    await screen.findByRole('article', { name: 'Rina Head' })
+    expect(screen.getByText('PROFIL · PENUGASAN · DOKUMEN')).toBeInTheDocument()
+    expect(screen.queryByText(/DATA CONTOH/)).toBeNull()
+    expect(screen.queryByText(/^PROFIL · KONTRAK/)).toBeNull()
+  })
+
+  it('deleting a coach who holds no level says the account stays, minus the coach role', async () => {
+    login(MANAGE)
+    renderPage()
+    await userEvent.click(await within(list()).findByRole('button', { name: /Sari Asisten/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Hapus atau nonaktifkan' }))
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('Hapus profil coach Sari Asisten? Akunnya tetap ada, hanya tidak lagi menjadi coach.')
+    expect(within(alert).getByRole('button', { name: 'Ya, hapus' })).toBeInTheDocument()
   })
 
   it('Kontrak & honor and Kinerja are static placeholders with no numbers or buttons', async () => {
