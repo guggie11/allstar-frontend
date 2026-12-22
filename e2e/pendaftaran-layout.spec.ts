@@ -26,31 +26,56 @@ const ATHLETES: Record<string, Record<string, unknown>> = {
   a1: {
     id: 'a1', reg_no: 'REG-2612-0051', name: 'Kirana Dewi', age: 7, age_category: 'Anak (7–9)',
     program: { id: 'p1', name: 'Reguler Weekend' }, parent_name: 'Rina Dewi', stage: 'baru', status: 'pending',
-    submitted_at: '2026-12-17T03:00:00Z', waiting_days: 2, trial: null, decision_reason: null,
+    submitted_at: '2026-12-17T03:00:00Z', waiting_days: 2, trial: null, decision_reason: null, former_member: false,
   },
   a2: {
     id: 'a2', reg_no: 'REG-2612-0052', name: 'Bima Santoso', age: 9, age_category: 'Anak (7–9)',
     program: { id: 'p1', name: 'Reguler Weekday' }, parent_name: 'Agus Santoso', stage: 'baru', status: 'pending',
-    submitted_at: '2026-12-18T03:00:00Z', waiting_days: 8, trial: null, decision_reason: null,
+    submitted_at: '2026-12-18T03:00:00Z', waiting_days: 8, trial: null, decision_reason: null, former_member: false,
   },
   a3: {
     id: 'a3', reg_no: 'REG-2612-0042', name: 'Nadia Putri', age: 13, age_category: 'Pra-remaja (10–12)',
     program: { id: 'p1', name: 'Reguler Weekend' }, parent_name: 'Sari Wulandari', stage: 'jadwal', status: 'trial',
     submitted_at: '2026-12-12T03:00:00Z', waiting_days: 7,
-    trial: { date: '2026-12-12', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }, decision_reason: null,
+    trial: { date: '2026-12-12', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }, decision_reason: null, former_member: false,
   },
   a5: {
     id: 'a5', reg_no: 'REG-2612-0039', name: 'Dimas Arya', age: 11, age_category: 'Pra-remaja (10–12)',
     program: { id: 'p1', name: 'Reguler Weekend' }, parent_name: 'Hendra Arya', stage: 'asesmen', status: 'trial',
     submitted_at: '2026-12-08T03:00:00Z', waiting_days: 0,
-    trial: { date: '2026-12-13', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }, decision_reason: null,
+    trial: { date: '2026-12-13', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }, decision_reason: null, former_member: false,
+  },
+  a6: {
+    id: 'a6', reg_no: 'REG-2612-0036', name: 'Salsa Nabila', age: 8, age_category: 'Anak (7–9)',
+    program: { id: 'p1', name: 'Reguler Weekend' }, parent_name: 'Nabila Putri', stage: 'keputusan', status: 'trial',
+    submitted_at: '2026-12-05T03:00:00Z', waiting_days: 14,
+    trial: { date: '2026-12-13', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }, decision_reason: null, former_member: true,
+  },
+  a9: {
+    id: 'a9', reg_no: 'REG-2612-0041', name: 'Raka Pratama', age: 10, age_category: 'Anak (7–9)',
+    program: { id: 'p1', name: 'Reguler Weekend' }, parent_name: 'Sari Wulandari', stage: 'selesai', status: 'accepted',
+    submitted_at: '2026-12-01T03:00:00Z', waiting_days: 0, trial: null, decision_reason: null, former_member: false,
   },
   a8: {
     id: 'a8', reg_no: 'REG-2611-0028', name: 'Fajar Hidayat', age: 12, age_category: 'Pra-remaja (10–12)',
     program: { id: 'p1', name: 'Fun Holiday' }, parent_name: 'Yuni Hidayat', stage: 'selesai', status: 'declined',
-    submitted_at: '2026-11-20T03:00:00Z', waiting_days: 0, trial: null, decision_reason: 'Tidak hadir sesi coba 2 kali',
+    submitted_at: '2026-11-20T03:00:00Z', waiting_days: 0, trial: null, decision_reason: 'Tidak hadir sesi coba 2 kali', former_member: false,
   },
 }
+
+const MATERIALS = [
+  { id: 'm1', name: 'Meluncur maju', hint: 'Posisi siap, dorongan kaki bergantian', tier: { id: 't0', name: 'Pemula', order: 0 }, subcategory: 'Teknik · Dorongan & meluncur', top: 'teknik', disciplines: [{ id: 'd1', name: 'Beginner' }] },
+  { id: 'm2', name: 'T-stop', hint: 'Berhenti dengan satu kaki di belakang', tier: { id: 't0', name: 'Pemula', order: 0 }, subcategory: 'Teknik · Pengereman', top: 'teknik', disciplines: [{ id: 'd1', name: 'Beginner' }] },
+  { id: 'm3', name: 'Crossover', hint: 'Crossover maju di tikungan', tier: { id: 't1', name: 'Menengah', order: 1 }, subcategory: 'Teknik · Belok & crossover', top: 'teknik', disciplines: [{ id: 'd2', name: 'Speed slalom' }] },
+  { id: 'm4', name: 'Eagle', hint: 'Kaki terbuka, gerak menyamping', tier: { id: 't2', name: 'Mahir', order: 2 }, subcategory: 'Trik · Slalom cone', top: 'trik', disciplines: [{ id: 'd3', name: 'Classic slalom' }] },
+]
+const CLASS_LEVELS = [
+  { id: 'l0', name: 'Swift', order: 0 },
+  { id: 'l1', name: 'Canopus 1', order: 1 },
+  { id: 'l2', name: 'Canopus 2', order: 2 },
+  { id: 'l3', name: 'Canopus 3', order: 3 },
+  { id: 'l4', name: 'Sirius', order: 4 },
+]
 
 const DETAIL: Record<string, Record<string, unknown>> = {
   a1: {
@@ -61,6 +86,7 @@ const DETAIL: Record<string, Record<string, unknown>> = {
     parent: { name: 'Rina Dewi', relation: 'Ibu', phone: '0812 1111 2201', email: 'rina@test.com', kind: 'parent' },
     checks: { data: false, setuju: false, kontak: false, sehat: false }, trial: null, decision: null,
     family: { members: [{ user_id: 'owner-a1', name: 'Rina Dewi', relation: 'Ibu', email: 'rina@test.com', is_owner: true }], invitation: null },
+    former_member: false, former_level: null, assessment: null, placement: null,
   },
   a3: {
     id: 'a3', reg_no: 'REG-2612-0042', name: 'Nadia Putri', birth_date: '2013-08-14', age: 13, age_category: 'Pra-remaja (10–12)', sex: 'P',
@@ -72,6 +98,7 @@ const DETAIL: Record<string, Record<string, unknown>> = {
     trial: { session_id: 'ts1', date: '2026-12-12', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach: { id: 'c1', name: 'Dani', specialization: 'Kelas Pemula' }, contacted: true, attended: null, absences: 0, scheduled_at: '2026-12-10T03:00:00Z' },
     decision: null,
     family: { members: [{ user_id: 'owner-a3', name: 'Sari Wulandari', relation: 'Ibu', email: 'sari@test.com', is_owner: true }], invitation: null },
+    former_member: false, former_level: null, assessment: null, placement: null,
   },
   a5: {
     id: 'a5', reg_no: 'REG-2612-0039', name: 'Dimas Arya', birth_date: '2015-05-02', age: 11, age_category: 'Pra-remaja (10–12)', sex: 'L',
@@ -83,6 +110,53 @@ const DETAIL: Record<string, Record<string, unknown>> = {
     trial: { session_id: 'ts0', date: '2026-12-13', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach: { id: 'c1', name: 'Dani', specialization: 'Kelas Pemula' }, contacted: true, attended: true, absences: 0, scheduled_at: '2026-12-01T03:00:00Z' },
     decision: null,
     family: { members: [{ user_id: 'owner-a5', name: 'Hendra Arya', relation: 'Ayah', email: 'hendra@test.com', is_owner: true }], invitation: null },
+    former_member: false, former_level: null, assessment: null, placement: null,
+  },
+  a6: {
+    id: 'a6', reg_no: 'REG-2612-0036', name: 'Salsa Nabila', birth_date: '2018-10-11', age: 8, age_category: 'Anak (7–9)', sex: 'P',
+    program: { id: 'p1', name: 'Reguler Weekend', kind: 'weekend' }, experience: 'none', previous_club: null, gear: 'skates_only',
+    health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+    media_consent: false, submitted_at: '2026-12-05T03:00:00Z', waiting_days: 14, stage: 'keputusan', status: 'trial',
+    parent: { name: 'Nabila Putri', relation: 'Ibu', phone: '0838 5555 0911', email: 'nabila@test.com', kind: 'parent' },
+    checks: { data: true, setuju: true, kontak: true, sehat: true },
+    trial: { session_id: 'ts6', date: '2026-12-13', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach: { id: 'c1', name: 'Dani', specialization: 'Kelas Pemula' }, contacted: true, attended: true, absences: 0, scheduled_at: '2026-12-01T03:00:00Z' },
+    decision: null,
+    family: { members: [{ user_id: 'owner-a6', name: 'Nabila Putri', relation: 'Ibu', email: 'nabila@test.com', is_owner: true }], invitation: null },
+    former_member: true, former_level: { id: 'l2', name: 'Canopus 2' },
+    assessment: {
+      coach_name: 'Dani', gear_safe: true, note: 'Berani dan fokus. Meluncur lurus sudah stabil, perlu latihan berbelok dan berhenti T-stop.',
+      assessed_at: '2026-12-13T03:00:00Z', avg: 3.3, suggested_level: { id: 'l1', name: 'Canopus 1' },
+      scores: [
+        { material_id: 'm1', name: 'Meluncur maju', tier_name: 'Pemula', score: 4 },
+        { material_id: 'm2', name: 'T-stop', tier_name: 'Pemula', score: 3 },
+        { material_id: 'm3', name: 'Crossover', tier_name: 'Menengah', score: 3 },
+      ],
+    },
+    placement: null,
+  },
+  a9: {
+    id: 'a9', reg_no: 'REG-2612-0041', name: 'Raka Pratama', birth_date: '2016-05-02', age: 10, age_category: 'Anak (7–9)', sex: 'L',
+    program: { id: 'p1', name: 'Reguler Weekend', kind: 'weekend' }, experience: 'none', previous_club: null, gear: 'advice',
+    health_condition: 'Alergi kacang', allergy: 'Kacang', injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+    media_consent: false, submitted_at: '2026-12-01T03:00:00Z', waiting_days: 0, stage: 'selesai', status: 'accepted',
+    parent: { name: 'Sari Wulandari', relation: 'Ibu', phone: '0812 3456 7890', email: 'sari@test.com', kind: 'parent' },
+    checks: { data: true, setuju: true, kontak: true, sehat: true },
+    trial: { session_id: 'ts9', date: '2026-12-02', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach: { id: 'c1', name: 'Dani', specialization: 'Kelas Pemula' }, contacted: true, attended: true, absences: 0, scheduled_at: '2026-11-28T03:00:00Z' },
+    decision: null, former_member: false, former_level: null,
+    assessment: {
+      coach_name: 'Dani', gear_safe: true, note: 'Semangat tinggi. Mulai dari dasar: posisi badan, meluncur, dan cara jatuh yang aman.',
+      assessed_at: '2026-12-02T03:00:00Z', avg: 1.8, suggested_level: { id: 'l0', name: 'Swift' },
+      scores: [
+        { material_id: 'm1', name: 'Meluncur maju', tier_name: 'Pemula', score: 2 },
+        { material_id: 'm2', name: 'T-stop', tier_name: 'Pemula', score: 1 },
+      ],
+    },
+    placement: {
+      decision: 'terima', level: { id: 'l0', name: 'Swift' }, reason: null, note: null,
+      first_session: { date: '2027-01-09', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' },
+      class_schedule: 'Sabtu & Minggu · 10.00–12.00', report_published_at: null, report_called: false, level_change: null,
+    },
+    family: { members: [{ user_id: 'owner-a9', name: 'Sari Wulandari', relation: 'Ibu', email: 'sari@test.com', is_owner: true }], invitation: null },
   },
   a8: {
     id: 'a8', reg_no: 'REG-2611-0028', name: 'Fajar Hidayat', birth_date: '2014-02-15', age: 12, age_category: 'Pra-remaja (10–12)', sex: 'L',
@@ -93,6 +167,7 @@ const DETAIL: Record<string, Record<string, unknown>> = {
     checks: { data: true, setuju: true, kontak: true, sehat: true }, trial: null,
     decision: { reason: 'Tidak hadir sesi coba 2 kali', note: 'Silakan daftar lagi untuk periode berikutnya.', decided_at: '2026-11-25T03:00:00Z', decided_by_name: 'Admin' },
     family: { members: [{ user_id: 'owner-a8', name: 'Yuni Hidayat', relation: 'Ibu', email: 'yuni@test.com', is_owner: true }], invitation: null },
+    former_member: false, former_level: null, assessment: null, placement: null,
   },
 }
 
@@ -136,6 +211,21 @@ async function mockBackend(page: Page) {
   await page.route('**/api/v1/admin/registrations/trial-slots**', (route) => route.fulfill({ json: { data: SLOTS, message: 'OK' } }))
   await page.route('**/api/v1/admin/registrations/coaches', (route) => route.fulfill({ json: { data: COACHES, message: 'OK' } }))
   await page.route('**/api/v1/admin/registrations/venues', (route) => route.fulfill({ json: { data: VENUES, message: 'OK' } }))
+  await page.route('**/api/v1/admin/registrations/assessment-materials', (route) => route.fulfill({ json: { data: MATERIALS, message: 'OK' } }))
+  await page.route('**/api/v1/admin/registrations/levels', (route) => route.fulfill({ json: { data: CLASS_LEVELS, message: 'OK' } }))
+  await page.route('**/api/v1/admin/registrations/*/assessment', (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    return route.fulfill({ json: { data: {}, message: 'Asesmen tersimpan' } })
+  })
+  await page.route('**/api/v1/admin/registrations/*/decision', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    return route.fulfill({ json: { data: {}, message: 'Keputusan tersimpan' } })
+  })
+  await page.route('**/api/v1/admin/registrations/*/report', (route) => {
+    const method = route.request().method()
+    if (method !== 'POST' && method !== 'PATCH') return route.fallback()
+    return route.fulfill({ json: { data: {}, message: 'OK' } })
+  })
   await page.route('**/api/v1/admin/registrations/trial-sessions', (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
     return route.fulfill({
@@ -366,18 +456,18 @@ for (const w of WIDTHS) {
       await noOverflow(page)
     })
 
-    test(`tahap asesmen (${w.name}): teks menunggu Tahap B tampil`, async ({ page }) => {
+    test(`tahap asesmen (${w.name}): form penilaian trik tampil`, async ({ page }) => {
       await mockBackend(page)
       await page.goto('/pendaftaran?id=a5')
       await expect(page.getByRole('heading', { name: 'Dimas Arya' })).toBeVisible()
-      await expect(page.getByText('Asesmen oleh coach dan keputusan Head Coach menyusul di tahap berikutnya.')).toBeVisible()
+      await expect(page.getByText('3 · Asesmen murid')).toBeVisible()
       await noOverflow(page)
     })
 
     test(`tahap selesai/ditolak (${w.name}): laporan penolakan tampil`, async ({ page }) => {
       await mockBackend(page)
       await page.goto('/pendaftaran?id=a8')
-      await expect(page.getByRole('heading', { name: 'Laporan hasil pendaftaran' }).or(page.getByText('Laporan hasil pendaftaran'))).toBeVisible()
+      await expect(page.getByText('Laporan hasil sesi coba')).toBeVisible()
       await expect(page.getByText('Tidak hadir sesi coba 2 kali')).toBeVisible()
       await noOverflow(page)
     })
@@ -411,6 +501,73 @@ for (const w of WIDTHS) {
       await page.goto('/pendaftaran?id=a3')
       await expect(page.getByRole('heading', { name: 'Nadia Putri' })).toBeVisible()
       await assertTouchTargets(page, ['.pa-check-row', 'button.pa-btn', 'button.pa-btn2'])
+
+      // Tahap asesmen: radio skor 1-5 di rubrik (dirender begitu trik dipilih).
+      await page.goto('/pendaftaran?id=a5')
+      await expect(page.getByText('3 · Asesmen murid')).toBeVisible()
+      await page.getByRole('checkbox', { name: /Meluncur maju/ }).click()
+      await assertTouchTargets(page, ['.pa-score-btn'])
+    })
+
+    test(`Tahap B step 3 (${w.name}): rubrik 1 baris di dalam kartu, skor sebaris`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/pendaftaran?id=a5')
+      await expect(page.getByText('3 · Asesmen murid')).toBeVisible()
+      await page.getByRole('checkbox', { name: /Meluncur maju/ }).click()
+      const row = page.locator('.pa-card').getByText('Meluncur maju').locator('xpath=ancestor::div[contains(@style,"border-bottom")][1]')
+      await expect(row).toBeVisible()
+      const radiogroup = row.getByRole('radiogroup')
+      await expect(radiogroup).toBeVisible()
+      const rowBox = await row.boundingBox()
+      const radioBox = await radiogroup.boundingBox()
+      expect(rowBox).not.toBeNull()
+      expect(radioBox).not.toBeNull()
+      if (rowBox && radioBox) {
+        // Radiogroup harus tetap di dalam baris kartunya (tidak lepas ke luar).
+        expect(radioBox.y).toBeGreaterThanOrEqual(rowBox.y - 2)
+        expect(radioBox.y + radioBox.height).toBeLessThanOrEqual(rowBox.y + rowBox.height + 2)
+      }
+      await noOverflow(page)
+    })
+
+    test(`Tahap B step 4 (${w.name}): hasil asesmen (score bars) + penempatan & keputusan tampil`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/pendaftaran?id=a6')
+      await expect(page.getByText('Hasil asesmen')).toBeVisible()
+      await expect(page.getByText('4 · Penempatan & keputusan')).toBeVisible()
+      await expect(page.getByText('Level terakhir:')).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`Tahap B step 4 terima (${w.name}): pilih level, Terima, tombol & helper text`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/pendaftaran?id=a6')
+      await expect(page.getByText('Hasil asesmen')).toBeVisible()
+      await page.getByRole('radio', { name: /Canopus 2/ }).click()
+      await page.getByRole('radio', { name: 'Terima' }).click()
+      await expect(page.getByRole('button', { name: 'Simpan keputusan · terima di Canopus 2' })).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`Tahap B step 4 tolak (${w.name}): pilih Tolak, alasan wajib, saran untuk orang tua`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/pendaftaran?id=a6')
+      await expect(page.getByText('Hasil asesmen')).toBeVisible()
+      await page.getByRole('radio', { name: 'Tolak' }).click()
+      await expect(page.getByLabel('Alasan')).toBeVisible()
+      await expect(page.getByLabel('Saran untuk orang tua')).toBeVisible()
+      await page.getByRole('button', { name: 'Simpan keputusan · tolak' }).click()
+      await expect(page.getByText('Pilih alasan penolakan.')).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`Tahap B step 5 (${w.name}): laporan diterima menampilkan level & tombol kirim laporan`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/pendaftaran?id=a9')
+      await expect(page.getByText('DITERIMA', { exact: true })).toBeVisible()
+      await expect(page.getByText('Swift').first()).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Tampilkan di akun orang tua' })).toBeVisible()
+      await noOverflow(page)
     })
   })
 }
