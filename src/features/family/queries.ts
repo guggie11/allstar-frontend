@@ -5,6 +5,8 @@ import type {
   AthleteContact,
   ConsentKind,
   ContactPayload,
+  DocumentItem,
+  DocumentKey,
   FamilyAthleteDetail,
   FamilyAthleteListItem,
   FamilyMembersOut,
@@ -12,6 +14,7 @@ import type {
   GeneralPayload,
   HealthPayload,
   InjuryPayload,
+  PhotoItem,
   SchoolPayload,
   SectionKey,
   SendInvitationPayload,
@@ -175,5 +178,92 @@ export function useSetConsent(athleteId: string) {
       return res.data.data
     },
     onSuccess: () => invalidateAthlete(queryClient, athleteId),
+  })
+}
+
+// --- Dokumen (Tahap 3) ---------------------------------------------------
+
+// PUT /family/athletes/{id}/documents/{key} multipart `file` (+ `valid_until` untuk health_letter)
+export function useUpdateDocument(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ key, file, validUntil }: { key: DocumentKey; file: File; validUntil?: string }) => {
+      const form = new FormData()
+      form.append('file', file)
+      if (validUntil) form.append('valid_until', validUntil)
+      // apiClient TIDAK memaksa Content-Type default (lihat client.ts) —
+      // axios otomatis memberi "multipart/form-data; boundary=..." yang
+      // benar untuk FormData (adapter bawaan, bukan 'fetch' khusus).
+      const res = await apiClient.put<ApiSuccess<DocumentItem>>(`/family/athletes/${athleteId}/documents/${key}`, form)
+      return res.data.data
+    },
+    onSuccess: () => invalidateAthlete(queryClient, athleteId),
+  })
+}
+
+// DELETE /family/athletes/{id}/documents/{key}
+export function useDeleteDocument(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (key: DocumentKey) => {
+      await apiClient.delete(`/family/athletes/${athleteId}/documents/${key}`)
+    },
+    onSuccess: () => invalidateAthlete(queryClient, athleteId),
+  })
+}
+
+// --- Galeri foto (Tahap 3) -------------------------------------------------
+
+// GET /family/athletes/{id}/photos — terbaru dulu
+export function usePhotos(athleteId: string, enabled = true) {
+  return useQuery({
+    queryKey: ['family', 'photos', athleteId],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiSuccess<PhotoItem[]>>(`/family/athletes/${athleteId}/photos`)
+      return res.data.data
+    },
+    enabled: enabled && !!athleteId,
+  })
+}
+
+function invalidatePhotos(queryClient: ReturnType<typeof useQueryClient>, athleteId: string) {
+  void queryClient.invalidateQueries({ queryKey: ['family', 'photos', athleteId] })
+  invalidateAthlete(queryClient, athleteId)
+}
+
+// POST /family/athletes/{id}/photos multipart `file` — satu per request (FE mengirim berurutan)
+export function useUploadPhoto(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const form = new FormData()
+      form.append('file', file)
+      // Lihat catatan di useUpdateDocument.
+      const res = await apiClient.post<ApiSuccess<PhotoItem>>(`/family/athletes/${athleteId}/photos`, form)
+      return res.data.data
+    },
+    onSuccess: () => invalidatePhotos(queryClient, athleteId),
+  })
+}
+
+// PUT /family/athletes/{id}/photos/{photoId}/cover
+export function useSetCoverPhoto(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (photoId: string) => {
+      await apiClient.put(`/family/athletes/${athleteId}/photos/${photoId}/cover`)
+    },
+    onSuccess: () => invalidatePhotos(queryClient, athleteId),
+  })
+}
+
+// DELETE /family/athletes/{id}/photos/{photoId}
+export function useDeletePhoto(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (photoId: string) => {
+      await apiClient.delete(`/family/athletes/${athleteId}/photos/${photoId}`)
+    },
+    onSuccess: () => invalidatePhotos(queryClient, athleteId),
   })
 }
