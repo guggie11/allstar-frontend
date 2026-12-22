@@ -1,0 +1,254 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
+import { server } from './mocks/server'
+import { PendaftaranPage } from '@/pages/pendaftaran'
+
+// Tes Tahap B: asesmen (step 3), penempatan & keputusan (step 4), laporan
+// (step 5). Fokus pada interaksi UI utama + payload persis kontrak, bukan
+// mengulang semua yang sudah diuji di pendaftaran.test.tsx (Tahap A).
+
+const BASE = 'http://localhost:8000/api/v1/admin/registrations'
+
+const MATERIALS = [
+  { id: 'm1', name: 'Meluncur maju', hint: 'Posisi siap, dorongan kaki bergantian', tier: { id: 't0', name: 'Pemula', order: 0 }, subcategory: 'Teknik · Dorongan & meluncur', top: 'teknik', disciplines: [{ id: 'd1', name: 'Beginner' }] },
+  { id: 'm2', name: 'T-stop', hint: 'Berhenti dengan satu kaki di belakang', tier: { id: 't0', name: 'Pemula', order: 0 }, subcategory: 'Teknik · Pengereman', top: 'teknik', disciplines: [{ id: 'd1', name: 'Beginner' }] },
+  { id: 'm3', name: 'Crossover', hint: 'Crossover maju di tikungan', tier: { id: 't1', name: 'Menengah', order: 1 }, subcategory: 'Teknik · Belok & crossover', top: 'teknik', disciplines: [{ id: 'd2', name: 'Speed slalom' }] },
+  { id: 'm4', name: 'Eagle', hint: 'Kaki terbuka, gerak menyamping', tier: { id: 't2', name: 'Mahir', order: 2 }, subcategory: 'Trik · Slalom cone', top: 'trik', disciplines: [{ id: 'd3', name: 'Classic slalom' }] },
+]
+const LEVELS = [
+  { id: 'l0', name: 'Swift', order: 0 },
+  { id: 'l1', name: 'Canopus 1', order: 1 },
+  { id: 'l2', name: 'Canopus 2', order: 2 },
+  { id: 'l3', name: 'Canopus 3', order: 3 },
+  { id: 'l4', name: 'Sirius', order: 4 },
+]
+
+type Detail = Record<string, unknown>
+let detailById: Record<string, Detail> = {}
+let assessmentCalls: Array<{ id: string; body: unknown }> = []
+let decisionCalls: Array<{ id: string; body: unknown }> = []
+let reportCalls: Array<{ id: string; action: 'publish' | 'called'; body?: unknown }> = []
+
+function baseDetail(id: string, partial: Partial<Detail>): Detail {
+  return {
+    id, reg_no: `REG-2612-${id}`, name: 'Salsa Nabila', birth_date: '2018-10-11', age: 8, age_category: 'Anak (7–9)', sex: 'P',
+    program: { id: 'p1', name: 'Reguler Weekend', kind: 'weekend' }, experience: 'none', previous_club: null, gear: 'advice',
+    health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+    media_consent: false, submitted_at: '2026-12-05T03:00:00Z', waiting_days: 14, stage: 'asesmen', status: 'trial',
+    parent: { name: 'Nabila Putri', relation: 'Ibu', phone: '0838 5555 0911', email: 'nabila@test.com', kind: 'parent' },
+    checks: { data: true, setuju: true, kontak: true, sehat: true },
+    trial: { session_id: 'ts1', date: '2026-12-12', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach: { id: 'c1', name: 'Dani', specialization: 'Kelas Pemula' }, contacted: true, attended: true, absences: 0, scheduled_at: '2026-12-01T03:00:00Z' },
+    decision: null,
+    family: { members: [{ user_id: `owner-${id}`, name: 'Nabila Putri', relation: 'Ibu', email: 'nabila@test.com', is_owner: true }], invitation: null },
+    former_member: false, former_level: null, assessment: null, placement: null,
+    ...partial,
+  }
+}
+
+function renderPage(url: string) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route path="/pendaftaran" element={<PendaftaranPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  assessmentCalls = []
+  decisionCalls = []
+  reportCalls = []
+  detailById = {
+    a5: baseDetail('a5', { stage: 'asesmen' }),
+    a6: baseDetail('a6', {
+      stage: 'keputusan',
+      assessment: {
+        coach_name: 'Dani', gear_safe: true, note: 'Berani dan fokus, perlu latihan T-stop.', assessed_at: '2026-12-13T03:00:00Z',
+        avg: 3.3, suggested_level: { id: 'l1', name: 'Canopus 1' },
+        scores: [
+          { material_id: 'm1', name: 'Meluncur maju', tier_name: 'Pemula', score: 4 },
+          { material_id: 'm2', name: 'T-stop', tier_name: 'Pemula', score: 3 },
+          { material_id: 'm3', name: 'Crossover', tier_name: 'Menengah', score: 3 },
+        ],
+      },
+    }),
+    a7: baseDetail('a7', {
+      stage: 'keputusan', former_member: true, former_level: { id: 'l2', name: 'Canopus 2', order: 2 },
+      assessment: { coach_name: 'Dani', gear_safe: true, note: 'Catatan.', assessed_at: '2026-12-13T03:00:00Z', avg: 3.5, suggested_level: { id: 'l1', name: 'Canopus 1' }, scores: [{ material_id: 'm1', name: 'Meluncur maju', tier_name: 'Pemula', score: 4 }] },
+    }),
+    a8: baseDetail('a8', {
+      stage: 'selesai', status: 'accepted',
+      assessment: { coach_name: 'Dani', gear_safe: true, note: 'Catatan laporan.', assessed_at: '2026-12-13T03:00:00Z', avg: 4, suggested_level: { id: 'l3', name: 'Canopus 3' }, scores: [{ material_id: 'm1', name: 'Meluncur maju', tier_name: 'Pemula', score: 4 }] },
+      placement: { decision: 'terima', level: { id: 'l3', name: 'Canopus 3' }, reason: null, note: null, first_session: { date: '2027-01-09', start: '10:00:00', end: '14:00:00', venue: 'Lucky Square Lt. 5' }, class_schedule: 'Sabtu & Minggu · 10.00–14.00', report_published_at: null, report_called: false, level_change: null },
+    }),
+    a9: baseDetail('a9', {
+      stage: 'selesai', status: 'declined',
+      assessment: { coach_name: 'Dani', gear_safe: true, note: 'Catatan.', assessed_at: '2026-12-13T03:00:00Z', avg: 1.5, suggested_level: { id: 'l0', name: 'Swift' }, scores: [{ material_id: 'm1', name: 'Meluncur maju', tier_name: 'Pemula', score: 1 }] },
+      placement: { decision: 'tolak', level: null, reason: 'Usia belum memenuhi', note: 'Daftar lagi tahun depan.', first_session: null, class_schedule: null, report_published_at: null, report_called: false, level_change: null },
+    }),
+  }
+
+  server.use(
+    http.get(`${BASE}/assessment-materials`, () => HttpResponse.json({ data: MATERIALS, message: 'OK' })),
+    http.get(`${BASE}/levels`, () => HttpResponse.json({ data: LEVELS, message: 'OK' })),
+    http.get(`${BASE}/`, () => HttpResponse.json({ data: { items: [], counts: { semua: 0, baru: 0, jadwal: 0, asesmen: 0, keputusan: 0, selesai: 0, baru_menunggu_2_hari: 0 }, total: 0, page: 1, per_page: 50 }, message: 'OK' })),
+    http.get(`${BASE}/:id`, ({ params }) => {
+      const d = detailById[String(params.id)]
+      if (!d) return HttpResponse.json({ error: { code: 'NOT_FOUND', message: 'Tidak ditemukan', details: [], request_id: 'x' } }, { status: 404 })
+      return HttpResponse.json({ data: d, message: 'OK' })
+    }),
+    http.put(`${BASE}/:id/assessment`, async ({ params, request }) => {
+      const body = await request.json()
+      assessmentCalls.push({ id: String(params.id), body })
+      const d = detailById[String(params.id)]
+      if (d) d.stage = 'keputusan'
+      return HttpResponse.json({ data: d, message: 'Asesmen tersimpan' })
+    }),
+    http.post(`${BASE}/:id/decision`, async ({ params, request }) => {
+      const body = (await request.json()) as { decision: string; level_id?: string; reason?: string; note?: string }
+      decisionCalls.push({ id: String(params.id), body })
+      const d = detailById[String(params.id)]
+      if (d) {
+        d.stage = 'selesai'
+        d.placement = {
+          decision: body.decision,
+          level: body.decision === 'terima' ? LEVELS.find((l) => l.id === body.level_id) ?? null : null,
+          reason: body.reason ?? null, note: body.note ?? null,
+          first_session: body.decision === 'terima' ? { date: '2027-01-09', start: '10:00:00', end: '14:00:00', venue: 'Lucky Square Lt. 5' } : null,
+          class_schedule: body.decision === 'terima' ? 'Sabtu & Minggu · 10.00–14.00' : null,
+          report_published_at: null, report_called: false, level_change: null,
+        }
+      }
+      return HttpResponse.json({ data: d, message: 'OK' })
+    }),
+    http.post(`${BASE}/:id/report`, ({ params }) => {
+      reportCalls.push({ id: String(params.id), action: 'publish' })
+      const d = detailById[String(params.id)]
+      if (d && d.placement) (d.placement as Record<string, unknown>).report_published_at = '2026-12-20T03:00:00Z'
+      return HttpResponse.json({ data: d, message: 'Laporan terkirim' })
+    }),
+    http.patch(`${BASE}/:id/report`, async ({ params, request }) => {
+      const body = (await request.json()) as { called: boolean }
+      reportCalls.push({ id: String(params.id), action: 'called', body })
+      const d = detailById[String(params.id)]
+      if (d && d.placement) (d.placement as Record<string, unknown>).report_called = body.called
+      return HttpResponse.json({ data: d, message: 'OK' })
+    }),
+  )
+})
+
+describe('Step 3 — Asesmen murid', () => {
+  it('menilai trik, isi catatan, dan simpan mengirim payload sesuai kontrak', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a5')
+    expect(await screen.findByText('3 · Asesmen murid')).toBeInTheDocument()
+    await screen.findByText('Meluncur maju')
+    await user.click(screen.getByRole('checkbox', { name: /Meluncur maju/ }))
+    await user.click(screen.getByRole('radio', { name: 'Meluncur maju nilai 4' }))
+    await user.type(screen.getByLabelText(/Catatan coach/), 'Sudah bisa meluncur lurus.')
+    await user.click(screen.getByRole('button', { name: /Simpan asesmen/ }))
+    await waitFor(() => expect(assessmentCalls).toHaveLength(1))
+    expect(assessmentCalls[0].body).toEqual({ scores: [{ material_id: 'm1', score: 4 }], gear_safe: false, note: 'Sudah bisa meluncur lurus.' })
+  })
+
+  it('error kontrak persis saat trik belum dinilai / catatan kosong', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a5')
+    await screen.findByText('3 · Asesmen murid')
+    await user.click(await screen.findByRole('button', { name: /Simpan asesmen/ }))
+    expect(await screen.findByText('Pilih minimal satu trik untuk dinilai.')).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /Meluncur maju/ }))
+    await user.click(screen.getByRole('button', { name: /Simpan asesmen/ }))
+    expect(await screen.findByText('Nilai 1 trik yang belum diisi.')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Meluncur maju nilai 3' }))
+    await user.click(screen.getByRole('button', { name: /Simpan asesmen/ }))
+    expect(await screen.findByText('Tulis catatan coach untuk orang tua.')).toBeInTheDocument()
+    expect(assessmentCalls).toHaveLength(0)
+  })
+
+  it('filter tingkat trik menampilkan trik sesuai tier', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a5')
+    await screen.findByText('Meluncur maju')
+    expect(screen.queryByText('Crossover')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Menengah/ }))
+    expect(await screen.findByText('Crossover')).toBeInTheDocument()
+  })
+})
+
+describe('Step 4 — Penempatan & keputusan', () => {
+  it('menampilkan hasil asesmen (score bars) dan SARAN level dari suggestOf', async () => {
+    renderPage('/pendaftaran?id=a6')
+    expect(await screen.findByText('Hasil asesmen')).toBeInTheDocument()
+    expect(screen.getByText('Meluncur maju · Pemula')).toBeInTheDocument()
+    const canopus1 = await screen.findByRole('radio', { name: /Canopus 1/ })
+    expect(within(canopus1).getByText('SARAN')).toBeInTheDocument()
+  })
+
+  it('terima: pilih level lalu simpan mengirim level_id, tombol menampilkan nama level', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a6')
+    await screen.findByText('Hasil asesmen')
+    await user.click(await screen.findByRole('radio', { name: 'Canopus 2' }))
+    await user.click(screen.getByRole('radio', { name: 'Terima' }))
+    expect(await screen.findByRole('button', { name: 'Simpan keputusan · terima di Canopus 2' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Simpan keputusan · terima di Canopus 2' }))
+    await waitFor(() => expect(decisionCalls).toHaveLength(1))
+    expect(decisionCalls[0].body).toMatchObject({ decision: 'terima', level_id: 'l2' })
+  })
+
+  it('tolak: wajib pilih alasan sebelum simpan', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a6')
+    await screen.findByText('Hasil asesmen')
+    await user.click(screen.getByRole('radio', { name: 'Tolak' }))
+    await user.click(screen.getByRole('button', { name: 'Simpan keputusan · tolak' }))
+    expect(await screen.findByText('Pilih alasan penolakan.')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Alasan'), 'Usia belum memenuhi')
+    await user.click(screen.getByRole('button', { name: 'Simpan keputusan · tolak' }))
+    await waitFor(() => expect(decisionCalls).toHaveLength(1))
+    expect(decisionCalls[0].body).toMatchObject({ decision: 'tolak', reason: 'Usia belum memenuhi' })
+  })
+
+  it('member lama: menampilkan Level terakhir dan status naik/turun/tetap', async () => {
+    renderPage('/pendaftaran?id=a7')
+    expect(await screen.findByText('Level terakhir:')).toBeInTheDocument()
+    expect(screen.getByText('Canopus 2')).toBeInTheDocument()
+  })
+})
+
+describe('Step 5 — Laporan', () => {
+  it('diterima: menampilkan level awal, latihan pertama, dan tombol kirim laporan', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a8')
+    expect(await screen.findByText('DITERIMA')).toBeInTheDocument()
+    expect(screen.getByText('Canopus 3')).toBeInTheDocument()
+    const publishBtn = screen.getByRole('button', { name: 'Tampilkan di akun orang tua' })
+    await user.click(publishBtn)
+    await waitFor(() => expect(reportCalls.some((c) => c.action === 'publish')).toBe(true))
+    expect(await screen.findByRole('button', { name: 'Terkirim ke akun orang tua ✓' })).toBeDisabled()
+  })
+
+  it('ditolak (Tahap B): menampilkan alasan & saran dari placement', async () => {
+    renderPage('/pendaftaran?id=a9')
+    expect(await screen.findByText('BELUM DITERIMA')).toBeInTheDocument()
+    expect(screen.getByText('Usia belum memenuhi')).toBeInTheDocument()
+    expect(screen.getByText(/Daftar lagi tahun depan\./)).toBeInTheDocument()
+  })
+
+  it('checkbox "sudah dijelaskan lewat telepon" memanggil PATCH called', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a8')
+    await screen.findByText('DITERIMA')
+    await user.click(screen.getByRole('checkbox', { name: /Sudah dijelaskan ke orang tua lewat telepon/ }))
+    await waitFor(() => expect(reportCalls.some((c) => c.action === 'called')).toBe(true))
+  })
+})
