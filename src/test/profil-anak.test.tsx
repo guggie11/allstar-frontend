@@ -824,27 +824,52 @@ describe('Galeri', () => {
   it(
     'unggah berurutan BERHENTI pada PHOTO_LIMIT — tidak mencoba sisa file (sabotase: hapus "break")',
     async () => {
-      photosById.medina = Array.from({ length: 20 }, (_, i) => ({ id: `p${i + 1}`, uploaded_at: '2026-10-01T03:00:00Z', is_cover: i === 19, width: 800, height: 800 }))
-      detailsById.medina.photo_count = 20
-      detailsById.medina.cover = { id: 'p20' }
+      // Skenario realistis: 19 foto (SATU slot sisa), unggah 3 berkas.
+      // Berkas #1 → server 201 (jadi 20). Berkas #2 → server 409 PHOTO_LIMIT
+      // (bukan dihitung di klien) → loop BERHENTI, berkas #3 TIDAK PERNAH dikirim.
+      photosById.medina = Array.from({ length: 19 }, (_, i) => ({ id: `p${i + 1}`, uploaded_at: '2026-10-01T03:00:00Z', is_cover: i === 18, width: 800, height: 800 }))
+      detailsById.medina.photo_count = 19
+      detailsById.medina.cover = { id: 'p19' }
+      // Hindari id baru dari server bentrok dengan id yang sudah di-seed (p1..p19).
+      nextPhotoNextIdSeq = 100
       const user = userEvent.setup()
       renderPage()
       await screen.findByRole('heading', { name: 'Profil Medina' })
-      expect(await screen.findByRole('tab', { name: /Galeri/ })).toBeInTheDocument()
       await user.click(await screen.findByRole('tab', { name: /Galeri/ }))
-      expect(await screen.findAllByRole('img', {}, { timeout: 8000 })).toHaveLength(20)
+      expect(await screen.findAllByRole('img', {}, { timeout: 8000 })).toHaveLength(19)
       const input = screen.getByLabelText('＋ Tambah foto', { exact: false }) as HTMLInputElement
       const f1 = new File(['a'], 'a.jpg', { type: 'image/jpeg' })
       const f2 = new File(['b'], 'b.jpg', { type: 'image/jpeg' })
-      await user.upload(input, [f1, f2])
-      await waitFor(() => expect(screen.getByText('Maksimal 20 foto per anak. Hapus foto lama dulu.')).toBeInTheDocument())
-      // Hanya SATU request POST yang boleh terkirim (yang kena 409) — bila kode
-      // tidak "break" pada PHOTO_LIMIT, upload kedua tetap dicoba (bug ini
-      // sengaja disabotase & dibuktikan lalu dikembalikan — lihat laporan).
-      expect(photoUploadCalls).toHaveLength(1)
+      const f3 = new File(['c'], 'c.jpg', { type: 'image/jpeg' })
+      await user.upload(input, [f1, f2, f3])
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Maksimal 20 foto per anak. Hapus foto lama dulu.'))
+      // TEPAT 2 POST: #1 sukses (201, jadi 20 foto), #2 kena 409 PHOTO_LIMIT.
+      // Bila kode tidak "break" pada PHOTO_LIMIT, berkas #3 tetap dicoba (bug
+      // ini sengaja disabotase & dibuktikan lalu dikembalikan — lihat laporan).
+      expect(photoUploadCalls).toHaveLength(2)
+      expect(photosById.medina).toHaveLength(20)
+      // Progress text berhenti (tidak macet di "Mengunggah...") setelah loop selesai.
+      await waitFor(() => expect(screen.queryByText(/Mengunggah \d dari 3…/)).not.toBeInTheDocument())
     },
     10_000,
   )
+
+  it('20 foto (batas tercapai): kontrol tambah foto nonaktif, tidak ada request terkirim', async () => {
+    photosById.medina = Array.from({ length: 20 }, (_, i) => ({ id: `p${i + 1}`, uploaded_at: '2026-10-01T03:00:00Z', is_cover: i === 19, width: 800, height: 800 }))
+    detailsById.medina.photo_count = 20
+    detailsById.medina.cover = { id: 'p20' }
+    renderPage()
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('tab', { name: /Galeri/ }))
+    expect(await screen.findAllByRole('img', {}, { timeout: 8000 })).toHaveLength(20)
+    const input = screen.getByLabelText('＋ Tambah foto', { exact: false }) as HTMLInputElement
+    expect(input).toBeDisabled()
+    expect(input.closest('label')).toHaveAttribute('data-disabled', 'true')
+    const file = new File(['a'], 'a.jpg', { type: 'image/jpeg' })
+    fireEvent.change(input, { target: { files: [file] } })
+    expect(photoUploadCalls).toHaveLength(0)
+  })
 
   it('jadikan foto utama: PUT cover, badge & aria-pressed berpindah', async () => {
     photosById.medina = [

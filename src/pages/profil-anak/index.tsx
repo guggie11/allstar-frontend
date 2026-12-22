@@ -1480,11 +1480,20 @@ function Galeri({ first, athleteId }: { first: string; athleteId: string }) {
     const files = Array.from(e.target.files ?? [])
     e.target.value = ''
     if (files.length === 0) return
+    // Pertahanan kedua di luar atribut `disabled` pada <input>: event
+    // `change` tetap bisa terpicu secara programatik pada elemen disabled
+    // (mis. dispatchEvent langsung / alat uji) — tanpa guard ini, unggah
+    // tetap berjalan walau kontrol UI sudah terlihat nonaktif.
+    if (photos.length >= GALLERY_PHOTO_LIMIT) return
     setError('')
     setUploading(true)
     // Kontrak: satu per request, BERURUTAN (bukan Promise.all) — dan BERHENTI
     // (bukan lanjut mencoba sisanya) begitu server membalas PHOTO_LIMIT.
-    let remainingSlots = GALLERY_PHOTO_LIMIT - photos.length
+    // Batas 20 adalah sumber kebenaran SERVER (409 PHOTO_LIMIT): tombol di
+    // bawah sudah dinonaktifkan begitu `photos.length` lokal mencapai 20,
+    // tapi di dalam loop ini kita tidak menghitung ulang sendiri — count
+    // lokal bisa basi (race antar tab/perangkat), jadi tiap file tetap
+    // dikirim ke server dan server-lah yang memutuskan kapan 409 terjadi.
     for (let i = 0; i < files.length; i++) {
       const file = files[i]
       setProgressText(`Mengunggah ${i + 1} dari ${files.length}…`)
@@ -1493,13 +1502,8 @@ function Galeri({ first, athleteId }: { first: string; athleteId: string }) {
         setError(typeErr)
         continue
       }
-      if (remainingSlots <= 0) {
-        setError('Maksimal 20 foto per anak. Hapus foto lama dulu.')
-        break
-      }
       try {
         await uploadMutation.mutateAsync(file)
-        remainingSlots -= 1
       } catch (err) {
         if (apiCode(err) === 'PHOTO_LIMIT') {
           setError(apiMessage(err, 'Maksimal 20 foto per anak. Hapus foto lama dulu.'))

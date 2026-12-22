@@ -81,6 +81,7 @@ async function setupAthleteAndPhotos(
   const athlete = baseAthlete(detailOverrides)
   let photos = initialPhotos
   let nextId = photos.length + 1
+  let postCount = 0
 
   await page.route('**/api/v1/family/athletes', (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
@@ -97,6 +98,7 @@ async function setupAthleteAndPhotos(
       return route.fulfill({ json: { data: [...photos].reverse(), message: 'OK' } })
     }
     if (req.method() === 'POST') {
+      postCount += 1
       if (photos.length >= 20) {
         return route.fulfill({ status: 409, json: { error: { code: 'PHOTO_LIMIT', message: 'Maksimal 20 foto per anak. Hapus foto lama dulu.', details: [], request_id: 'x' } } })
       }
@@ -131,6 +133,7 @@ async function setupAthleteAndPhotos(
     if (req.method() === 'DELETE') return route.fulfill({ json: { data: null, message: 'OK' } })
     return route.fallback()
   })
+  return { getPostCount: () => postCount, getPhotoCount: () => photos.length }
 }
 
 async function noOverflow(page: Page) {
@@ -212,18 +215,40 @@ for (const w of WIDTHS) {
       await page.screenshot({ path: test.info().outputPath(`galeri-3foto-${w.name}.png`), fullPage: true })
     })
 
-    test(`unggah berurutan berhenti pada PHOTO_LIMIT, pesan ditampilkan (${w.name})`, async ({ page }) => {
+    test(`unggah berurutan berhenti pada PHOTO_LIMIT, pesan server ditampilkan (${w.name})`, async ({ page }) => {
+      await mockShell(page)
+      // Skenario realistis: 19 foto (satu slot sisa), unggah 3 berkas.
+      // Berkas #1 → server 201 (jadi 20). Berkas #2 → server 409 PHOTO_LIMIT.
+      // Berkas #3 TIDAK PERNAH dikirim (loop berhenti).
+      const nineteen = Array.from({ length: 19 }, (_, i) => ({ id: `p${i + 1}`, uploaded_at: '2026-10-01T03:00:00Z', is_cover: i === 18, width: 800, height: 800 }))
+      const world = await setupAthleteAndPhotos(page, {}, nineteen)
+      await page.goto('/profil-anak')
+      await page.getByRole('tab', { name: /Galeri/ }).click()
+      await expect(page.locator('.pf-gallery-grid figure')).toHaveCount(19)
+      const input = page.locator('input[type="file"][multiple]')
+      await input.setInputFiles([
+        { name: 'a.png', mimeType: 'image/png', buffer: TINY_PNG },
+        { name: 'b.png', mimeType: 'image/png', buffer: TINY_PNG },
+        { name: 'c.png', mimeType: 'image/png', buffer: TINY_PNG },
+      ])
+      await expect(page.getByRole('alert')).toHaveText('Maksimal 20 foto per anak. Hapus foto lama dulu.')
+      // Progress text berhenti (tidak macet di "Mengunggah...").
+      await expect(page.getByRole('status')).toHaveCount(0)
+      expect(world.getPostCount()).toBe(2)
+      expect(world.getPhotoCount()).toBe(20)
+      await noOverflow(page)
+    })
+
+    test(`20 foto (batas tercapai): kontrol tambah foto nonaktif, tidak ada request terkirim (${w.name})`, async ({ page }) => {
       await mockShell(page)
       const twenty = Array.from({ length: 20 }, (_, i) => ({ id: `p${i + 1}`, uploaded_at: '2026-10-01T03:00:00Z', is_cover: i === 19, width: 800, height: 800 }))
-      await setupAthleteAndPhotos(page, {}, twenty)
+      const world = await setupAthleteAndPhotos(page, {}, twenty)
       await page.goto('/profil-anak')
       await page.getByRole('tab', { name: /Galeri/ }).click()
       await expect(page.locator('.pf-gallery-grid figure')).toHaveCount(20)
       const input = page.locator('input[type="file"][multiple]')
-      await input.setInputFiles([
-        { name: 'a.png', mimeType: 'image/png', buffer: TINY_PNG },
-      ])
-      await expect(page.getByText('Maksimal 20 foto per anak. Hapus foto lama dulu.')).toBeVisible()
+      await expect(input).toBeDisabled()
+      expect(world.getPostCount()).toBe(0)
       await noOverflow(page)
     })
   })
