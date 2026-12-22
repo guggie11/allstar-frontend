@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -51,10 +51,13 @@ function detailOf(p: Partial<FamilyAthleteDetail> & { id: string; name: string }
       ai: { granted: false, updated_at: null },
     },
     documents: [
-      { key: 'birth_cert', label: 'Akta kelahiran', status: 'missing', required: true },
-      { key: 'health_letter', label: 'Surat keterangan sehat', status: 'missing', required: true },
-      { key: 'photo', label: 'Pas foto', status: 'missing', required: false },
+      { key: 'birth_cert', label: 'Akta kelahiran', required: true, status: 'missing', file: null },
+      { key: 'school_card', label: 'Kartu pelajar / rapor', required: false, status: 'missing', file: null },
+      { key: 'health_letter', label: 'Surat keterangan sehat', required: true, status: 'missing', file: null },
+      { key: 'pas_photo', label: 'Pas foto', required: false, status: 'missing', file: null },
     ],
+    cover: null,
+    photo_count: 0,
     ...p,
   }
 }
@@ -68,6 +71,11 @@ let injuryCalls: unknown[] = []
 let nextSectionFails = false
 let nextConsentFails = false
 let nextContactOrderTaken = false
+let photosById: Record<string, Array<{ id: string; uploaded_at: string; is_cover: boolean; width: number; height: number }>> = {}
+let photoUploadCalls: Array<{ athleteId: string }> = []
+let documentPutCalls: Array<{ athleteId: string; key: string }> = []
+let documentDeleteCalls: Array<{ athleteId: string; key: string }> = []
+let nextPhotoNextIdSeq = 1
 let familyMembers: {
   members: Array<{ user_id: string; name: string; relation: string | null; email: string; phone: string; is_owner: boolean; is_me: boolean }>
   invitation: { id: string; email: string; relation: string; status: 'pending'; expires_at: string; invited_by_name: string } | null
@@ -124,6 +132,11 @@ beforeEach(() => {
   nextSectionFails = false
   nextConsentFails = false
   nextContactOrderTaken = false
+  photosById = { medina: [], rafa: [] }
+  photoUploadCalls = []
+  documentPutCalls = []
+  documentDeleteCalls = []
+  nextPhotoNextIdSeq = 1
   familyMembers = {
     members: [{ user_id: 'u1', name: 'Hendra Qurani', relation: 'Ayah', email: 'hendra@contoh.id', phone: '081211114471', is_owner: true, is_me: true }],
     invitation: null,
@@ -222,6 +235,75 @@ beforeEach(() => {
       d.consents = { ...d.consents, [body.kind]: { granted: body.granted, updated_at: new Date().toISOString() } }
       return HttpResponse.json({ data: d, message: 'OK' })
     }),
+    http.put(`${BASE}/athletes/:id/documents/:key`, async ({ params }) => {
+      // Catatan: tidak membaca request.formData() di sini — jsdom tidak
+      // mengimplementasikan serialisasi FormData untuk XHR.send() (body
+      // jadi string "[object FormData]", bukan multipart asli), jadi isi
+      // berkas tidak bisa diperiksa di level ini. Alur unggah SUNGGUHAN
+      // (payload multipart asli, nama berkas, boundary) diuji lewat
+      // Playwright (browser sungguhan) di e2e/profil-anak-galeri.spec.ts.
+      const key = String(params.key)
+      const athleteId = String(params.id)
+      documentPutCalls.push({ athleteId, key })
+      const d = detailsById[athleteId]
+      const existing = d.documents.find((x) => x.key === key)!
+      const validUntil = key === 'health_letter' ? '2027-06-01' : null
+      const updated = {
+        key,
+        label: existing.label,
+        required: existing.required,
+        status: 'uploaded' as const,
+        file: { id: 'newfile-' + key, content_type: 'image/jpeg', uploaded_at: new Date().toISOString(), valid_until: validUntil, is_pdf: false },
+      }
+      d.documents = d.documents.map((doc) => (doc.key === key ? (updated as typeof doc) : doc))
+      return HttpResponse.json({ data: updated, message: 'OK' }, { status: 201 })
+    }),
+    http.delete(`${BASE}/athletes/:id/documents/:key`, ({ params }) => {
+      const key = String(params.key)
+      documentDeleteCalls.push({ athleteId: String(params.id), key })
+      const d = detailsById[String(params.id)]
+      d.documents = d.documents.map((doc) => (doc.key === key ? { ...doc, status: 'missing' as const, file: null } : doc))
+      return HttpResponse.json({ data: null, message: 'OK' })
+    }),
+    http.get(`${BASE}/athletes/:id/documents/:key/file`, () => new HttpResponse(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/jpeg' } })),
+    http.get(`${BASE}/athletes/:id/photos`, ({ params }) => {
+      const list = photosById[String(params.id)] ?? []
+      return HttpResponse.json({ data: [...list].reverse(), message: 'OK' })
+    }),
+    http.post(`${BASE}/athletes/:id/photos`, async ({ params }) => {
+      // Catatan FormData: lihat komentar di handler PUT documents di atas.
+      const athleteId = String(params.id)
+      photoUploadCalls.push({ athleteId })
+      const list = photosById[athleteId] ?? []
+      if (list.length >= 20) {
+        return HttpResponse.json({ error: { code: 'PHOTO_LIMIT', message: 'Maksimal 20 foto per anak. Hapus foto lama dulu.', details: [], request_id: 'x' } }, { status: 409 })
+      }
+      const item = { id: 'p' + nextPhotoNextIdSeq++, uploaded_at: new Date().toISOString(), is_cover: list.length === 0, width: 800, height: 800 }
+      photosById[athleteId] = [...list, item]
+      const d = detailsById[athleteId]
+      d.photo_count = photosById[athleteId].length
+      if (item.is_cover) d.cover = { id: item.id }
+      return HttpResponse.json({ data: item, message: 'OK' }, { status: 201 })
+    }),
+    http.put(`${BASE}/athletes/:id/photos/:pid/cover`, ({ params }) => {
+      const athleteId = String(params.id)
+      photosById[athleteId] = (photosById[athleteId] ?? []).map((p) => ({ ...p, is_cover: p.id === params.pid }))
+      detailsById[athleteId].cover = { id: String(params.pid) }
+      return HttpResponse.json({ data: null, message: 'OK' })
+    }),
+    http.delete(`${BASE}/athletes/:id/photos/:pid`, ({ params }) => {
+      const athleteId = String(params.id)
+      const list = photosById[athleteId] ?? []
+      const wasCover = list.find((p) => p.id === params.pid)?.is_cover
+      let next = list.filter((p) => p.id !== params.pid)
+      if (wasCover && next.length > 0) next = next.map((p, i) => ({ ...p, is_cover: i === next.length - 1 }))
+      photosById[athleteId] = next
+      const d = detailsById[athleteId]
+      d.photo_count = next.length
+      d.cover = next.find((p) => p.is_cover) ? { id: next.find((p) => p.is_cover)!.id } : null
+      return HttpResponse.json({ data: null, message: 'OK' })
+    }),
+    http.get(`${BASE}/athletes/:id/photos/:pid/file`, () => new HttpResponse(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/jpeg' } })),
   )
 })
 
@@ -576,12 +658,75 @@ describe('Riwayat cedera — laporkan cedera orang tua', () => {
 })
 
 describe('Dokumen & izin', () => {
-  it('dokumen tampil BELUM DIUNGGAH tanpa tombol unggah', async () => {
+  it('dokumen belum diunggah tampil pil sesuai wajib/opsional, tanpa tombol Lihat/Hapus', async () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(await screen.findByRole('tab', { name: 'Dokumen & izin' }))
-    expect(screen.getAllByText('BELUM DIUNGGAH')).toHaveLength(3)
-    expect(screen.queryByRole('button', { name: /[Uu]nggah/ })).not.toBeInTheDocument()
+    expect(screen.getAllByText('BELUM DIUNGGAH')).toHaveLength(4)
+    expect(screen.getAllByText('PERLU')).toHaveLength(2) // birth_cert, health_letter
+    expect(screen.getAllByText('OPSIONAL')).toHaveLength(2) // school_card, pas_photo
+    expect(screen.queryByRole('button', { name: 'Lihat' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hapus' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Unggah' }).length).toBeGreaterThan(0)
+  })
+
+  it('dokumen biasa (bukan surat sehat): Unggah langsung mengirim PUT multipart', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Dokumen & izin' }))
+    const row = screen.getByText('Akta kelahiran').closest('li')!
+    const input = within(row).getByLabelText('Unggah') as HTMLInputElement
+    const file = new File(['x'], 'akta.jpg', { type: 'image/jpeg' })
+    await user.upload(input, file)
+    await waitFor(() => expect(documentPutCalls).toContainEqual({ athleteId: 'medina', key: 'birth_cert' }))
+    expect(await within(row).findByText('ADA')).toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Lihat' })).toBeInTheDocument()
+  })
+
+  it('validasi klien: tipe tidak didukung ditolak sebelum kirim ke server', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Dokumen & izin' }))
+    const row = screen.getByText('Akta kelahiran').closest('li')!
+    const input = row.querySelector('input[type="file"]') as HTMLInputElement
+    // userEvent.upload menyaring berkas lewat atribut `accept` (seperti
+    // dialog file asli) — fireEvent dipakai supaya validasi KLIEN kita
+    // sendiri yang diuji, bukan filter bawaan user-event.
+    const badFile = new File(['x'], 'foto.heic', { type: 'image/heic' })
+    fireEvent.change(input, { target: { files: [badFile] } })
+    expect(await within(row).findByText(/Format tidak didukung/)).toBeInTheDocument()
+    expect(documentPutCalls).toHaveLength(0)
+  })
+
+  it('surat keterangan sehat: unggah terkunci sampai "Berlaku sampai" diisi, lalu kirim valid_until', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Dokumen & izin' }))
+    const row = screen.getByText('Surat keterangan sehat').closest('li')!
+    await user.click(within(row).getByRole('button', { name: 'Unggah' }))
+    const fileInput = row.querySelector('input[type="file"]') as HTMLInputElement
+    expect(fileInput).toBeDisabled()
+    await user.type(within(row).getByLabelText('Berlaku sampai'), '2027-06-01')
+    expect(fileInput).toBeEnabled()
+    const file = new File(['x'], 'surat.jpg', { type: 'image/jpeg' })
+    await user.upload(fileInput, file)
+    await waitFor(() => expect(documentPutCalls).toContainEqual({ athleteId: 'medina', key: 'health_letter' }))
+    expect(await within(row).findByText('BERLAKU')).toBeInTheDocument()
+  })
+
+  it('hapus dokumen: konfirmasi inline sebelum DELETE terkirim', async () => {
+    detailsById.medina.documents = detailsById.medina.documents.map((d) =>
+      d.key === 'birth_cert' ? { ...d, status: 'uploaded' as const, file: { id: 'f1', content_type: 'image/jpeg', uploaded_at: '2026-01-01T00:00:00Z', valid_until: null, is_pdf: false } } : d,
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Dokumen & izin' }))
+    const row = screen.getByText('Akta kelahiran').closest('li')!
+    await user.click(within(row).getByRole('button', { name: 'Hapus' }))
+    expect(within(row).getByText('Yakin hapus?')).toBeInTheDocument()
+    expect(documentDeleteCalls).toHaveLength(0)
+    await user.click(within(row).getByRole('button', { name: 'Ya, hapus' }))
+    await waitFor(() => expect(documentDeleteCalls).toContainEqual({ athleteId: 'medina', key: 'birth_cert' }))
   })
 
   it('sakelar izin langsung simpan, kembalikan bila gagal', async () => {
@@ -602,14 +747,122 @@ describe('Dokumen & izin', () => {
   })
 })
 
-describe('Galeri — keadaan kosong, tanpa tombol tambah', () => {
-  it('menampilkan teks kosong dan "segera tersedia" tanpa tombol tambah foto', async () => {
+describe('Galeri', () => {
+  it('keadaan kosong: teks ajakan, tombol tambah foto tersedia', async () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(await screen.findByRole('tab', { name: 'Galeri' }))
-    expect(screen.getByText('Belum ada foto.')).toBeInTheDocument()
-    expect(screen.getByText('Unggah foto segera tersedia.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Tambah foto/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Belum ada foto. Tambahkan foto agar coach mudah mengenali Medina.')).toBeInTheDocument()
+    expect(screen.getByText('＋ Tambah foto')).toBeInTheDocument()
+  })
+
+  it('unggah berurutan: progres per file, foto pertama otomatis jadi sampul', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Galeri' }))
+    const input = screen.getByLabelText('＋ Tambah foto', { exact: false }) as HTMLInputElement
+    const f1 = new File(['a'], 'a.jpg', { type: 'image/jpeg' })
+    const f2 = new File(['b'], 'b.png', { type: 'image/png' })
+    await user.upload(input, [f1, f2])
+    await waitFor(() => expect(photoUploadCalls).toHaveLength(2))
+    expect(await screen.findByText('FOTO UTAMA')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Jadikan foto utama' })).toHaveLength(1)
+  })
+
+  it('validasi klien: tipe tidak didukung ditolak, tidak terkirim ke server', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Galeri' }))
+    const input = screen.getByLabelText('＋ Tambah foto', { exact: false }) as HTMLInputElement
+    const badFile = new File(['x'], 'doc.pdf', { type: 'application/pdf' })
+    fireEvent.change(input, { target: { files: [badFile] } })
+    expect(await screen.findByText(/Format tidak didukung/)).toBeInTheDocument()
+    expect(photoUploadCalls).toHaveLength(0)
+  })
+
+  it(
+    'unggah berurutan BERHENTI pada PHOTO_LIMIT — tidak mencoba sisa file (sabotase: hapus "break")',
+    async () => {
+      photosById.medina = Array.from({ length: 20 }, (_, i) => ({ id: `p${i + 1}`, uploaded_at: '2026-10-01T03:00:00Z', is_cover: i === 19, width: 800, height: 800 }))
+      detailsById.medina.photo_count = 20
+      detailsById.medina.cover = { id: 'p20' }
+      const user = userEvent.setup()
+      renderPage()
+      await screen.findByRole('heading', { name: 'Profil Medina' })
+      expect(await screen.findByRole('tab', { name: /Galeri/ })).toBeInTheDocument()
+      await user.click(await screen.findByRole('tab', { name: /Galeri/ }))
+      expect(await screen.findAllByRole('img', {}, { timeout: 8000 })).toHaveLength(20)
+      const input = screen.getByLabelText('＋ Tambah foto', { exact: false }) as HTMLInputElement
+      const f1 = new File(['a'], 'a.jpg', { type: 'image/jpeg' })
+      const f2 = new File(['b'], 'b.jpg', { type: 'image/jpeg' })
+      await user.upload(input, [f1, f2])
+      await waitFor(() => expect(screen.getByText('Maksimal 20 foto per anak. Hapus foto lama dulu.')).toBeInTheDocument())
+      // Hanya SATU request POST yang boleh terkirim (yang kena 409) — bila kode
+      // tidak "break" pada PHOTO_LIMIT, upload kedua tetap dicoba (bug ini
+      // sengaja disabotase & dibuktikan lalu dikembalikan — lihat laporan).
+      expect(photoUploadCalls).toHaveLength(1)
+    },
+    10_000,
+  )
+
+  it('jadikan foto utama: PUT cover, badge & aria-pressed berpindah', async () => {
+    photosById.medina = [
+      { id: 'p1', uploaded_at: '2026-10-01T03:00:00Z', is_cover: true, width: 800, height: 800 },
+      { id: 'p2', uploaded_at: '2026-11-01T03:00:00Z', is_cover: false, width: 800, height: 800 },
+    ]
+    detailsById.medina.photo_count = 2
+    detailsById.medina.cover = { id: 'p1' }
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+    await user.click(await screen.findByRole('tab', { name: /Galeri/ }))
+    const toMakeCover = await screen.findByRole('button', { name: 'Jadikan foto utama' })
+    expect(toMakeCover).toHaveAttribute('aria-pressed', 'false')
+    await user.click(toMakeCover)
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Foto utama' })).toHaveLength(1))
+  })
+
+  it('hapus foto: konfirmasi inline sebelum DELETE terkirim', async () => {
+    photosById.medina = [{ id: 'p1', uploaded_at: '2026-10-01T03:00:00Z', is_cover: true, width: 800, height: 800 }]
+    detailsById.medina.photo_count = 1
+    detailsById.medina.cover = { id: 'p1' }
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+    await user.click(await screen.findByRole('tab', { name: /Galeri/ }))
+    await user.click(await screen.findByRole('button', { name: 'Hapus foto 1' }))
+    expect(screen.getByText('Yakin?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ya, hapus' }))
+    await waitFor(() => expect(screen.getByText('Belum ada foto. Tambahkan foto agar coach mudah mengenali Medina.')).toBeInTheDocument())
+  })
+})
+
+describe('Viewer foto — Informasi umum', () => {
+  it('tanpa foto: "BELUM ADA FOTO", tanpa panah', async () => {
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Profil Medina' })).toBeInTheDocument()
+    expect(await screen.findByText('BELUM ADA FOTO')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Foto sebelumnya' })).not.toBeInTheDocument()
+  })
+
+  it('2 foto: FOTO DEFAULT di sampul, navigasi panah, checkbox set-default memanggil PUT cover', async () => {
+    photosById.medina = [
+      { id: 'p1', uploaded_at: '2026-10-01T03:00:00Z', is_cover: false, width: 800, height: 800 },
+      { id: 'p2', uploaded_at: '2026-11-01T03:00:00Z', is_cover: true, width: 800, height: 800 },
+    ]
+    detailsById.medina.photo_count = 2
+    detailsById.medina.cover = { id: 'p2' }
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Profil Medina' })
+    expect(await screen.findByText('FOTO 1 / 2')).toBeInTheDocument()
+    expect(screen.getByText('FOTO DEFAULT')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Foto sebelumnya' }))
+    expect(await screen.findByText('FOTO 2 / 2')).toBeInTheDocument()
+    expect(screen.queryByText('FOTO DEFAULT')).not.toBeInTheDocument()
+    const checkbox = screen.getByLabelText('Jadikan foto default')
+    await user.click(checkbox)
+    await waitFor(() => expect(screen.getByText('FOTO DEFAULT')).toBeInTheDocument())
   })
 })
 
