@@ -191,10 +191,11 @@ export function useUpdateDocument(athleteId: string) {
       const form = new FormData()
       form.append('file', file)
       if (validUntil) form.append('valid_until', validUntil)
-      // apiClient TIDAK memaksa Content-Type default (lihat client.ts) —
-      // axios otomatis memberi "multipart/form-data; boundary=..." yang
-      // benar untuk FormData (adapter bawaan, bukan 'fetch' khusus).
-      const res = await apiClient.put<ApiSuccess<DocumentItem>>(`/family/athletes/${athleteId}/documents/${key}`, form)
+      // axios menambahkan "; boundary=..." sendiri untuk FormData — pola yang
+      // sama dipakai di features/profile & features/settings.
+      const res = await apiClient.put<ApiSuccess<DocumentItem>>(`/family/athletes/${athleteId}/documents/${key}`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
       return res.data.data
     },
     onSuccess: () => invalidateAthlete(queryClient, athleteId),
@@ -239,7 +240,9 @@ export function useUploadPhoto(athleteId: string) {
       const form = new FormData()
       form.append('file', file)
       // Lihat catatan di useUpdateDocument.
-      const res = await apiClient.post<ApiSuccess<PhotoItem>>(`/family/athletes/${athleteId}/photos`, form)
+      const res = await apiClient.post<ApiSuccess<PhotoItem>>(`/family/athletes/${athleteId}/photos`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
       return res.data.data
     },
     onSuccess: () => invalidatePhotos(queryClient, athleteId),
