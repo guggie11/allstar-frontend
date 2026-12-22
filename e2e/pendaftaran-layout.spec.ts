@@ -645,8 +645,10 @@ for (const w of WIDTHS) {
     test(`Owner review item 2 (${w.name}): label kartu tahap & "N laporan belum dikirim" sesuai desain`, async ({ page }) => {
       await mockBackend(page)
       await page.goto('/pendaftaran')
-      await expect(page.getByText('Menunggu asesmen')).toBeVisible()
-      await expect(page.getByText('Siap diputuskan').first()).toBeVisible()
+      // Label yang sama juga muncul sebagai pil di daftar; cek di kartu tahap saja.
+      const kartu = page.getByRole('region', { name: 'Ringkasan' })
+      await expect(kartu.getByText('Menunggu asesmen')).toBeVisible()
+      await expect(kartu.getByText('Siap diputuskan')).toBeVisible()
       // a11 (Diterima, keputusan tersimpan tapi laporan belum dipublikasikan)
       // satu-satunya yang BELUM terkirim — a9 sudah publish, a8 tolak Tahap A
       // (reject_registration) dianggap langsung terkirim (lihat reportSent()).
