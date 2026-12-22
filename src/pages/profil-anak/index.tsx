@@ -51,12 +51,14 @@ import {
   formatPhoneDisplay,
   initialsOf,
   kidColorAt,
+  maxValidUntilISOWIB,
   monthYearShortUpperWIB,
   monthYearWIB,
   monthYearLongWIB,
   todayISOWIB,
   trimOrNull,
   validateUploadFile,
+  validUntilError,
 } from '@/features/family/model'
 import type {
   AthleteContact,
@@ -1231,15 +1233,30 @@ function DocumentRow({ doc, athleteId }: { doc: DocumentItem; athleteId: string 
   const meta = documentMeta(doc)
   const isHealthLetter = doc.key === 'health_letter'
 
+  // doc.file berubah (unggah baru / dihapus) tanpa DocumentRow remount (key
+  // tetap doc.key) — tanpa ini, "Berlaku sampai" lokal tetap basi: hapus
+  // surat sehat lalu "Unggah" lagi akan ter-prefill tanggal lama yang sudah
+  // tidak relevan, bukan kosong.
+  useEffect(() => {
+    setValidUntil(doc.file?.valid_until ?? '')
+  }, [doc.file?.valid_until])
+
   function submitFile(file: File) {
     const err = validateUploadFile(file, 'document')
     if (err) {
       setError(err)
       return
     }
-    if (isHealthLetter && !validUntil) {
-      setError('Isi tanggal "Berlaku sampai" dulu.')
-      return
+    if (isHealthLetter) {
+      if (!validUntil) {
+        setError('Isi tanggal "Berlaku sampai" dulu.')
+        return
+      }
+      const dateErr = validUntilError(validUntil)
+      if (dateErr) {
+        setError(dateErr)
+        return
+      }
     }
     setError('')
     updateMutation.mutate(
@@ -1283,7 +1300,7 @@ function DocumentRow({ doc, athleteId }: { doc: DocumentItem; athleteId: string 
           !healthFormOpen && (
             <button
               type="button"
-              className="pf-btn-ghost"
+              className={doc.file ? 'pf-btn-ghost' : 'pf-btn-primary'}
               onClick={() => {
                 setHealthFormOpen(true)
                 setError('')
@@ -1293,7 +1310,10 @@ function DocumentRow({ doc, athleteId }: { doc: DocumentItem; athleteId: string 
             </button>
           )
         ) : (
-          <label className="pf-file-label" data-disabled={updateMutation.isPending || undefined}>
+          <label
+            className={`pf-file-label ${doc.file ? 'pf-btn-ghost' : 'pf-btn-primary'}`}
+            data-disabled={updateMutation.isPending || undefined}
+          >
             {updateMutation.isPending ? 'Mengunggah…' : doc.file ? 'Ganti' : 'Unggah'}
             <input type="file" accept={DOCUMENT_ACCEPT} onChange={onPick} disabled={updateMutation.isPending} />
           </label>
@@ -1324,9 +1344,9 @@ function DocumentRow({ doc, athleteId }: { doc: DocumentItem; athleteId: string 
         <div style={{ flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', border: '1.5px solid #d8452a', borderRadius: 10, padding: '8px 10px' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
             Berlaku sampai
-            <input type="date" className="pf-fld" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+            <input type="date" className="pf-fld" value={validUntil} max={maxValidUntilISOWIB()} onChange={(e) => setValidUntil(e.target.value)} />
           </label>
-          <label className="pf-file-label" data-disabled={updateMutation.isPending || !validUntil || undefined}>
+          <label className="pf-file-label pf-btn-primary" data-disabled={updateMutation.isPending || !validUntil || undefined}>
             {updateMutation.isPending ? 'Mengunggah…' : 'Pilih file'}
             <input type="file" accept={DOCUMENT_ACCEPT} onChange={onPick} disabled={updateMutation.isPending || !validUntil} />
           </label>

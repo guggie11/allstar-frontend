@@ -729,6 +729,47 @@ describe('Dokumen & izin', () => {
     await waitFor(() => expect(documentDeleteCalls).toContainEqual({ athleteId: 'medina', key: 'birth_cert' }))
   })
 
+  it('gaya tombol Unggah/Ganti bercabang pada doc.file, bukan jenis dokumen (termasuk surat sehat)', async () => {
+    detailsById.medina.documents = detailsById.medina.documents.map((d) =>
+      d.key === 'school_card' ? { ...d, status: 'uploaded' as const, file: { id: 'f2', content_type: 'image/jpeg', uploaded_at: '2026-01-01T00:00:00Z', valid_until: null, is_pdf: false } } : d,
+    )
+    renderPage()
+    await screen.findByRole('tab', { name: 'Dokumen & izin' })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('tab', { name: 'Dokumen & izin' }))
+
+    // Akta (birth_cert): belum ada file → "Unggah" harus PRIMER (merah).
+    const birthRow = screen.getByText('Akta kelahiran').closest('li')!
+    expect(within(birthRow).getByLabelText('Unggah').closest('label')).toHaveClass('pf-btn-primary')
+
+    // Kartu pelajar (school_card): sudah ada file → "Ganti" harus SEKUNDER (outline).
+    const schoolRow = screen.getByText('Kartu pelajar / rapor').closest('li')!
+    expect(within(schoolRow).getByLabelText('Ganti').closest('label')).toHaveClass('pf-btn-ghost')
+
+    // Surat sehat (health_letter): belum ada file → trigger "Unggah" juga PRIMER (sama seperti dokumen biasa).
+    const healthRow = screen.getByText('Surat keterangan sehat').closest('li')!
+    expect(within(healthRow).getByRole('button', { name: 'Unggah' })).toHaveClass('pf-btn-primary')
+
+    // Di dalam form tanggal, "Pilih file" SELALU primer (terlepas dari doc.file).
+    await user.click(within(healthRow).getByRole('button', { name: 'Unggah' }))
+    expect(within(healthRow).getByLabelText('Pilih file').closest('label')).toHaveClass('pf-btn-primary')
+  })
+
+  it('surat sehat: "Berlaku sampai" tidak basi setelah Hapus — form berikutnya kosong, bukan ter-prefill', async () => {
+    detailsById.medina.documents = detailsById.medina.documents.map((d) =>
+      d.key === 'health_letter' ? { ...d, status: 'uploaded' as const, file: { id: 'f3', content_type: 'image/jpeg', uploaded_at: '2026-01-01T00:00:00Z', valid_until: '2027-06-01', is_pdf: false } } : d,
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: 'Dokumen & izin' }))
+    const row = screen.getByText('Surat keterangan sehat').closest('li')!
+    await user.click(within(row).getByRole('button', { name: 'Hapus' }))
+    await user.click(within(row).getByRole('button', { name: 'Ya, hapus' }))
+    await waitFor(() => expect(documentDeleteCalls).toContainEqual({ athleteId: 'medina', key: 'health_letter' }))
+    await user.click(await within(row).findByRole('button', { name: 'Unggah' }))
+    expect(within(row).getByLabelText('Berlaku sampai')).toHaveValue('')
+  })
+
   it('sakelar izin langsung simpan, kembalikan bila gagal', async () => {
     const user = userEvent.setup()
     renderPage()

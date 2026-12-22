@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { documentMeta, documentStatusPill, monthYearShortUpperWIB, validateUploadFile } from '@/features/family/model'
+import { documentMeta, documentStatusPill, maxValidUntilISOWIB, monthYearShortUpperWIB, validateUploadFile, validUntilError } from '@/features/family/model'
 import type { DocumentItem } from '@/features/family/types'
 
 function doc(overrides: Partial<DocumentItem>): DocumentItem {
@@ -84,5 +84,20 @@ describe('validateUploadFile', () => {
   it('menerima tepat 10 MB', () => {
     const exact = file('image/jpeg', 10 * 1024 * 1024)
     expect(validateUploadFile(exact, 'image')).toBeNull()
+  })
+})
+
+describe('validUntilError / maxValidUntilISOWIB', () => {
+  it('kosong → tidak error (wajib-isi dicek terpisah)', () => {
+    expect(validUntilError('')).toBeNull()
+  })
+  it('hari ini + 3 tahun (1095 hari) → masih diterima', () => {
+    expect(validUntilError(maxValidUntilISOWIB())).toBeNull()
+  })
+  it('lebih dari 3 tahun ke depan → pesan identik kontrak server VALID_UNTIL_TOO_FAR', () => {
+    const tooFar = new Date(maxValidUntilISOWIB())
+    tooFar.setUTCDate(tooFar.getUTCDate() + 1)
+    const iso = tooFar.toISOString().slice(0, 10)
+    expect(validUntilError(iso)).toBe('Tanggal berlaku maksimal 3 tahun dari sekarang.')
   })
 })

@@ -228,6 +228,7 @@ textarea.pf-fld { min-height: 60px; padding: 8px 10px; resize: vertical; line-he
   .pf-tab,
   .pf-btn-ghost,
   .pf-btn-dark,
+  .pf-btn-primary,
   .pf-sb-nav a,
   .pf-nav-disabled,
   .pf-drawer-toggle,
@@ -236,6 +237,13 @@ textarea.pf-fld { min-height: 60px; padding: 8px 10px; resize: vertical; line-he
   .pf-pv-arrow,
   .pf-checkbox-row {
     min-height: 44px;
+  }
+  /* Tombol ikon bulat (hapus foto, panah viewer) punya width tetap kecil —
+     tanpa ini target sentuhnya cuma ±32×44px, bukan 44×44px penuh. */
+  .pf-icon-btn,
+  .pf-pv-arrow {
+    width: 44px;
+    height: 44px;
   }
 }
 
@@ -267,13 +275,22 @@ textarea.pf-fld { min-height: 60px; padding: 8px 10px; resize: vertical; line-he
   min-height: 32px;
   padding: 0 14px;
   border-radius: 10px;
-  background: #d8452a;
-  color: #ffffff;
   cursor: pointer;
   font-size: 12px;
   font-weight: 600;
   font-family: inherit;
 }
+/* Primer (merah, "Unggah" — belum ada file) & sekunder (outline, "Ganti" —
+   file sudah ada) dipisah dari JENIS dokumen (surat sehat vs biasa): dua
+   kelas warna ini dipakai bersama .pf-file-label (untuk <label> input file)
+   MAUPUN langsung sebagai tombol biasa (trigger "Ganti"/"Unggah" surat
+   sehat yang membuka form tanggal dulu). */
+.pf-btn-primary {
+  border: 0;
+  background: #d8452a;
+  color: #ffffff;
+}
+.pf-btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
 .pf-file-label input[type='file'] {
   position: absolute;
   width: 1px;

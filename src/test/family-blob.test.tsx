@@ -6,16 +6,9 @@ import { useAuthedBlobUrl } from '@/features/family/blob'
 
 const BASE = 'http://localhost:8000/api/v1'
 
-// jsdom tidak mengimplementasikan createObjectURL/revokeObjectURL — beri
-// stub sebelum spyOn supaya testnya bisa menghitung pemanggilan asli.
-if (!('createObjectURL' in URL)) {
-  // @ts-expect-error — polyfill jsdom
-  URL.createObjectURL = () => 'blob:stub'
-}
-if (!('revokeObjectURL' in URL)) {
-  // @ts-expect-error — polyfill jsdom
-  URL.revokeObjectURL = () => {}
-}
+// createObjectURL/revokeObjectURL sekarang dipolyfill secara GLOBAL di
+// src/test/setup.ts (bukan lokal di sini) — satu sumber kebenaran untuk
+// semua file test yang merender <img> dari blob.
 
 function Host({ path }: { path: string | null }) {
   const { url, loading, error } = useAuthedBlobUrl(path)

@@ -148,6 +148,24 @@ export function monthYearShortUpperWIB(iso: string | null): string {
   return `${MONTHS_SHORT[m - 1]} ${y}`
 }
 
+// Sama persis dengan backend (family/service.py): VALID_UNTIL_MAX_FUTURE =
+// timedelta(days=365*3) — bukan "3 tahun kalender", 1095 hari genap.
+const VALID_UNTIL_MAX_FUTURE_DAYS = 365 * 3
+export const VALID_UNTIL_TOO_FAR_MSG = 'Tanggal berlaku maksimal 3 tahun dari sekarang.'
+
+/** Batas atas tanggal "Berlaku sampai" surat sehat: hari ini WIB + 1095 hari. */
+export function maxValidUntilISOWIB(): string {
+  const { y, m, day } = jakartaParts(new Date().toISOString())
+  const future = new Date(Date.UTC(y, m - 1, day) + VALID_UNTIL_MAX_FUTURE_DAYS * 86_400_000)
+  return `${future.getUTCFullYear()}-${String(future.getUTCMonth() + 1).padStart(2, '0')}-${String(future.getUTCDate()).padStart(2, '0')}`
+}
+
+/** Validasi klien untuk "Berlaku sampai" — pesan identik kontrak server (VALID_UNTIL_TOO_FAR). */
+export function validUntilError(value: string): string | null {
+  if (!value) return null
+  return value > maxValidUntilISOWIB() ? VALID_UNTIL_TOO_FAR_MSG : null
+}
+
 /** Pesan sama persis dengan validasi server (kontrak), dicek di klien sebelum kirim. */
 export function validateUploadFile(file: File, kind: 'image' | 'document'): string | null {
   const allowed = kind === 'image' ? IMAGE_TYPES : DOCUMENT_TYPES
