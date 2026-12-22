@@ -249,6 +249,15 @@ export function useSaveAssessment(id: string) {
       return res.data.data
     },
     onSuccess: () => invalidate(queryClient, id),
+    // REGISTRATION_STAGE_INVALID: stage sudah berubah di server sejak form
+    // "Ubah asesmen" dibuka (mis. admin lain sudah menyimpan keputusan) —
+    // muat ulang detail supaya UI balik ke tahap sebenarnya, bukan form
+    // asesmen basi. ALREADY_DECIDED juga ditangani sama kalau backend
+    // suatu saat mengirim kode itu untuk PUT /assessment.
+    onError: (err) => {
+      const code = apiCode(err)
+      if (code === 'REGISTRATION_STAGE_INVALID' || code === 'ALREADY_DECIDED') invalidate(queryClient, id)
+    },
   })
 }
 

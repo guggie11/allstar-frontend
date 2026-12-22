@@ -69,6 +69,14 @@ function apiMessage(err: unknown, fallback: string): string {
   return fallback
 }
 
+function apiCode(err: unknown): string | undefined {
+  if (axios.isAxiosError(err)) {
+    const body = err.response?.data as ApiErrorBody | undefined
+    return body?.error?.code
+  }
+  return undefined
+}
+
 function useDebounced(value: string, ms: number): string {
   const [debounced, setDebounced] = useState(value)
   useEffect(() => {
@@ -292,6 +300,12 @@ function DetailPanel({
   const pill = pillOf(detail)
   const [rejectOpen, setRejectOpen] = useState(false)
   const flashRef = useFocusOnChange<HTMLDivElement>(flash)
+  // Review item 1: pesan server untuk 409 REGISTRATION_STAGE_INVALID/
+  // ALREADY_DECIDED harus tetap tampil walau tahap berpindah (mis. refetch
+  // membawa detail ke stage 'selesai' sehingga KeputusanStage lenyap) —
+  // disimpan di level DetailPanel (bukan state lokal child), role=alert.
+  const [flashErr, setFlashErr] = useState('')
+  const flashErrRef = useFocusOnChange<HTMLDivElement>(flashErr)
 
   return (
     <>
@@ -325,6 +339,9 @@ function DetailPanel({
       {flash && (
         <div ref={flashRef} tabIndex={-1} role="status" style={{ background: '#e8f4ed', color: '#1f6b47', borderRadius: 12, padding: '10px 14px', fontSize: 13 }}>{flash}</div>
       )}
+      {flashErr && (
+        <div ref={flashErrRef} tabIndex={-1} role="alert" style={{ background: '#fdece8', color: '#a2321d', borderRadius: 12, padding: '10px 14px', fontSize: 13 }}>{flashErr}</div>
+      )}
 
       {rejectOpen ? (
         <RejectPanel detail={detail} onClose={() => setRejectOpen(false)} onDone={(msg) => { setFlash(msg); setRejectOpen(false) }} />
@@ -333,7 +350,7 @@ function DetailPanel({
           {detail.stage === 'baru' && <BaruStage detail={detail} onFlash={setFlash} onReject={() => setRejectOpen(true)} />}
           {detail.stage === 'jadwal' && <JadwalStage detail={detail} onFlash={setFlash} onReject={() => setRejectOpen(true)} />}
           {detail.stage === 'asesmen' && <AsesmenStage detail={detail} onFlash={setFlash} onReject={() => setRejectOpen(true)} />}
-          {detail.stage === 'keputusan' && <KeputusanStage detail={detail} onFlash={setFlash} />}
+          {detail.stage === 'keputusan' && <KeputusanStage detail={detail} onFlash={setFlash} onFlashErr={setFlashErr} />}
           {detail.stage === 'selesai' && <SelesaiStage detail={detail} onFlash={setFlash} />}
         </>
       )}
@@ -995,7 +1012,7 @@ function ScoreRadioGroup({ label, value, onChange }: { label: string; value: num
   )
 }
 
-function AsesmenStage({ detail, onFlash, onReject, editMode, onCancel }: { detail: RegistrationDetail; onFlash: (s: string) => void; onReject?: () => void; editMode?: boolean; onCancel?: () => void }) {
+function AsesmenStage({ detail, onFlash, onReject, editMode, onCancel, onStageInvalid }: { detail: RegistrationDetail; onFlash: (s: string) => void; onReject?: () => void; editMode?: boolean; onCancel?: () => void; onStageInvalid?: (msg: string) => void }) {
   const trial = detail.trial!
   const materialsQuery = useAssessmentMaterials()
   const levelsQuery = useAdminLevels()
@@ -1067,7 +1084,19 @@ function AsesmenStage({ detail, onFlash, onReject, editMode, onCancel }: { detai
         onFlash('Asesmen tersimpan. Head Coach bisa menetapkan level.')
       }
     } catch (e) {
-      setErr(apiMessage(e, 'Asesmen gagal disimpan. Coba lagi.'))
+      const code = apiCode(e)
+      const msg = apiMessage(e, 'Asesmen gagal disimpan. Coba lagi.')
+      // Review item 1: 409 REGISTRATION_STAGE_INVALID (atau ALREADY_DECIDED
+      // bila backend suatu saat mengirimnya di endpoint ini) berarti stage
+      // sudah berubah di server (mis. admin lain menyimpan keputusan)
+      // selagi form "Ubah asesmen" terbuka — tutup form kembali ke step 4
+      // dan tampilkan pesan server di sana (role=alert), bukan di form
+      // basi yang baru saja tertutup.
+      if (editMode && (code === 'REGISTRATION_STAGE_INVALID' || code === 'ALREADY_DECIDED') && onStageInvalid) {
+        onStageInvalid(msg)
+        return
+      }
+      setErr(msg)
     }
   }
 
@@ -1190,7 +1219,7 @@ function AsesmenStage({ detail, onFlash, onReject, editMode, onCancel }: { detai
   )
 }
 
-function KeputusanStage({ detail, onFlash }: { detail: RegistrationDetail; onFlash: (s: string) => void }) {
+function KeputusanStage({ detail, onFlash, onFlashErr }: { detail: RegistrationDetail; onFlash: (s: string) => void; onFlashErr: (s: string) => void }) {
   const levelsQuery = useAdminLevels()
   const decisionMutation = useSaveDecision(detail.id)
   const assessment = detail.assessment
@@ -1235,7 +1264,13 @@ function KeputusanStage({ detail, onFlash }: { detail: RegistrationDetail; onFla
   return (
     <>
       {editingAsesmen ? (
-        <AsesmenStage detail={detail} onFlash={onFlash} editMode onCancel={() => setEditingAsesmen(false)} />
+        <AsesmenStage
+          detail={detail}
+          onFlash={onFlash}
+          editMode
+          onCancel={() => setEditingAsesmen(false)}
+          onStageInvalid={(msg) => { setEditingAsesmen(false); onFlashErr(msg) }}
+        />
       ) : (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
           <div className="pa-card" style={{ flex: '1 1 280px', display: 'flex', flexDirection: 'column', gap: 10 }}>

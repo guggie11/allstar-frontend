@@ -403,3 +403,85 @@ describe('Review BLOCKING — "Ubah asesmen" di stage keputusan (sebelum keputus
     expect(screen.getByText((_, el) => el?.textContent === 'Rata-rata 3,7 · Dani')).toBeInTheDocument()
   })
 })
+
+describe('Review item 1 — useSaveAssessment onError (409 REGISTRATION_STAGE_INVALID)', () => {
+  it('simpan di mode edit → 409 REGISTRATION_STAGE_INVALID: detail dimuat ulang, form tertutup, pesan server tampil role=alert', async () => {
+    const user = userEvent.setup()
+    let rejected = false
+    server.use(
+      http.put(`${BASE}/:id/assessment`, async () => {
+        // Server menolak: stage sudah berubah (mis. admin lain menyimpan
+        // keputusan) sejak form "Ubah asesmen" dibuka.
+        rejected = true
+        return HttpResponse.json(
+          { error: { code: 'REGISTRATION_STAGE_INVALID', message: 'Pendaftaran ini sudah diputuskan Head Coach lain.', details: [], request_id: 'x' } },
+          { status: 409 },
+        )
+      }),
+      // Refetch setelah 409: detail sekarang sudah di stage 'selesai' dengan
+      // keputusan tersimpan (disimulasikan admin lain) — HANYA setelah PUT
+      // ditolak; permintaan GET awal (sebelum "Ubah asesmen") tetap normal.
+      // Path EKSAK (bukan wildcard ":id") supaya tidak ikut menimpa
+      // `/levels` & `/assessment-materials` yang juga satu-segmen.
+      http.get(`${BASE}/a6`, () => {
+        if (!rejected) return HttpResponse.json({ data: detailById.a6, message: 'OK' })
+        return HttpResponse.json({
+          data: {
+            ...detailById.a6,
+            stage: 'selesai',
+            placement: { decision: 'terima', level: { id: 'l1', name: 'Canopus 1' }, reason: null, note: null, first_session: null, class_schedule: null, report_published_at: null, report_called: false, level_change: null, options: [] },
+          },
+          message: 'OK',
+        })
+      }),
+    )
+    renderPage('/pendaftaran?id=a6')
+    await screen.findByText('Hasil asesmen')
+    await user.click(screen.getByRole('button', { name: 'Ubah asesmen' }))
+    await screen.findByText('3 · Ubah asesmen')
+    await user.click(screen.getByRole('button', { name: 'Simpan perubahan asesmen' }))
+    // Form "Ubah asesmen" tertutup; refetch membawa detail ke stage nyata
+    // ('selesai', karena decision sudah tersimpan admin lain) — halaman
+    // pindah ke step 5 Laporan, BUKAN balik ke step 4/3 yang sudah basi.
+    expect(await screen.findByText('Laporan hasil sesi coba')).toBeInTheDocument()
+    expect(screen.queryByText('3 · Ubah asesmen')).not.toBeInTheDocument()
+    expect(screen.queryByText('Hasil asesmen')).not.toBeInTheDocument()
+    // "Ubah asesmen" sama sekali tak ada lagi (stage sudah bukan keputusan).
+    expect(screen.queryByRole('button', { name: 'Ubah asesmen' })).not.toBeInTheDocument()
+    // Pesan server tampil sebagai alert, bertahan lintas perpindahan tahap
+    // (disimpan di level DetailPanel, bukan state lokal KeputusanStage).
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Pendaftaran ini sudah diputuskan Head Coach lain.')
+  })
+})
+
+describe('Review item 2 — level pilihan admin dikunci saat "Ubah asesmen" mengubah saran', () => {
+  it('level yang sudah dipilih tetap terpilih setelah simpan, walau tag SARAN pindah ke level baru', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a6')
+    await screen.findByText('Hasil asesmen')
+    // a6: SARAN awal = Canopus 1 (l1, avg 3.3). Admin memilih level LAIN,
+    // Canopus 3 (l3), menyimpang dari saran.
+    await user.click(await screen.findByRole('radio', { name: /Canopus 3/ }))
+    expect(screen.getByRole('radio', { name: /Canopus 3/, checked: true })).toBeInTheDocument()
+    // Buka "Ubah asesmen", turunkan semua skor jadi 1 → avg baru < 3 → mock
+    // PUT mengirim suggested_level baru (Swift, l0) sesuai logika mock.
+    await user.click(screen.getByRole('button', { name: 'Ubah asesmen' }))
+    await screen.findByText('3 · Ubah asesmen')
+    await user.click(screen.getByRole('radio', { name: 'Meluncur maju nilai 1' }))
+    await user.click(screen.getByRole('radio', { name: 'T-stop nilai 1' }))
+    await user.click(screen.getByRole('radio', { name: 'Crossover nilai 1' }))
+    await user.click(screen.getByRole('button', { name: 'Simpan perubahan asesmen' }))
+    await waitFor(() => expect(assessmentCalls).toHaveLength(1))
+    await screen.findByText('Hasil asesmen')
+    // Level yang SUDAH DIPILIH admin (Canopus 3) tetap terpilih — bukan
+    // otomatis pindah ke SARAN baru.
+    expect(screen.getByRole('radio', { name: /Canopus 3/, checked: true })).toBeInTheDocument()
+    // Tag SARAN sendiri pindah mengikuti saran baru (Swift), bukan lagi di
+    // Canopus 1 ataupun Canopus 3.
+    const swiftBtn = screen.getByRole('radio', { name: /Swift/ })
+    expect(within(swiftBtn).getByText('SARAN')).toBeInTheDocument()
+    const canopus1Btn = screen.getByRole('radio', { name: /Canopus 1/ })
+    expect(within(canopus1Btn).queryByText('SARAN')).not.toBeInTheDocument()
+  })
+})
