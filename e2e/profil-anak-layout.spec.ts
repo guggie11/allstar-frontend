@@ -41,10 +41,13 @@ function athleteDetail(overrides: Record<string, unknown> = {}) {
       ai: { granted: false, updated_at: null },
     },
     documents: [
-      { key: 'birth_cert', label: 'Akta kelahiran', status: 'missing', required: true },
-      { key: 'health_letter', label: 'Surat keterangan sehat', status: 'missing', required: true },
-      { key: 'photo', label: 'Pas foto', status: 'missing', required: false },
+      { key: 'birth_cert', label: 'Akta kelahiran', required: true, status: 'uploaded', file: { id: 'f1', content_type: 'application/pdf', uploaded_at: '2025-03-10T03:00:00Z', valid_until: null, is_pdf: true } },
+      { key: 'school_card', label: 'Kartu pelajar / rapor', required: false, status: 'missing', file: null },
+      { key: 'health_letter', label: 'Surat keterangan sehat', required: true, status: 'expiring', file: { id: 'f3', content_type: 'image/jpeg', uploaded_at: '2026-07-05T03:00:00Z', valid_until: '2027-01-10', is_pdf: false } },
+      { key: 'pas_photo', label: 'Pas foto', required: false, status: 'missing', file: null },
     ],
+    cover: null,
+    photo_count: 0,
     ...overrides,
   }
 }

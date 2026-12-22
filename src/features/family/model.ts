@@ -1,5 +1,6 @@
 // Util murni (format WIB, label, validasi) untuk halaman Profil anak —
 // dipisah dari index.tsx supaya bisa diuji tanpa render komponen.
+import type { DocumentItem } from './types'
 
 const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const MONTHS_SHORT = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES']
@@ -129,4 +130,84 @@ export const KID_COLOR_PALETTE = ['#d8452a', '#2f5f85', '#96731a', '#3d6f96']
 
 export function kidColorAt(index: number): string {
   return KID_COLOR_PALETTE[index % KID_COLOR_PALETTE.length]
+}
+
+// --- Dokumen & galeri (Tahap 3) ---------------------------------------
+
+/** Batas kontrak D4: maksimal 20 foto per anak, tiap unggahan ≤10 MB. */
+export const GALLERY_PHOTO_LIMIT = 20
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const DOCUMENT_TYPES = [...IMAGE_TYPES, 'application/pdf']
+
+/** "DES 2026" dari sebuah timestamp UTC, WIB — dipakai di meta mono dokumen/galeri. */
+export function monthYearShortUpperWIB(iso: string | null): string {
+  if (!iso) return ''
+  const { y, m } = jakartaParts(iso)
+  return `${MONTHS_SHORT[m - 1]} ${y}`
+}
+
+// Sama persis dengan backend (family/service.py): VALID_UNTIL_MAX_FUTURE =
+// timedelta(days=365*3) — bukan "3 tahun kalender", 1095 hari genap.
+const VALID_UNTIL_MAX_FUTURE_DAYS = 365 * 3
+export const VALID_UNTIL_TOO_FAR_MSG = 'Tanggal berlaku maksimal 3 tahun dari sekarang.'
+
+/** Batas atas tanggal "Berlaku sampai" surat sehat: hari ini WIB + 1095 hari. */
+export function maxValidUntilISOWIB(): string {
+  const { y, m, day } = jakartaParts(new Date().toISOString())
+  const future = new Date(Date.UTC(y, m - 1, day) + VALID_UNTIL_MAX_FUTURE_DAYS * 86_400_000)
+  return `${future.getUTCFullYear()}-${String(future.getUTCMonth() + 1).padStart(2, '0')}-${String(future.getUTCDate()).padStart(2, '0')}`
+}
+
+/** Validasi klien untuk "Berlaku sampai" — pesan identik kontrak server (VALID_UNTIL_TOO_FAR). */
+export function validUntilError(value: string): string | null {
+  if (!value) return null
+  return value > maxValidUntilISOWIB() ? VALID_UNTIL_TOO_FAR_MSG : null
+}
+
+/** Pesan sama persis dengan validasi server (kontrak), dicek di klien sebelum kirim. */
+export function validateUploadFile(file: File, kind: 'image' | 'document'): string | null {
+  const allowed = kind === 'image' ? IMAGE_TYPES : DOCUMENT_TYPES
+  if (!allowed.includes(file.type)) {
+    return 'Format tidak didukung. Gunakan JPG, PNG, WebP (atau PDF untuk dokumen).'
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return 'Ukuran file maksimal 10 MB.'
+  }
+  return null
+}
+
+export const DOCUMENT_STATUS_META: Record<
+  'missing_required' | 'missing_optional' | 'ok' | 'warn',
+  { bg: string; fg: string }
+> = {
+  missing_required: { bg: '#fff3df', fg: '#8a5a00' },
+  missing_optional: { bg: '#f4f4f4', fg: '#6c6e70' },
+  ok: { bg: '#e8f5ee', fg: '#1f7d52' },
+  warn: { bg: '#fff3df', fg: '#8a5a00' },
+}
+
+/** Label + warna pil status dokumen (kontrak §FE/Document row). */
+export function documentStatusPill(d: DocumentItem): { label: string; bg: string; fg: string } {
+  if (d.status === 'missing') {
+    return d.required
+      ? { label: 'PERLU', ...DOCUMENT_STATUS_META.missing_required }
+      : { label: 'OPSIONAL', ...DOCUMENT_STATUS_META.missing_optional }
+  }
+  if (d.key === 'health_letter') {
+    if (d.status === 'expiring') return { label: 'SEGERA HABIS', ...DOCUMENT_STATUS_META.warn }
+    if (d.status === 'expired') return { label: 'HABIS', ...DOCUMENT_STATUS_META.warn }
+    return { label: 'BERLAKU', ...DOCUMENT_STATUS_META.ok }
+  }
+  return { label: 'ADA', ...DOCUMENT_STATUS_META.ok }
+}
+
+/** Baris meta mono di bawah nama dokumen ("DIUNGGAH DES 2026" / "BERLAKU S/D 10 JAN 2027" / "BELUM DIUNGGAH"). */
+export function documentMeta(d: DocumentItem): string {
+  if (!d.file) return 'BELUM DIUNGGAH'
+  if (d.key === 'health_letter' && d.file.valid_until) {
+    return `BERLAKU S/D ${dateShortWIB(d.file.valid_until).toUpperCase()}`
+  }
+  return `DIUNGGAH ${monthYearShortUpperWIB(d.file.uploaded_at)}`
 }
