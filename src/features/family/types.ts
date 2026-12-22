@@ -21,6 +21,8 @@ export interface FamilyAthleteListItem {
   coach: string | null
   submitted_at: string
   age: number
+  /** Foto sampul (gallery) anak ini, untuk avatar chip pemilih anak — null jika belum ada. */
+  cover_photo_id?: string | null
 }
 
 interface SectionMeta {
@@ -104,11 +106,32 @@ export interface ConsentsOut {
   ai: ConsentState
 }
 
+export type DocumentKey = 'birth_cert' | 'school_card' | 'health_letter' | 'pas_photo'
+export type DocumentStatus = 'missing' | 'uploaded' | 'expiring' | 'expired'
+
+export interface DocumentFile {
+  id: string
+  content_type: string
+  uploaded_at: string
+  valid_until: string | null
+  is_pdf: boolean
+}
+
 export interface DocumentItem {
-  key: string
+  key: DocumentKey
   label: string
-  status: 'missing'
   required: boolean
+  status: DocumentStatus
+  file: DocumentFile | null
+}
+
+/** GET /family/athletes/{id}/photos — item galeri, terbaru dulu. */
+export interface PhotoItem {
+  id: string
+  uploaded_at: string
+  is_cover: boolean
+  width: number
+  height: number
 }
 
 export interface FamilyAthleteDetail {
@@ -135,6 +158,9 @@ export interface FamilyAthleteDetail {
   injuries: AthleteInjury[]
   consents: ConsentsOut
   documents: DocumentItem[]
+  /** Foto sampul (galeri) — null jika belum ada foto. */
+  cover: { id: string } | null
+  photo_count: number
 }
 
 export type SectionKey = 'general' | 'school' | 'health' | 'gear'
