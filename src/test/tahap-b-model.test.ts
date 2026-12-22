@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   fmtAvg,
   formatFirstSession,
+  guessDecidedTerimaFromListStatus,
   hm,
   levelChangeOf,
   optionFor,
@@ -195,5 +196,22 @@ describe('optionFor — preview jadwal per level, live ikut radiogroup (Owner re
   it('level null/tidak ketemu di opsi → null', () => {
     expect(optionFor(OPTIONS, null)).toBeNull()
     expect(optionFor(OPTIONS, 'l9-tidak-ada')).toBeNull()
+  })
+})
+
+describe('guessDecidedTerimaFromListStatus — heuristik eksplisit list (Review item 4)', () => {
+  it('status accepted → true (sudah terima, dipublikasikan)', () => {
+    expect(guessDecidedTerimaFromListStatus('accepted', null)).toBe(true)
+  })
+  it('status declined → false, apapun decision_reason', () => {
+    expect(guessDecidedTerimaFromListStatus('declined', null)).toBe(false)
+    expect(guessDecidedTerimaFromListStatus('declined', 'Usia belum memenuhi')).toBe(false)
+  })
+  it('status trial & decision_reason kosong → true (terima tersimpan, belum publish)', () => {
+    expect(guessDecidedTerimaFromListStatus('trial', null)).toBe(true)
+    expect(guessDecidedTerimaFromListStatus('trial', undefined)).toBe(true)
+  })
+  it('status trial & decision_reason terisi → false (tolak tersimpan, belum publish)', () => {
+    expect(guessDecidedTerimaFromListStatus('trial', 'Usia belum memenuhi')).toBe(false)
   })
 })

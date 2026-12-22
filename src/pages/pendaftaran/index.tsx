@@ -113,6 +113,11 @@ export function PendaftaranPage() {
   // tab aktif supaya kartu selalu akurat walau admin sedang di tab lain.
   const selesaiQuery = useRegistrationList('selesai', '')
   const selesaiBelumTerkirim = (selesaiQuery.data?.items ?? []).filter((a) => a.stage === 'selesai' && !reportSent(a)).length
+  // Owner review item 5 (backend commit 8a31125): kartu '02' desain pakai
+  // "{n} belum dihubungi" (PendaftaranAdmin.dc.html kpis[1]), bukan teks
+  // statis — backend sekarang mengirim trial.contacted di list.
+  const jadwalQuery = useRegistrationList('jadwal', '')
+  const jadwalBelumDihubungi = (jadwalQuery.data?.items ?? []).filter((a) => a.stage === 'jadwal' && !a.trial?.contacted).length
 
   useEffect(() => {
     if (!selectedId && !autoSelected && listQuery.data?.items.length) {
@@ -139,7 +144,7 @@ export function PendaftaranPage() {
 
   const kpis: Array<{ n: string; stage: StageFilter; label: string; count: number; note: string; noteDanger: boolean }> = [
     { n: '01', stage: 'baru', label: 'Perlu dijadwalkan', count: counts?.baru ?? 0, note: `${counts?.baru_menunggu_2_hari ?? 0} menunggu ≥ 2 hari`, noteDanger: false },
-    { n: '02', stage: 'jadwal', label: 'Sesi coba terjadwal', count: counts?.jadwal ?? 0, note: 'terjadwal', noteDanger: false },
+    { n: '02', stage: 'jadwal', label: 'Sesi coba terjadwal', count: counts?.jadwal ?? 0, note: `${jadwalBelumDihubungi} belum dihubungi`, noteDanger: jadwalBelumDihubungi > 0 },
     { n: '03', stage: 'asesmen', label: 'Menunggu asesmen', count: counts?.asesmen ?? 0, note: 'diisi coach', noteDanger: false },
     { n: '04', stage: 'keputusan', label: 'Siap diputuskan', count: counts?.keputusan ?? 0, note: 'oleh Head Coach', noteDanger: false },
     { n: '05', stage: 'selesai', label: 'Selesai', count: counts?.selesai ?? 0, note: `${selesaiBelumTerkirim} laporan belum dikirim`, noteDanger: selesaiBelumTerkirim > 0 },
@@ -990,7 +995,7 @@ function ScoreRadioGroup({ label, value, onChange }: { label: string; value: num
   )
 }
 
-function AsesmenStage({ detail, onFlash, onReject }: { detail: RegistrationDetail; onFlash: (s: string) => void; onReject: () => void }) {
+function AsesmenStage({ detail, onFlash, onReject, editMode, onCancel }: { detail: RegistrationDetail; onFlash: (s: string) => void; onReject?: () => void; editMode?: boolean; onCancel?: () => void }) {
   const trial = detail.trial!
   const materialsQuery = useAssessmentMaterials()
   const levelsQuery = useAdminLevels()
@@ -1055,7 +1060,12 @@ function AsesmenStage({ detail, onFlash, onReject }: { detail: RegistrationDetai
         gear_safe: gearSafe,
         note: note.trim(),
       })
-      onFlash('Asesmen tersimpan. Head Coach bisa menetapkan level.')
+      if (editMode) {
+        onFlash('Asesmen diperbarui. Level saran & hasil ikut diperbarui.')
+        onCancel?.()
+      } else {
+        onFlash('Asesmen tersimpan. Head Coach bisa menetapkan level.')
+      }
     } catch (e) {
       setErr(apiMessage(e, 'Asesmen gagal disimpan. Coba lagi.'))
     }
@@ -1067,7 +1077,7 @@ function AsesmenStage({ detail, onFlash, onReject }: { detail: RegistrationDetai
   return (
     <div className="pa-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-        <h3 style={{ margin: 0, fontSize: 16 }}>3 · Asesmen murid</h3>
+        <h3 style={{ margin: 0, fontSize: 16 }}>3 · {editMode ? 'Ubah asesmen' : 'Asesmen murid'}</h3>
         <span className="pa-mono" style={{ fontSize: 10, color: '#6c6e70' }}>
           DIISI COACH · {(trial.coach?.name ?? '—').split(' ')[0].toUpperCase()} · SESI {dateShort(trial.date).toUpperCase()}
         </span>
@@ -1169,9 +1179,13 @@ function AsesmenStage({ detail, onFlash, onReject }: { detail: RegistrationDetai
       </div>
       <button type="button" onClick={() => void save()} disabled={saveMutation.isPending} className="pa-btn" style={{ background: '#d8452a', color: '#ffffff', alignSelf: 'flex-end' }}>
         {saveMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" style={{ marginRight: 8 }} />}
-        Simpan asesmen · lanjut penempatan
+        {editMode ? 'Simpan perubahan asesmen' : 'Simpan asesmen · lanjut penempatan'}
       </button>
-      <button type="button" onClick={onReject} className="pa-btn2" style={{ color: '#b53a22', borderColor: '#f0cfc6', alignSelf: 'flex-start' }}>Tolak pendaftaran</button>
+      {editMode ? (
+        <button type="button" onClick={onCancel} className="pa-btn2" style={{ alignSelf: 'flex-start' }}>Batal</button>
+      ) : (
+        onReject && <button type="button" onClick={onReject} className="pa-btn2" style={{ color: '#b53a22', borderColor: '#f0cfc6', alignSelf: 'flex-start' }}>Tolak pendaftaran</button>
+      )}
     </div>
   )
 }
@@ -1181,6 +1195,11 @@ function KeputusanStage({ detail, onFlash }: { detail: RegistrationDetail; onFla
   const decisionMutation = useSaveDecision(detail.id)
   const assessment = detail.assessment
   const bars = scoreBarsOf(assessment?.scores ?? [])
+  // Review BLOCKING: kontrak D6 & backend (PUT /assessment diizinkan di
+  // stage asesmen MAUPUN keputusan) mengizinkan asesmen diubah selama
+  // keputusan belum disimpan — FE sebelumnya tidak punya jalan untuk itu.
+  const [editingAsesmen, setEditingAsesmen] = useState(false)
+  const decisionSaved = detail.placement?.decision != null
 
   const [levelId, setLevelId] = useState(detail.placement?.level?.id ?? assessment?.suggested_level?.id ?? '')
   const [decision, setDecision] = useState<'terima' | 'tolak' | ''>('')
@@ -1214,10 +1233,19 @@ function KeputusanStage({ detail, onFlash }: { detail: RegistrationDetail; onFla
   }
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
-      <div className="pa-card" style={{ flex: '1 1 280px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <h3 style={{ margin: 0, fontSize: 16 }}>Hasil asesmen</h3>
-        {bars.map((b) => (
+    <>
+      {editingAsesmen ? (
+        <AsesmenStage detail={detail} onFlash={onFlash} editMode onCancel={() => setEditingAsesmen(false)} />
+      ) : (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
+          <div className="pa-card" style={{ flex: '1 1 280px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+              <h3 style={{ margin: 0, fontSize: 16 }}>Hasil asesmen</h3>
+              {!decisionSaved && (
+                <button type="button" className="pa-btn2" onClick={() => setEditingAsesmen(true)}>Ubah asesmen</button>
+              )}
+            </div>
+            {bars.map((b) => (
           <div key={b.label} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
               <span>{b.label}</span>
@@ -1294,8 +1322,10 @@ function KeputusanStage({ detail, onFlash }: { detail: RegistrationDetail; onFla
           {decideText}
         </button>
         <span style={{ fontSize: 12, color: '#6c6e70' }}>Keputusan ditetapkan Head Coach. Setelah disimpan, laporan hasil dibuat otomatis.</span>
-      </div>
-    </div>
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 

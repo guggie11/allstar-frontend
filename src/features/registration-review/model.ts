@@ -92,14 +92,27 @@ export const STAGE_PILL: Record<Stage, [string, string, string]> = {
   selesai: ['Ditolak', '#efefef', '#4a4c4e'],
 }
 
+/** Review item 4: `AdminRegistrationItem` (list, lihat registration.py
+ * ~L263) TIDAK membawa `placement.decision` ATAU nama level — hanya
+ * `status`+`decision_reason`. Tebak terima/tolak dari situ secara EKSPLISIT
+ * di sini (bukan tersebar jadi logika tersirat di `pillOf`): tolak Tahap B
+ * selalu mengisi `decision_reason`, terima selalu mengosongkannya; Tahap-A
+ * reject langsung `status==='declined'` tanpa melalui keputusan Tahap B,
+ * jadi tetap jatuh ke tolak. Rapuh bila ada status baru di masa depan —
+ * tapi tidak ada field lain yang lebih andal tanpa backend menambah
+ * `decision`/`level` ke item list (lihat laporan review LOW #4). */
+export function guessDecidedTerimaFromListStatus(status: string, decisionReason: string | null | undefined): boolean {
+  return status === 'accepted' || (status === 'trial' && !decisionReason)
+}
+
 /** Pil daftar/detail untuk tahap 'selesai'. Ikuti `placement.decision` bila
  * tersedia (detail) — INI yang benar, bukan `status`, karena `status` baru
  * berubah ('accepted'/'declined') saat laporan DIPUBLIKASIKAN, sedangkan
  * keputusan sudah tersimpan lebih dulu (stage sudah 'selesai', status masih
- * 'trial'). Di daftar (list, tanpa `placement`) tebak dari `status` +
- * `decision_reason` (tolak Tahap B selalu mengisi alasan; terima selalu
- * mengosongkannya) — Tahap-A reject selalu `status==='declined'` langsung,
- * jadi tetap jatuh ke "Ditolak". */
+ * 'trial'). Di daftar (list, tanpa `placement`) pakai
+ * `guessDecidedTerimaFromListStatus()` — dan karena list TIDAK membawa nama
+ * level, pil di list untuk "terima" selalu tampil "Diterima" polos (tanpa
+ * `· {level}`), beda dari detail yang punya `placement.level`. */
 export function pillOf(item: {
   stage: Stage
   status: string
@@ -109,7 +122,7 @@ export function pillOf(item: {
   if (item.stage !== 'selesai') return STAGE_PILL[item.stage]
   const decidedTerima = item.placement
     ? item.placement.decision === 'terima'
-    : item.status === 'accepted' || (item.status === 'trial' && !item.decision_reason)
+    : guessDecidedTerimaFromListStatus(item.status, item.decision_reason)
   if (!decidedTerima) return ['Ditolak', '#efefef', '#4a4c4e']
   const levelName = item.placement?.decision === 'terima' ? item.placement.level?.name : undefined
   return [`Diterima${levelName ? ` · ${levelName}` : ''}`, '#e8f4ed', '#1f6b47']

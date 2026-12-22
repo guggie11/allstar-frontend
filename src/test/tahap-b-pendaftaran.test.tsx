@@ -130,6 +130,22 @@ beforeEach(() => {
         ],
       },
     }),
+    // Review BLOCKING: kasus tepi (seharusnya tidak terjadi dari backend
+    // normal — stage ikut berpindah ke 'selesai' begitu keputusan disimpan
+    // — tapi tetap diuji defensif) stage masih 'keputusan' namun
+    // `placement.decision` sudah terisi → tombol "Ubah asesmen" harus
+    // disembunyikan.
+    a13: baseDetail('a13', {
+      stage: 'keputusan',
+      assessment: {
+        coach_name: 'Dani', gear_safe: true, note: 'Catatan.', assessed_at: '2026-12-13T03:00:00Z', avg: 4, suggested_level: { id: 'l3', name: 'Canopus 3' },
+        scores: [{ material_id: 'm1', name: 'Meluncur maju', tier_name: 'Pemula', score: 4 }],
+      },
+      placement: {
+        decision: 'terima', level: { id: 'l3', name: 'Canopus 3' }, reason: null, note: null,
+        first_session: null, class_schedule: null, report_published_at: null, report_called: false, level_change: null, options: [],
+      },
+    }),
   }
 
   server.use(
@@ -142,11 +158,19 @@ beforeEach(() => {
       return HttpResponse.json({ data: d, message: 'OK' })
     }),
     http.put(`${BASE}/:id/assessment`, async ({ params, request }) => {
-      const body = await request.json()
+      const body = (await request.json()) as { scores: Array<{ material_id: string; score: number }>; gear_safe: boolean; note: string }
       assessmentCalls.push({ id: String(params.id), body })
       const d = detailById[String(params.id)]
-      if (d) d.stage = 'keputusan'
-      return HttpResponse.json({ data: d, message: 'Asesmen tersimpan' })
+      if (d) {
+        d.stage = 'keputusan'
+        const avg = body.scores.length ? Math.round((body.scores.reduce((a, s) => a + s.score, 0) / body.scores.length) * 10) / 10 : null
+        d.assessment = {
+          coach_name: 'Dani', gear_safe: body.gear_safe, note: body.note, assessed_at: '2026-12-20T03:00:00Z', avg,
+          suggested_level: avg !== null ? (avg >= 3 ? { id: 'l1', name: 'Canopus 1' } : { id: 'l0', name: 'Swift' }) : null,
+          scores: body.scores.map((s) => ({ material_id: s.material_id, name: MATERIALS.find((m) => m.id === s.material_id)?.name ?? '—', tier_name: MATERIALS.find((m) => m.id === s.material_id)?.tier.name ?? '—', score: s.score })),
+        }
+      }
+      return HttpResponse.json({ data: d, message: 'OK' })
     }),
     http.post(`${BASE}/:id/decision`, async ({ params, request }) => {
       const body = (await request.json()) as { decision: string; level_id?: string; reason?: string; note?: string }
@@ -322,5 +346,60 @@ describe('Owner review — placement.options: jadwal live ikut level dipilih (it
     expect(screen.getByText('Sabtu & Minggu · 10.00–12.00')).toBeInTheDocument()
     expect(screen.getByText('Sabtu, 9 Januari 2027 · 10.00–12.00 · Lucky Square Lt. 5')).toBeInTheDocument()
     expect(screen.queryByText('Sabtu & Minggu · 10.00–14.00')).not.toBeInTheDocument()
+  })
+})
+
+describe('Review BLOCKING — "Ubah asesmen" di stage keputusan (sebelum keputusan disimpan)', () => {
+  it('tombol "Ubah asesmen" tampil di kartu Hasil asesmen saat keputusan belum disimpan', async () => {
+    renderPage('/pendaftaran?id=a6')
+    await screen.findByText('Hasil asesmen')
+    expect(screen.getByRole('button', { name: 'Ubah asesmen' })).toBeInTheDocument()
+  })
+
+  it('tombol "Ubah asesmen" DISEMBUNYIKAN begitu placement.decision sudah terisi', async () => {
+    renderPage('/pendaftaran?id=a13')
+    await screen.findByText('Hasil asesmen')
+    expect(screen.queryByRole('button', { name: 'Ubah asesmen' })).not.toBeInTheDocument()
+  })
+
+  it('klik "Ubah asesmen" membuka form step 3 pre-filled dari assessment tersimpan', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a6')
+    await screen.findByText('Hasil asesmen')
+    await user.click(screen.getByRole('button', { name: 'Ubah asesmen' }))
+    expect(await screen.findByText('3 · Ubah asesmen')).toBeInTheDocument()
+    // Pre-fill: 3 trik a6 (m1=4, m2=3, m3=3) sudah tercentang & skornya terisi.
+    expect(screen.getByRole('checkbox', { name: /Meluncur maju/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Meluncur maju nilai 4', checked: true })).toBeInTheDocument()
+    expect(screen.getByDisplayValue('Berani dan fokus, perlu latihan T-stop.')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Perlengkapan aman/ })).toBeChecked()
+  })
+
+  it('"Batal" kembali ke step 4 tanpa mengirim apa pun', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a6')
+    await screen.findByText('Hasil asesmen')
+    await user.click(screen.getByRole('button', { name: 'Ubah asesmen' }))
+    await screen.findByText('3 · Ubah asesmen')
+    await user.click(screen.getByRole('button', { name: 'Batal' }))
+    expect(await screen.findByText('Hasil asesmen')).toBeInTheDocument()
+    expect(screen.getByText('4 · Penempatan & keputusan')).toBeInTheDocument()
+    expect(assessmentCalls).toHaveLength(0)
+  })
+
+  it('simpan perubahan asesmen: PUT lalu kembali ke step 4 dengan hasil & saran diperbarui', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a6')
+    await screen.findByText('Hasil asesmen')
+    await user.click(screen.getByRole('button', { name: 'Ubah asesmen' }))
+    await screen.findByText('3 · Ubah asesmen')
+    // Naikkan nilai Meluncur maju dari 4 → 5.
+    await user.click(screen.getByRole('radio', { name: 'Meluncur maju nilai 5' }))
+    await user.click(screen.getByRole('button', { name: 'Simpan perubahan asesmen' }))
+    await waitFor(() => expect(assessmentCalls).toHaveLength(1))
+    expect(await screen.findByText('Hasil asesmen')).toBeInTheDocument()
+    expect(screen.getByText('4 · Penempatan & keputusan')).toBeInTheDocument()
+    // Rata-rata baru (5+3+3)/3 = 3.67 ≈ 3,7 — bukan nilai lama 3,3.
+    expect(screen.getByText((_, el) => el?.textContent === 'Rata-rata 3,7 · Dani')).toBeInTheDocument()
   })
 })

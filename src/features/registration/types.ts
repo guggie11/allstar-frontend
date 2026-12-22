@@ -89,8 +89,11 @@ export interface AthleteOut extends AthletePayload {
   reg_no: string | null
   submitted_at: string | null
   media_consent: boolean
-  /** Hanya terisi saat status trial (tahap jadwal/asesmen) — bentuk persis
-   * `ParentTrialOut` backend: tanpa coach_name, venue bisa null. */
+  /** `ParentTrialOut` backend (registration.py) juga punya `coach_name`,
+   * tapi FE sengaja TIDAK memakainya di sini — kartu status Daftar tidak
+   * pernah menampilkan nama coach sebelum laporan dipublikasikan (lihat
+   * `statusHeadlineBody`/kartu "Sesi coba dijadwalkan"). Field ekstra di
+   * respons JSON diabaikan dengan aman oleh TS/axios, bukan bug. */
   trial: { date: string; start: string; end: string; venue: string | null } | null
   /** Hanya terisi saat status declined (Tahap A, sebelum Tahap B — pertahankan untuk kompatibilitas). */
   decision: { reason: string; note: string | null } | null

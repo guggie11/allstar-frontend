@@ -18,6 +18,8 @@ export interface TrialSummary {
   start: string
   end: string
   venue: string
+  /** Dikirim backend sejak commit 8a31125 (review follow-up item 5). */
+  contacted: boolean
 }
 
 export interface RegistrationListItem {

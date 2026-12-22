@@ -37,7 +37,7 @@ const ATHLETES: Record<string, Record<string, unknown>> = {
     id: 'a3', reg_no: 'REG-2612-0042', name: 'Nadia Putri', age: 13, age_category: 'Pra-remaja (10–12)',
     program: { id: 'p1', name: 'Reguler Weekend' }, parent_name: 'Sari Wulandari', stage: 'jadwal', status: 'trial',
     submitted_at: '2026-12-12T03:00:00Z', waiting_days: 7,
-    trial: { date: '2026-12-12', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }, decision_reason: null, former_member: false, report_published_at: null,
+    trial: { date: '2026-12-12', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', contacted: false }, decision_reason: null, former_member: false, report_published_at: null,
   },
   a5: {
     id: 'a5', reg_no: 'REG-2612-0039', name: 'Dimas Arya', age: 11, age_category: 'Pra-remaja (10–12)',
@@ -588,6 +588,19 @@ for (const w of WIDTHS) {
       await noOverflow(page)
     })
 
+    test(`Review BLOCKING (${w.name}): "Ubah asesmen" buka ulang form step 3, "Batal" kembali tanpa kirim`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/pendaftaran?id=a6')
+      await expect(page.getByText('Hasil asesmen')).toBeVisible()
+      await page.getByRole('button', { name: 'Ubah asesmen' }).click()
+      await expect(page.getByText('3 · Ubah asesmen')).toBeVisible()
+      await expect(page.getByRole('checkbox', { name: /Meluncur maju/ })).toBeChecked()
+      await noOverflow(page)
+      await page.getByRole('button', { name: 'Batal' }).click()
+      await expect(page.getByText('Hasil asesmen')).toBeVisible()
+      await expect(page.getByText('4 · Penempatan & keputusan')).toBeVisible()
+    })
+
     test(`Tahap B step 4 terima (${w.name}): pilih level, Terima, tombol & helper text`, async ({ page }) => {
       await mockBackend(page)
       await page.goto('/pendaftaran?id=a6')
@@ -638,6 +651,14 @@ for (const w of WIDTHS) {
       // satu-satunya yang BELUM terkirim — a9 sudah publish, a8 tolak Tahap A
       // (reject_registration) dianggap langsung terkirim (lihat reportSent()).
       await expect(page.getByText('1 laporan belum dikirim')).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`Owner review item 5 (${w.name}): kartu '02' pakai "{n} belum dihubungi" dari trial.contacted`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/pendaftaran')
+      // Hanya a3 berstage 'jadwal', trial.contacted: false → "1 belum dihubungi".
+      await expect(page.getByText('1 belum dihubungi')).toBeVisible()
       await noOverflow(page)
     })
 
