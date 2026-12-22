@@ -47,9 +47,7 @@ export interface RegistrationCounts {
   baru: number
   jadwal: number
   asesmen: number
-  /** TIDAK dikirim backend saat ini (lihat registration.py Counts) — tahap
-   * 'keputusan' sementara dihitung manual dari `items` di FE bila hilang. */
-  keputusan?: number
+  keputusan: number
   selesai: number
   baru_menunggu_2_hari: number
 }

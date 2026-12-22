@@ -1452,7 +1452,7 @@ function RingkasStep({
                 <span><span className="rg-hint" style={{ display: 'block' }}>Perlengkapan</span>{gearLabel(a.gear)}</span>
                 <span><span className="rg-hint" style={{ display: 'block' }}>Kesehatan</span>{[a.health_condition, a.allergy && `Alergi ${a.allergy.toLowerCase()}`, a.injury && `Cedera: ${a.injury}`].filter(Boolean).join(' · ') || 'Tidak ada catatan'}</span>
                 <span><span className="rg-hint" style={{ display: 'block' }}>Kontak darurat</span>{a.emergency_same_as_account ? `${me.name} · ${me.phone}` : `${a.emergency_name} · ${a.emergency_phone}`}</span>
-                <span><span className="rg-hint" style={{ display: 'block' }}>Level</span>{a.former_member ? 'Member lama — level terakhir sudah dicatat' : 'Ditentukan coach setelah sesi coba'}</span>
+                <span><span className="rg-hint" style={{ display: 'block' }}>Level</span>{a.former_member ? `Member lama · level terakhir ${a.former_level?.name ?? '—'}` : 'Ditentukan coach setelah sesi coba'}</span>
               </div>
             </section>
           ))}

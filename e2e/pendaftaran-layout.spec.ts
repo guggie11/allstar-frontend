@@ -205,6 +205,7 @@ async function mockBackend(page: Page) {
         baru: items.filter((a) => a.stage === 'baru').length,
         jadwal: items.filter((a) => a.stage === 'jadwal').length,
         asesmen: items.filter((a) => a.stage === 'asesmen').length,
+        keputusan: items.filter((a) => a.stage === 'keputusan').length,
         selesai: items.filter((a) => a.stage === 'selesai').length,
         baru_menunggu_2_hari: items.filter((a) => a.stage === 'baru' && (a.waiting_days as number) >= 2).length,
       }
@@ -542,6 +543,9 @@ for (const w of WIDTHS) {
       await expect(page.getByText('Hasil asesmen')).toBeVisible()
       await expect(page.getByText('4 · Penempatan & keputusan')).toBeVisible()
       await expect(page.getByText('Level terakhir:')).toBeVisible()
+      // Owner review: Counts.keputusan sekarang dikirim backend — KPI & tab
+      // "Keputusan" harus menampilkan 1 (hanya a6 berstage 'keputusan').
+      await expect(page.getByRole('button', { name: /Keputusan/ }).first().getByText('1', { exact: true })).toBeVisible()
       await noOverflow(page)
     })
 

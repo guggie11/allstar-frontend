@@ -91,6 +91,109 @@ describe('Daftar — field member lama (Tahap B)', () => {
   })
 })
 
+describe('Daftar — pre-fill member lama saat ubah draft (Owner review item 2)', () => {
+  it('draft dengan former_member true: form "Ubah" terisi otomatis dari data server', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.get(`${BASE}/registration/me`, () =>
+        HttpResponse.json({
+          data: {
+            kind: 'parent', name: 'Rina Dewi', email: 'rina@test.com', phone: '0812 3456 7890', relation: 'Ibu', email_verified: true,
+            athletes: [{
+              id: 'a1', name: 'Budi Santoso', birth_date: '2015-01-01', sex: 'L', experience: 'none', previous_club: null, gear: 'complete',
+              health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+              program_id: 'p1', is_self: false, age: 11, age_category: 'Pra-remaja', program_name: 'Reguler Weekend', status: 'draft',
+              reg_no: null, submitted_at: null, media_consent: false, trial: null, decision: null, report: null,
+              former_member: true, former_level_id: 'l1', former_level: { id: 'l1', name: 'Canopus 1' },
+            }],
+          },
+          message: 'OK',
+        }),
+      ),
+    )
+    renderAt('/daftar')
+    await screen.findByText('Budi Santoso')
+    await user.click(screen.getByRole('button', { name: 'Ubah' }))
+    expect(await screen.findByRole('checkbox', { name: 'Sudah member ALLSTAR' })).toBeChecked()
+    expect(await screen.findByRole('combobox', { name: /Level terakhir/ })).toHaveValue('l1')
+  })
+
+  it('uncheck "Sudah member ALLSTAR" lalu simpan: former_member false, former_level_id null', async () => {
+    const user = userEvent.setup()
+    let savedPayload: Record<string, unknown> | null = null
+    server.use(
+      http.get(`${BASE}/registration/me`, () =>
+        HttpResponse.json({
+          data: {
+            kind: 'parent', name: 'Rina Dewi', email: 'rina@test.com', phone: '0812 3456 7890', relation: 'Ibu', email_verified: true,
+            athletes: [{
+              id: 'a1', name: 'Budi Santoso', birth_date: '2015-01-01', sex: 'L', experience: 'none', previous_club: null, gear: 'complete',
+              health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+              program_id: 'p1', is_self: false, age: 11, age_category: 'Pra-remaja', program_name: 'Reguler Weekend', status: 'draft',
+              reg_no: null, submitted_at: null, media_consent: false, trial: null, decision: null, report: null,
+              former_member: true, former_level_id: 'l1', former_level: { id: 'l1', name: 'Canopus 1' },
+            }],
+          },
+          message: 'OK',
+        }),
+      ),
+      http.put(`${BASE}/registration/athletes/a1`, async ({ request }) => {
+        savedPayload = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({
+          data: {
+            id: 'a1', name: savedPayload.name, birth_date: savedPayload.birth_date, sex: savedPayload.sex, experience: savedPayload.experience,
+            previous_club: null, gear: savedPayload.gear, health_condition: null, allergy: null, injury: null,
+            emergency_same_as_account: true, emergency_name: null, emergency_phone: null, program_id: savedPayload.program_id,
+            former_member: savedPayload.former_member, former_level_id: savedPayload.former_level_id, former_level: null,
+            is_self: false, age: 11, age_category: 'Pra-remaja', program_name: 'Reguler Weekend', status: 'draft',
+            reg_no: null, submitted_at: null, media_consent: false, trial: null, decision: null, report: null,
+          },
+          message: 'OK',
+        })
+      }),
+    )
+    renderAt('/daftar')
+    await screen.findByText('Budi Santoso')
+    await user.click(screen.getByRole('button', { name: 'Ubah' }))
+    const checkbox = await screen.findByRole('checkbox', { name: 'Sudah member ALLSTAR' })
+    expect(checkbox).toBeChecked()
+    await user.click(checkbox)
+    expect(screen.queryByRole('combobox', { name: /Level terakhir/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Simpan perubahan/ }))
+    await waitFor(() => expect(savedPayload).not.toBeNull())
+    expect(savedPayload).toMatchObject({ former_member: false, former_level_id: null })
+  })
+
+  it('ringkasan menampilkan nama level terakhir yang nyata (bukan teks generik)', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.get(`${BASE}/registration/me`, () =>
+        HttpResponse.json({
+          data: {
+            kind: 'parent', name: 'Rina Dewi', email: 'rina@test.com', phone: '0812 3456 7890', relation: 'Ibu', email_verified: true,
+            athletes: [{
+              id: 'a1', name: 'Budi Santoso', birth_date: '2015-01-01', sex: 'L', experience: 'none', previous_club: null, gear: 'complete',
+              health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+              program_id: 'p1', is_self: false, age: 11, age_category: 'Pra-remaja', program_name: 'Reguler Weekend', status: 'draft',
+              reg_no: null, submitted_at: null, media_consent: false, trial: null, decision: null, report: null,
+              former_member: true, former_level_id: 'l1', former_level: { id: 'l1', name: 'Canopus 1' },
+            }],
+          },
+          message: 'OK',
+        }),
+      ),
+    )
+    renderAt('/daftar')
+    await screen.findByText('Budi Santoso')
+    await user.click(screen.getByRole('button', { name: 'Lanjut ke persetujuan →' }))
+    await user.click(screen.getByRole('checkbox', { name: /Ketentuan Layanan/ }))
+    await user.click(screen.getByRole('checkbox', { name: /Pernyataan risiko cedera/ }))
+    await user.click(screen.getByRole('checkbox', { name: /Izin pengelolaan data anak/ }))
+    await user.click(screen.getByRole('button', { name: 'Lihat ringkasan →' }))
+    expect(await screen.findByText('Member lama · level terakhir Canopus 1')).toBeInTheDocument()
+  })
+})
+
 describe('Daftar — laporan di akun orang tua (board 2.2, Tahap B)', () => {
   it('diterima: menampilkan level awal, program, dan latihan pertama dari report', async () => {
     server.use(

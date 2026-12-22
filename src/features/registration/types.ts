@@ -96,6 +96,9 @@ export interface AthleteOut extends AthletePayload {
   decision: { reason: string; note: string | null } | null
   /** Hanya terisi setelah laporan dipublikasikan (board 2.2). */
   report: AthleteReport | null
+  /** Nama level terakhir (member lama) — null bila `former_member` false
+   * atau levelnya sudah tidak aktif/dihapus. Dikirim backend sejak e9cb028. */
+  former_level: { id: string; name: string } | null
 }
 
 export interface RegistrationOut {
