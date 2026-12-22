@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
 import { ProfilAnakPage } from '@/pages/profil-anak'
+import { apiClient } from '@/shared/api/client'
 import { useAuthStore } from '@/features/auth/store'
 import type { FamilyAthleteDetail, FamilyAthleteListItem } from '@/features/family/types'
 import { todayISOWIB } from '@/features/family/model'
@@ -149,6 +150,61 @@ beforeEach(() => {
   cancelInvitationCalls = []
   nextSendInvitationFails = null
 
+  // apiClient.put/post untuk unggah dokumen & foto (body FormData) di-
+  // intercept di LEVEL INI (bukan lewat MSW/jsdom XHR): ada bug kompatibilitas
+  // MSW + jsdom + FormData multipart yang berbeda perilaku antar versi Node
+  // (hang di Node 22 CI, lolos "kebetulan" di Node 26 lokal karena jsdom di
+  // sana malah merusak FormData jadi "[object FormData]" dan MSW tidak
+  // peduli isi body). Payload FormData ASLI (boundary, nama field `file`/
+  // `valid_until`) sudah diuji lewat spy langsung ke apiClient di
+  // family-queries.test.tsx DAN lewat Playwright (browser sungguhan) di
+  // e2e/profil-anak-galeri.spec.ts — di sini kita hanya perlu memverifikasi
+  // REAKSI UI terhadap hasil sukses/gagal, jadi aman & lebih stabil lintas
+  // Node version untuk langsung membalas tanpa menyentuh jaringan sama sekali.
+  const originalPut = apiClient.put.bind(apiClient)
+  const originalPost = apiClient.post.bind(apiClient)
+  vi.spyOn(apiClient, 'put').mockImplementation(((url: string, data?: unknown, config?: unknown) => {
+    const m = typeof url === 'string' ? url.match(/\/athletes\/([^/]+)\/documents\/([^/]+)$/) : null
+    if (m && data instanceof FormData) {
+      const [, athleteId, key] = m
+      documentPutCalls.push({ athleteId, key })
+      const d = detailsById[athleteId]
+      const existing = d.documents.find((x) => x.key === key)!
+      const validUntil = (data.get('valid_until') as string | null) ?? (key === 'health_letter' ? '2027-06-01' : null)
+      const updated = {
+        key,
+        label: existing.label,
+        required: existing.required,
+        status: 'uploaded' as const,
+        file: { id: 'newfile-' + key, content_type: 'image/jpeg', uploaded_at: new Date().toISOString(), valid_until: validUntil, is_pdf: false },
+      }
+      d.documents = d.documents.map((doc) => (doc.key === key ? (updated as typeof doc) : doc))
+      return Promise.resolve({ data: { data: updated, message: 'OK' }, status: 201 } as never)
+    }
+    return originalPut(url as string, data, config as never)
+  }) as typeof apiClient.put)
+  vi.spyOn(apiClient, 'post').mockImplementation(((url: string, data?: unknown, config?: unknown) => {
+    const m = typeof url === 'string' ? url.match(/\/athletes\/([^/]+)\/photos$/) : null
+    if (m && data instanceof FormData) {
+      const [, athleteId] = m
+      photoUploadCalls.push({ athleteId })
+      const list = photosById[athleteId] ?? []
+      if (list.length >= 20) {
+        return Promise.reject({
+          isAxiosError: true,
+          response: { status: 409, data: { error: { code: 'PHOTO_LIMIT', message: 'Maksimal 20 foto per anak. Hapus foto lama dulu.', details: [], request_id: 'x' } } },
+        })
+      }
+      const item = { id: 'p' + nextPhotoNextIdSeq++, uploaded_at: new Date().toISOString(), is_cover: list.length === 0, width: 800, height: 800 }
+      photosById[athleteId] = [...list, item]
+      const d = detailsById[athleteId]
+      d.photo_count = photosById[athleteId].length
+      if (item.is_cover) d.cover = { id: item.id }
+      return Promise.resolve({ data: { data: item, message: 'OK' }, status: 201 } as never)
+    }
+    return originalPost(url as string, data, config as never)
+  }) as typeof apiClient.post)
+
   server.use(
     http.get(`${FAMILY_BASE}/members`, () => HttpResponse.json({ data: familyMembers, message: 'OK' })),
     http.post(`${FAMILY_BASE}/invitations`, async ({ request }) => {
@@ -235,29 +291,6 @@ beforeEach(() => {
       d.consents = { ...d.consents, [body.kind]: { granted: body.granted, updated_at: new Date().toISOString() } }
       return HttpResponse.json({ data: d, message: 'OK' })
     }),
-    http.put(`${BASE}/athletes/:id/documents/:key`, async ({ params }) => {
-      // Catatan: tidak membaca request.formData() di sini — jsdom tidak
-      // mengimplementasikan serialisasi FormData untuk XHR.send() (body
-      // jadi string "[object FormData]", bukan multipart asli), jadi isi
-      // berkas tidak bisa diperiksa di level ini. Alur unggah SUNGGUHAN
-      // (payload multipart asli, nama berkas, boundary) diuji lewat
-      // Playwright (browser sungguhan) di e2e/profil-anak-galeri.spec.ts.
-      const key = String(params.key)
-      const athleteId = String(params.id)
-      documentPutCalls.push({ athleteId, key })
-      const d = detailsById[athleteId]
-      const existing = d.documents.find((x) => x.key === key)!
-      const validUntil = key === 'health_letter' ? '2027-06-01' : null
-      const updated = {
-        key,
-        label: existing.label,
-        required: existing.required,
-        status: 'uploaded' as const,
-        file: { id: 'newfile-' + key, content_type: 'image/jpeg', uploaded_at: new Date().toISOString(), valid_until: validUntil, is_pdf: false },
-      }
-      d.documents = d.documents.map((doc) => (doc.key === key ? (updated as typeof doc) : doc))
-      return HttpResponse.json({ data: updated, message: 'OK' }, { status: 201 })
-    }),
     http.delete(`${BASE}/athletes/:id/documents/:key`, ({ params }) => {
       const key = String(params.key)
       documentDeleteCalls.push({ athleteId: String(params.id), key })
@@ -269,21 +302,6 @@ beforeEach(() => {
     http.get(`${BASE}/athletes/:id/photos`, ({ params }) => {
       const list = photosById[String(params.id)] ?? []
       return HttpResponse.json({ data: [...list].reverse(), message: 'OK' })
-    }),
-    http.post(`${BASE}/athletes/:id/photos`, async ({ params }) => {
-      // Catatan FormData: lihat komentar di handler PUT documents di atas.
-      const athleteId = String(params.id)
-      photoUploadCalls.push({ athleteId })
-      const list = photosById[athleteId] ?? []
-      if (list.length >= 20) {
-        return HttpResponse.json({ error: { code: 'PHOTO_LIMIT', message: 'Maksimal 20 foto per anak. Hapus foto lama dulu.', details: [], request_id: 'x' } }, { status: 409 })
-      }
-      const item = { id: 'p' + nextPhotoNextIdSeq++, uploaded_at: new Date().toISOString(), is_cover: list.length === 0, width: 800, height: 800 }
-      photosById[athleteId] = [...list, item]
-      const d = detailsById[athleteId]
-      d.photo_count = photosById[athleteId].length
-      if (item.is_cover) d.cover = { id: item.id }
-      return HttpResponse.json({ data: item, message: 'OK' }, { status: 201 })
     }),
     http.put(`${BASE}/athletes/:id/photos/:pid/cover`, ({ params }) => {
       const athleteId = String(params.id)
@@ -305,6 +323,10 @@ beforeEach(() => {
     }),
     http.get(`${BASE}/athletes/:id/photos/:pid/file`, () => new HttpResponse(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/jpeg' } })),
   )
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 describe('Profil anak — header, tab, is_self', () => {
@@ -1078,13 +1100,30 @@ describe('GET /family/athletes gagal — tidak boleh diam di kerangka selamanya'
   })
 
   it('401 (sesi habis) → dialihkan ke /daftar', async () => {
+    // apiClient (client.ts) mencoba window.location.href = '/login' sebagai
+    // fallback KERAS saat refresh token gagal (di luar routing React) — jsdom
+    // tidak mengimplementasikan navigasi sungguhan ("Not implemented:
+    // navigation"). Redirect yang DIUJI di sini murni lewat React Router
+    // (render "HALAMAN DAFTAR"), jadi window.location di-stub supaya fallback
+    // itu tidak mencoba navigasi nyata & tidak membuat stderr jsdom berisik.
+    const originalLocation = window.location
+    // @ts-expect-error — jsdom Location tidak bisa di-assign langsung; hapus dulu.
+    delete window.location
+    window.location = { ...originalLocation, href: originalLocation.href } as Location
     server.use(
       http.get(`${BASE}/athletes`, () =>
         HttpResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Sesi berakhir.', details: [], request_id: 'x' } }, { status: 401 }),
       ),
+      http.post('http://localhost:8000/api/v1/auth/refresh', () =>
+        HttpResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Sesi berakhir.', details: [], request_id: 'x' } }, { status: 401 }),
+      ),
     )
-    renderPage()
-    await screen.findByText('HALAMAN DAFTAR')
+    try {
+      renderPage()
+      await screen.findByText('HALAMAN DAFTAR')
+    } finally {
+      window.location = originalLocation
+    }
   })
 
   it('500 (error lain) → status gagal dengan pesan server & tombol "Coba lagi" yang memuat ulang', async () => {
