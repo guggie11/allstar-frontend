@@ -15,45 +15,59 @@ import axios from 'axios'
 import { useAuthStore } from '@/features/auth/store'
 import { usePatchRelation } from '@/features/registration/queries'
 import { fieldForErrorCode, focusFirstError, isEmail } from '@/features/registration/validation'
+import { useAuthedBlobUrl, openAuthedFileInNewTab } from '@/features/family/blob'
 import {
   useAddContact,
   useCancelInvitation,
   useDeleteContact,
+  useDeleteDocument,
+  useDeletePhoto,
   useFamilyAthlete,
   useFamilyAthletes,
   useFamilyMembers,
+  usePhotos,
   useReportInjury,
   useResendInvitation,
   useSendInvitation,
   useSetConsent,
+  useSetCoverPhoto,
   useUpdateContact,
+  useUpdateDocument,
   useUpdateSection,
+  useUploadPhoto,
 } from '@/features/family/queries'
 import {
   CONSENT_META,
   DOMINANT_HAND_LABEL,
   BLOOD_TYPE_LABEL,
+  GALLERY_PHOTO_LIMIT,
   INJURY_STATUS_LABEL,
   REGISTRATION_GEAR_LABEL,
   SEX_LABEL,
   birthDateLong,
   dateShortWIB,
+  documentMeta,
+  documentStatusPill,
   formatPhoneDisplay,
   initialsOf,
   kidColorAt,
+  monthYearShortUpperWIB,
   monthYearWIB,
   monthYearLongWIB,
   todayISOWIB,
   trimOrNull,
+  validateUploadFile,
 } from '@/features/family/model'
 import type {
   AthleteContact,
   ConsentKind,
   ContactPayload,
+  DocumentItem,
   FamilyAthleteDetail,
   GearPayload,
   GeneralPayload,
   HealthPayload,
+  PhotoItem,
   SchoolPayload,
   SectionKey,
 } from '@/features/family/types'
@@ -128,6 +142,86 @@ function Icon({ name, size = 16, stroke = '#1b1c1e', width = 1.8 }: { name: stri
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round">
       <path d={ICONS[name]} />
     </svg>
+  )
+}
+
+/**
+ * Gambar privat (dokumen/foto) via blob terautentikasi, dengan kerangka
+ * (skeleton) selagi memuat dan role=alert + "Coba lagi" bila gagal —
+ * dipakai di viewer, grid galeri, dan "Lihat" dokumen bergambar.
+ */
+function AuthedImage({
+  path,
+  alt,
+  style,
+}: {
+  path: string
+  alt: string
+  style?: React.CSSProperties
+}) {
+  const { url, loading, error, retry } = useAuthedBlobUrl(path)
+  if (loading) {
+    return <div className="pf-skel" style={style} aria-hidden="true" />
+  }
+  if (error) {
+    return (
+      <div
+        role="alert"
+        style={{
+          ...style,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 6,
+          background: '#f4f4f4',
+          fontSize: 11,
+          color: '#6c6e70',
+          textAlign: 'center',
+          padding: 6,
+          boxSizing: 'border-box',
+        }}
+      >
+        <span>{error}</span>
+        <button type="button" className="pf-btn-ghost" style={{ minHeight: 26, padding: '0 8px', fontSize: 11 }} onClick={retry}>
+          Coba lagi
+        </button>
+      </div>
+    )
+  }
+  if (!url) return null
+  return <img src={url} alt={alt} style={style} />
+}
+
+/**
+ * Avatar bulat anak: foto sampul (cover) bila ada, inisial sebagai
+ * cadangan instan selagi blob dimuat (menghindari lompatan tata letak) —
+ * dipakai di kartu anak (HeaderCard) dan chip pemilih anak (D5).
+ */
+function KidAvatarCircle({
+  size,
+  fontSize,
+  color,
+  initials,
+  path,
+  testId,
+}: {
+  size: number
+  fontSize: number
+  color: string
+  initials: string
+  path: string | null
+  testId?: string
+}) {
+  const { url } = useAuthedBlobUrl(path)
+  const base: React.CSSProperties = { width: size, height: size, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center' }
+  if (path && url) {
+    return <img src={url} alt="" data-testid={testId} style={{ ...base, objectFit: 'cover' }} />
+  }
+  return (
+    <span data-testid={testId} style={{ ...base, background: color, color: '#ffffff', fontSize, fontWeight: 600 }}>
+      {initials}
+    </span>
   )
 }
 
@@ -309,7 +403,17 @@ function sectionValues(section: SectionKey, detail: FamilyAthleteDetail): { upda
   return detail.gear
 }
 
-function EditableSection({ section, detail, athleteId }: { section: SectionKey; detail: FamilyAthleteDetail; athleteId: string }) {
+function EditableSection({
+  section,
+  detail,
+  athleteId,
+  onOpenGallery,
+}: {
+  section: SectionKey
+  detail: FamilyAthleteDetail
+  athleteId: string
+  onOpenGallery?: () => void
+}) {
   const [editing, setEditing] = useState(false)
   const [values, setValues] = useState<Record<string, string>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -416,6 +520,10 @@ function EditableSection({ section, detail, athleteId }: { section: SectionKey; 
       {errors._form && (
         <span role="alert" style={{ fontSize: 12, color: '#b53a22' }}>{errors._form}</span>
       )}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start' }}>
+      {section === 'general' && (
+        <PhotoViewer athleteId={athleteId} cover={detail.cover} initials={detail.initials} onOpenGallery={onOpenGallery} />
+      )}
       <dl className="pf-dl">
         {fields.map((f) => {
           const ro = 'readOnlyValue' in f && f.readOnlyValue !== undefined
@@ -488,6 +596,7 @@ function EditableSection({ section, detail, athleteId }: { section: SectionKey; 
           )
         })}
       </dl>
+      </div>
       {flash && (
         <div ref={flashRef} role="status" tabIndex={-1} style={{ fontSize: 12, background: '#e8f5ee', color: '#1f7d52', borderRadius: 10, padding: '8px 12px' }}>
           {flash}
@@ -1019,6 +1128,229 @@ function RiwayatCedera({ detail, athleteId }: { detail: FamilyAthleteDetail; ath
   )
 }
 
+/**
+ * Viewer foto di tab "Informasi umum" (`sec.showPhoto` desain): panah
+ * sebelumnya/berikutnya (nonaktif bila <2 foto), lencana "FOTO DEFAULT",
+ * hitungan "FOTO n / N" / "BELUM ADA FOTO", dan checkbox untuk menjadikan
+ * foto yang ditampilkan sebagai foto default.
+ */
+function PhotoViewer({
+  athleteId,
+  cover,
+  initials,
+  onOpenGallery,
+}: {
+  athleteId: string
+  cover: { id: string } | null
+  initials: string
+  onOpenGallery?: () => void
+}) {
+  const photosQuery = usePhotos(athleteId)
+  const [index, setIndex] = useState<number | null>(null)
+  const setCoverMutation = useSetCoverPhoto(athleteId)
+  const photos = useMemo(() => photosQuery.data ?? [], [photosQuery.data])
+  const n = photos.length
+
+  if (photosQuery.isLoading) {
+    return (
+      <div style={{ flex: '0 0 200px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="pf-skel pf-pv-box" aria-hidden="true" />
+        <Skel width={70} height={10} />
+      </div>
+    )
+  }
+
+  const coverIdx = cover ? photos.findIndex((p) => p.id === cover.id) : -1
+  const curIdx = n === 0 ? 0 : index == null ? Math.max(0, coverIdx) : ((index % n) + n) % n
+  const current = photos[curIdx]
+  const isCover = !!current && !!cover && current.id === cover.id
+
+  return (
+    <div style={{ flex: '0 0 200px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="pf-pv-box" style={{ border: `1.5px solid ${isCover ? '#d8452a' : '#e2e3e3'}` }}>
+        {current ? (
+          <AuthedImage
+            path={`/family/athletes/${athleteId}/photos/${current.id}/file?size=full`}
+            alt={`Foto ${curIdx + 1}`}
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          />
+        ) : (
+          <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+            <span aria-hidden="true" style={{ width: 72, height: 72, borderRadius: '50%', background: '#7d7f81', color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 22, fontWeight: 600 }}>
+              {initials}
+            </span>
+          </div>
+        )}
+        {isCover && <span className="pf-badge-cover">FOTO DEFAULT</span>}
+        {n >= 1 && (
+          <>
+            <button type="button" className="pf-pv-arrow" style={{ left: 8 }} disabled={n < 2} aria-label="Foto sebelumnya" onClick={() => setIndex(curIdx - 1)}>
+              <svg aria-hidden="true" width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#1b1c1e" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M15 6l-6 6 6 6" /></svg>
+            </button>
+            <button type="button" className="pf-pv-arrow" style={{ right: 8 }} disabled={n < 2} aria-label="Foto berikutnya" onClick={() => setIndex(curIdx + 1)}>
+              <svg aria-hidden="true" width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#1b1c1e" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+            </button>
+          </>
+        )}
+      </div>
+      <span className="pf-mono" style={{ fontSize: 10, color: '#6c6e70', textAlign: 'center' }}>
+        {n ? `FOTO ${curIdx + 1} / ${n}` : 'BELUM ADA FOTO'}
+      </span>
+      {current && (
+        <label className="pf-checkbox-row">
+          <input
+            type="checkbox"
+            checked={isCover}
+            disabled={isCover || setCoverMutation.isPending}
+            onChange={() => setCoverMutation.mutate(current.id)}
+            style={{ width: 16, height: 16, accentColor: '#1b1c1e', margin: 0 }}
+          />
+          Jadikan foto default
+        </label>
+      )}
+      {onOpenGallery && (
+        <button type="button" className="pf-btn-ghost" onClick={onOpenGallery}>
+          Kelola galeri
+        </button>
+      )}
+    </div>
+  )
+}
+
+const DOCUMENT_ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf'
+
+/** Satu baris dokumen: meta mono, pil status, aksi Lihat/Unggah atau Ganti+Hapus, + form tanggal khusus surat sehat. */
+function DocumentRow({ doc, athleteId }: { doc: DocumentItem; athleteId: string }) {
+  const updateMutation = useUpdateDocument(athleteId)
+  const deleteMutation = useDeleteDocument(athleteId)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [error, setError] = useState('')
+  const [healthFormOpen, setHealthFormOpen] = useState(false)
+  const [validUntil, setValidUntil] = useState(doc.file?.valid_until ?? '')
+  const pill = documentStatusPill(doc)
+  const meta = documentMeta(doc)
+  const isHealthLetter = doc.key === 'health_letter'
+
+  function submitFile(file: File) {
+    const err = validateUploadFile(file, 'document')
+    if (err) {
+      setError(err)
+      return
+    }
+    if (isHealthLetter && !validUntil) {
+      setError('Isi tanggal "Berlaku sampai" dulu.')
+      return
+    }
+    setError('')
+    updateMutation.mutate(
+      { key: doc.key, file, validUntil: isHealthLetter ? validUntil : undefined },
+      {
+        onSuccess: () => setHealthFormOpen(false),
+        onError: (err) => setError(apiMessage(err, 'Gagal mengunggah dokumen.')),
+      },
+    )
+  }
+
+  function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (file) submitFile(file)
+  }
+
+  async function onLihat() {
+    try {
+      await openAuthedFileInNewTab(`/family/athletes/${athleteId}/documents/${doc.key}/file`)
+    } catch {
+      setError('Gagal membuka file.')
+    }
+  }
+
+  return (
+    <li className="pf-doc-row">
+      <span style={{ flex: '1 1 160px', minWidth: 0 }}>
+        {doc.label}
+        <br />
+        <span className="pf-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{meta}</span>
+      </span>
+      <span className="pf-pill" style={{ background: pill.bg, color: pill.fg }}>{pill.label}</span>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        {doc.file && (
+          <button type="button" className="pf-btn-ghost" onClick={onLihat}>
+            Lihat
+          </button>
+        )}
+        {isHealthLetter ? (
+          !healthFormOpen && (
+            <button
+              type="button"
+              className="pf-btn-ghost"
+              onClick={() => {
+                setHealthFormOpen(true)
+                setError('')
+              }}
+            >
+              {doc.file ? 'Ganti' : 'Unggah'}
+            </button>
+          )
+        ) : (
+          <label className="pf-file-label" data-disabled={updateMutation.isPending || undefined}>
+            {updateMutation.isPending ? 'Mengunggah…' : doc.file ? 'Ganti' : 'Unggah'}
+            <input type="file" accept={DOCUMENT_ACCEPT} onChange={onPick} disabled={updateMutation.isPending} />
+          </label>
+        )}
+        {doc.file && !confirmDelete && (
+          <button type="button" className="pf-btn-ghost" style={{ color: '#b53a22' }} onClick={() => setConfirmDelete(true)}>
+            Hapus
+          </button>
+        )}
+        {confirmDelete && (
+          <>
+            <span style={{ fontSize: 12, color: '#6c6e70' }}>Yakin hapus?</span>
+            <button
+              type="button"
+              className="pf-btn-ghost"
+              style={{ color: '#b53a22' }}
+              onClick={() => deleteMutation.mutate(doc.key, { onSettled: () => setConfirmDelete(false) })}
+            >
+              Ya, hapus
+            </button>
+            <button type="button" className="pf-btn-ghost" onClick={() => setConfirmDelete(false)}>
+              Batal
+            </button>
+          </>
+        )}
+      </div>
+      {isHealthLetter && healthFormOpen && (
+        <div style={{ flexBasis: '100%', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', border: '1.5px solid #d8452a', borderRadius: 10, padding: '8px 10px' }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+            Berlaku sampai
+            <input type="date" className="pf-fld" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+          </label>
+          <label className="pf-file-label" data-disabled={updateMutation.isPending || !validUntil || undefined}>
+            {updateMutation.isPending ? 'Mengunggah…' : 'Pilih file'}
+            <input type="file" accept={DOCUMENT_ACCEPT} onChange={onPick} disabled={updateMutation.isPending || !validUntil} />
+          </label>
+          <button
+            type="button"
+            className="pf-btn-ghost"
+            onClick={() => {
+              setHealthFormOpen(false)
+              setError('')
+            }}
+          >
+            Batal
+          </button>
+        </div>
+      )}
+      {error && (
+        <span role="alert" style={{ flexBasis: '100%', fontSize: 11, color: '#c0402a' }}>
+          {error}
+        </span>
+      )}
+    </li>
+  )
+}
+
 function DokumenIzin({ detail, athleteId }: { detail: FamilyAthleteDetail; athleteId: string }) {
   const mutation = useSetConsent(athleteId)
   return (
@@ -1027,13 +1359,9 @@ function DokumenIzin({ detail, athleteId }: { detail: FamilyAthleteDetail; athle
         <h2 id="pf-dk" style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Dokumen</h2>
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
           {detail.documents.map((d) => (
-            <li key={d.key} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '9px 0', borderTop: '1px solid #f0f0f0', fontSize: 13 }}>
-              <span style={{ flex: 1 }}>{d.label}</span>
-              <span className="pf-mono" style={{ fontSize: 10, padding: '3px 7px', borderRadius: 5, background: '#f4f4f4', color: '#6c6e70' }}>BELUM DIUNGGAH</span>
-            </li>
+            <DocumentRow key={d.key} doc={d} athleteId={athleteId} />
           ))}
         </ul>
-        <span style={{ fontSize: 11, color: '#6c6e70' }}>Unggah dokumen segera tersedia.</span>
       </section>
       <section aria-labelledby="pf-iz" className="pf-card">
         <h2 id="pf-iz" style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Izin &amp; persetujuan</h2>
@@ -1068,14 +1396,150 @@ function DokumenIzin({ detail, athleteId }: { detail: FamilyAthleteDetail; athle
   )
 }
 
-function Galeri({ first }: { first: string }) {
+/** Satu kartu foto di grid Galeri: lencana FOTO UTAMA, mono "when", toggle sampul, hapus dengan konfirmasi inline. */
+function GalleryPhoto({ photo, athleteId, first, index }: { photo: PhotoItem; athleteId: string; first: string; index: number }) {
+  const setCoverMutation = useSetCoverPhoto(athleteId)
+  const deleteMutation = useDeletePhoto(athleteId)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const when = `DIUNGGAH ${monthYearShortUpperWIB(photo.uploaded_at)}`
+  const on = photo.is_cover
+
+  return (
+    <figure className="pf-gl-figure" style={{ borderColor: on ? '#d8452a' : '#e2e3e3' }}>
+      <div className="pf-gl-img-wrap">
+        <AuthedImage
+          path={`/family/athletes/${athleteId}/photos/${photo.id}/file?size=thumb`}
+          alt={`Foto ${first} ${index + 1}`}
+          style={{ width: '100%', aspectRatio: '1 / 1', objectFit: 'cover' }}
+        />
+        {on && <span className="pf-badge-cover">FOTO UTAMA</span>}
+      </div>
+      <figcaption style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <span className="pf-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{when}</span>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="pf-btn-ghost"
+            style={{ flex: 1, background: on ? '#1b1c1e' : '#ffffff', color: on ? '#ffffff' : '#1b1c1e' }}
+            aria-pressed={on}
+            disabled={on || setCoverMutation.isPending}
+            onClick={() => setCoverMutation.mutate(photo.id)}
+          >
+            {on ? 'Foto utama' : 'Jadikan foto utama'}
+          </button>
+          {!confirmDelete ? (
+            <button type="button" className="pf-icon-btn" aria-label={`Hapus foto ${index + 1}`} onClick={() => setConfirmDelete(true)}>
+              <svg aria-hidden="true" width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#4a4c4e" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
+            </button>
+          ) : (
+            <>
+              <span style={{ fontSize: 11, color: '#6c6e70', alignSelf: 'center' }}>Yakin?</span>
+              <button type="button" className="pf-btn-ghost" style={{ color: '#b53a22' }} onClick={() => deleteMutation.mutate(photo.id, { onSettled: () => setConfirmDelete(false) })}>
+                Ya, hapus
+              </button>
+              <button type="button" className="pf-btn-ghost" onClick={() => setConfirmDelete(false)}>
+                Batal
+              </button>
+            </>
+          )}
+        </div>
+      </figcaption>
+    </figure>
+  )
+}
+
+function Galeri({ first, athleteId }: { first: string; athleteId: string }) {
+  const photosQuery = usePhotos(athleteId)
+  const uploadMutation = useUploadPhoto(athleteId)
+  const [progressText, setProgressText] = useState('')
+  const [error, setError] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const photos = photosQuery.data ?? []
+
+  async function addPhotos(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? [])
+    e.target.value = ''
+    if (files.length === 0) return
+    setError('')
+    setUploading(true)
+    // Kontrak: satu per request, BERURUTAN (bukan Promise.all) — dan BERHENTI
+    // (bukan lanjut mencoba sisanya) begitu server membalas PHOTO_LIMIT.
+    let remainingSlots = GALLERY_PHOTO_LIMIT - photos.length
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i]
+      setProgressText(`Mengunggah ${i + 1} dari ${files.length}…`)
+      const typeErr = validateUploadFile(file, 'image')
+      if (typeErr) {
+        setError(typeErr)
+        continue
+      }
+      if (remainingSlots <= 0) {
+        setError('Maksimal 20 foto per anak. Hapus foto lama dulu.')
+        break
+      }
+      try {
+        await uploadMutation.mutateAsync(file)
+        remainingSlots -= 1
+      } catch (err) {
+        if (apiCode(err) === 'PHOTO_LIMIT') {
+          setError(apiMessage(err, 'Maksimal 20 foto per anak. Hapus foto lama dulu.'))
+          break
+        }
+        setError(apiMessage(err, 'Gagal mengunggah foto.'))
+      }
+    }
+    setUploading(false)
+    setProgressText('')
+  }
+
+  const atLimit = photos.length >= GALLERY_PHOTO_LIMIT
+
   return (
     <section aria-labelledby="pf-gl" className="pf-card">
-      <h2 id="pf-gl" style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Galeri {first}</h2>
-      <div style={{ border: '1px dashed #c9cacb', borderRadius: 14, padding: 24, textAlign: 'center', fontSize: 13, color: '#6c6e70' }}>
-        Belum ada foto.
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+        <span aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 10, background: '#eef0f1', display: 'grid', placeItems: 'center', flex: 'none' }}>
+          <Icon name="photo" />
+        </span>
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <h2 id="pf-gl" style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Galeri {first}</h2>
+          <span style={{ fontSize: 12, color: '#6c6e70' }}>Foto utama membantu coach mengenali anak.</span>
+        </div>
+        <label className="pf-file-label" data-disabled={uploading || atLimit || undefined}>
+          ＋ Tambah foto
+          <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={addPhotos} disabled={uploading || atLimit} />
+        </label>
       </div>
-      <span style={{ fontSize: 11, color: '#6c6e70' }}>Unggah foto segera tersedia.</span>
+      {progressText && (
+        <span role="status" style={{ fontSize: 12, color: '#6c6e70' }}>
+          {progressText}
+        </span>
+      )}
+      {error && (
+        <span role="alert" style={{ fontSize: 12, color: '#c0402a' }}>
+          {error}
+        </span>
+      )}
+      {photosQuery.isLoading ? (
+        <div className="pf-gallery-grid">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="pf-skel" style={{ aspectRatio: '1 / 1', borderRadius: 14 }} aria-hidden="true" />
+          ))}
+        </div>
+      ) : (
+        <div className="pf-gallery-grid">
+          {photos.map((p, i) => (
+            <GalleryPhoto key={p.id} photo={p} athleteId={athleteId} first={first} index={i} />
+          ))}
+        </div>
+      )}
+      {!photosQuery.isLoading && photos.length === 0 && (
+        <div style={{ border: '1px dashed #c9cacb', borderRadius: 14, padding: 24, textAlign: 'center', fontSize: 13, color: '#6c6e70' }}>
+          Belum ada foto. Tambahkan foto agar coach mudah mengenali {first}.
+        </div>
+      )}
+      <span className="pf-mono" style={{ fontSize: 10, letterSpacing: '0.03em', color: '#6c6e70' }}>
+        TERLIHAT OLEH ORANG TUA · PUBLIKASI MENGIKUTI IZIN FOTO &amp; VIDEO
+      </span>
     </section>
   )
 }
@@ -1090,9 +1554,14 @@ function HeaderCard({ detail, color }: { detail: FamilyAthleteDetail; color: str
   return (
     <div className="pf-card" style={{ borderRadius: 20 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
-        <span style={{ width: 56, height: 56, flex: 'none', borderRadius: '50%', background: color, color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 18, fontWeight: 600 }} data-testid="kid-avatar-header">
-          {detail.initials}
-        </span>
+        <KidAvatarCircle
+          size={56}
+          fontSize={18}
+          color={color}
+          initials={detail.initials}
+          path={detail.cover ? `/family/athletes/${detail.id}/photos/${detail.cover.id}/file?size=thumb` : null}
+          testId="kid-avatar-header"
+        />
         <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px 18px', flex: 1 }}>
           <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>No. pendaftaran</dt><dd className="pf-mono" style={nowrap}>{detail.reg_no}</dd></div>
           <div><dt style={{ fontSize: 11, color: '#6c6e70' }}>Level</dt><dd style={nowrap} title={levelFull} aria-label={levelFull}>{levelShort}</dd></div>
@@ -1192,7 +1661,7 @@ function PageSkeleton() {
   )
 }
 
-function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; first_name: string; initials: string; is_self: boolean }>; athleteId: string }) {
+function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; first_name: string; initials: string; is_self: boolean; cover_photo_id?: string | null }>; athleteId: string }) {
   const [params, setParams] = useSearchParams()
   const detailQuery = useFamilyAthlete(athleteId)
   const tabParam = params.get('tab')
@@ -1415,7 +1884,14 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
                     onClick={() => selectAthlete(k.id)}
                     style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '0 14px 0 6px', borderRadius: 12, border: 0, background: on ? '#1b1c1e' : 'transparent', color: on ? '#ffffff' : '#1b1c1e', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }}
                   >
-                    <span data-testid={`kid-avatar-chip-${k.id}`} style={{ width: 28, height: 28, borderRadius: '50%', background: kidColor(k.id), color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 11 }}>{k.initials}</span>
+                    <KidAvatarCircle
+                      size={28}
+                      fontSize={11}
+                      color={kidColor(k.id)}
+                      initials={k.initials}
+                      path={k.cover_photo_id ? `/family/athletes/${k.id}/photos/${k.cover_photo_id}/file?size=thumb` : null}
+                      testId={`kid-avatar-chip-${k.id}`}
+                    />
                     {k.first_name}
                   </button>
                 )
@@ -1444,6 +1920,9 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
                 onKeyDown={(e) => onTabKeyDown(e, i)}
               >
                 {t.label}
+                {t.key === 'galeri' && detail.photo_count > 0 && (
+                  <span className="pf-mono" style={{ fontSize: 10, color: on ? '#d6d7d8' : '#6c6e70' }}>{detail.photo_count}</span>
+                )}
               </button>
             )
           })}
@@ -1454,12 +1933,13 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
             section={tab === 'umum' ? 'general' : tab === 'sekolah' ? 'school' : tab === 'kesehatan' ? 'health' : 'gear'}
             detail={detail}
             athleteId={athleteId}
+            onOpenGallery={tab === 'umum' ? () => setTab('galeri') : undefined}
           />
         )}
         {tab === 'keluarga' && <KeluargaAkses detail={detail} athleteId={athleteId} />}
         {tab === 'cedera' && <RiwayatCedera detail={detail} athleteId={athleteId} />}
         {tab === 'dokumen' && <DokumenIzin detail={detail} athleteId={athleteId} />}
-        {tab === 'galeri' && <Galeri first={detail.first_name} />}
+        {tab === 'galeri' && <Galeri first={detail.first_name} athleteId={athleteId} />}
       </main>
     </div>
   )
