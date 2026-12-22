@@ -230,7 +230,96 @@ textarea.pf-fld { min-height: 60px; padding: 8px 10px; resize: vertical; line-he
   .pf-btn-dark,
   .pf-sb-nav a,
   .pf-nav-disabled,
-  .pf-drawer-toggle {
+  .pf-drawer-toggle,
+  .pf-icon-btn,
+  .pf-file-label,
+  .pf-pv-arrow,
+  .pf-checkbox-row {
     min-height: 44px;
   }
 }
+
+/* Dokumen & galeri (Tahap 3) — ikut skala .pf-btn-ghost/.pf-btn-dark untuk tombol teks biasa. */
+.pf-doc-row { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid #f0f0f0; font-size: 13px; flex-wrap: wrap; container-type: inline-size; }
+/* Container queries (bukan truncation/ellipsis): di baris sempit, kolom aksi turun ke bawah utuh, label tidak dipotong. */
+@container (max-width: 360px) {
+  .pf-doc-row { flex-direction: column; align-items: flex-start; }
+}
+.pf-pill { font-family: 'Geist Mono', monospace; font-size: 10px; padding: 3px 7px; border-radius: 5px; white-space: nowrap; }
+
+.pf-icon-btn {
+  flex: none;
+  width: 32px;
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid #dcdddd;
+  background: #ffffff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.pf-file-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: #d8452a;
+  color: #ffffff;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+}
+.pf-file-label input[type='file'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+.pf-file-label:focus-within { outline: 2px solid #d8452a; outline-offset: 2px; }
+.pf-file-label[data-disabled='true'] { opacity: 0.6; pointer-events: none; }
+
+.pf-gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.pf-gl-figure { margin: 0; border: 1.5px solid #e2e3e3; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; background: #ffffff; container-type: inline-size; }
+.pf-gl-img-wrap { position: relative; }
+.pf-gl-img-wrap img, .pf-gl-img-wrap .pf-gl-img-fallback { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #eeeeee; }
+/* Container query: kartu foto sempit (grid padat) — tombol turun ke kolom, bukan teksnya terpotong. */
+@container (max-width: 170px) {
+  .pf-gl-figure figcaption > div { flex-direction: column; }
+}
+.pf-badge-cover {
+  font-family: 'Geist Mono', monospace;
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #1b1c1e;
+  color: #ffffff;
+}
+
+.pf-pv-box { position: relative; width: 200px; max-width: 100%; aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden; background: #eeeeee; box-sizing: border-box; }
+.pf-pv-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.92);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.pf-pv-arrow:disabled { opacity: 0.35; cursor: not-allowed; }
+.pf-checkbox-row { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 12px; font-weight: 500; cursor: pointer; }
