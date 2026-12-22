@@ -94,6 +94,25 @@ beforeEach(() => {
       assessment: { coach_name: 'Dani', gear_safe: true, note: 'Catatan.', assessed_at: '2026-12-13T03:00:00Z', avg: 1.5, suggested_level: { id: 'l0', name: 'Swift' }, scores: [{ material_id: 'm1', name: 'Meluncur maju', tier_name: 'Pemula', score: 1 }] },
       placement: { decision: 'tolak', level: null, reason: 'Usia belum memenuhi', note: 'Daftar lagi tahun depan.', first_session: null, class_schedule: null, report_published_at: null, report_called: false, level_change: null },
     }),
+    // Owner review item 2: material_id null (trik sudah dihapus setelahnya)
+    // dan coach_name null (coach sudah dihapus) — tidak boleh crash.
+    a10: baseDetail('a10', {
+      stage: 'asesmen',
+      assessment: {
+        coach_name: null, gear_safe: true, note: 'Catatan lama.', assessed_at: null, avg: 3.5, suggested_level: { id: 'l1', name: 'Canopus 1' },
+        scores: [
+          { material_id: null, name: 'Trik yang sudah dihapus', tier_name: 'Pemula', score: 3 },
+          { material_id: 'm1', name: 'Meluncur maju', tier_name: 'Pemula', score: 4 },
+        ],
+      },
+    }),
+    a11: baseDetail('a11', {
+      stage: 'keputusan',
+      assessment: {
+        coach_name: null, gear_safe: true, note: 'Coach sudah tidak aktif lagi.', assessed_at: null, avg: 3.5, suggested_level: { id: 'l1', name: 'Canopus 1' },
+        scores: [{ material_id: 'm1', name: 'Meluncur maju', tier_name: 'Pemula', score: 4 }],
+      },
+    }),
   }
 
   server.use(
@@ -250,5 +269,21 @@ describe('Step 5 — Laporan', () => {
     await screen.findByText('DITERIMA')
     await user.click(screen.getByRole('checkbox', { name: /Sudah dijelaskan ke orang tua lewat telepon/ }))
     await waitFor(() => expect(reportCalls.some((c) => c.action === 'called')).toBe(true))
+  })
+})
+
+describe('Owner review — nullability backend asli (item 2)', () => {
+  it('material_id null dilewati saat pre-fill (tidak crash), skor valid tetap terisi', async () => {
+    renderPage('/pendaftaran?id=a10')
+    await screen.findByText('Meluncur maju')
+    // Trik yang masih ada materialnya tetap pre-checked & skornya terisi.
+    expect(screen.getByRole('checkbox', { name: /Meluncur maju/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Meluncur maju nilai 4', checked: true })).toBeInTheDocument()
+  })
+
+  it('coach_name null & assessed_at null tidak membuat "Rata-rata" crash, tampil "—"', async () => {
+    renderPage('/pendaftaran?id=a11')
+    await screen.findByText('Hasil asesmen')
+    expect(screen.getByText((_, el) => el?.textContent === 'Rata-rata 3,5 · —')).toBeInTheDocument()
   })
 })

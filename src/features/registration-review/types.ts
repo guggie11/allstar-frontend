@@ -36,6 +36,10 @@ export interface RegistrationListItem {
   decision_reason: string | null
   /** Badge "MEMBER LAMA" (kontrak §Owner decisions #3). */
   former_member: boolean
+  /** null = belum dipublikasikan. Tahap-A reject (status langsung
+   * 'declined', tanpa alur publish) TIDAK pernah mengisi field ini — lihat
+   * `waitLabel()` untuk aturan "sudah terkirim" yang mencakup kasus itu. */
+  report_published_at: string | null
 }
 
 export interface RegistrationCounts {
@@ -43,7 +47,9 @@ export interface RegistrationCounts {
   baru: number
   jadwal: number
   asesmen: number
-  keputusan: number
+  /** TIDAK dikirim backend saat ini (lihat registration.py Counts) — tahap
+   * 'keputusan' sementara dihitung manual dari `items` di FE bila hilang. */
+  keputusan?: number
   selesai: number
   baru_menunggu_2_hari: number
 }
@@ -134,17 +140,22 @@ export interface AssessmentPayload {
 }
 
 export interface AssessmentScoreOut {
-  material_id: string
+  /** null bila material sudah dihapus setelahnya — nama/skor tetap tampil
+   * dari snapshot, hanya saja tak bisa dipakai untuk pre-fill ulang. */
+  material_id: string | null
   name: string
   tier_name: string
   score: number
 }
 
 export interface AssessmentDetail {
-  coach_name: string
+  /** null bila coach penilai sudah dihapus dari sistem. */
+  coach_name: string | null
   gear_safe: boolean
   note: string
-  assessed_at: string
+  /** null hanya secara teoretis (asesmen selalu dicap waktu saat disimpan),
+   * tetap dijaga nullable sesuai skema backend. */
+  assessed_at: string | null
   /** Rata-rata keseluruhan, 1 desimal. */
   avg: number | null
   suggested_level: LevelRef | null
@@ -157,7 +168,7 @@ export interface FirstSession {
   date: string
   start: string
   end: string
-  venue: string
+  venue: string | null
 }
 
 export interface PlacementDetail {

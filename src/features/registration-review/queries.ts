@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import axios from 'axios'
 import { apiClient } from '@/shared/api/client'
-import type { ApiSuccess } from '@/shared/api/types'
+import type { ApiErrorBody, ApiSuccess } from '@/shared/api/types'
 import type {
   AssessmentMaterial,
   AssessmentPayload,
@@ -19,6 +20,16 @@ import type {
 } from './types'
 
 const BASE = '/admin/registrations'
+
+/** Kode error server (lihat registration.py) yang berarti "state sudah
+ * berubah di server" — refetch detail supaya UI tidak menampilkan form basi. */
+function apiCode(err: unknown): string | undefined {
+  if (axios.isAxiosError(err)) {
+    const body = err.response?.data as ApiErrorBody | undefined
+    return body?.error?.code
+  }
+  return undefined
+}
 
 // GET /admin/registrations/
 export function useRegistrationList(stage: StageFilter, q: string, enabled = true) {
@@ -250,6 +261,11 @@ export function useSaveDecision(id: string) {
       return res.data.data
     },
     onSuccess: () => invalidate(queryClient, id),
+    // ALREADY_DECIDED: admin lain sudah menyimpan keputusan duluan — muat
+    // ulang detail supaya form tidak lagi menampilkan tahap "keputusan" basi.
+    onError: (err) => {
+      if (apiCode(err) === 'ALREADY_DECIDED') invalidate(queryClient, id)
+    },
   })
 }
 
@@ -262,6 +278,11 @@ export function usePublishReport(id: string) {
       return res.data.data
     },
     onSuccess: () => invalidate(queryClient, id),
+    // REPORT_ALREADY_PUBLISHED: admin lain sudah mengirim laporan ini —
+    // muat ulang supaya tombol "Tampilkan di akun orang tua" hilang.
+    onError: (err) => {
+      if (apiCode(err) === 'REPORT_ALREADY_PUBLISHED') invalidate(queryClient, id)
+    },
   })
 }
 

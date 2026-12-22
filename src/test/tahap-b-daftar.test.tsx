@@ -106,7 +106,8 @@ describe('Daftar — laporan di akun orang tua (board 2.2, Tahap B)', () => {
               former_member: false, former_level_id: null,
               report: {
                 result: 'diterima', level: 'Canopus 1', program: 'Reguler Weekend',
-                first_session: 'Sabtu, 9 Januari 2027 · 10.00–14.00', coach_name: 'Dani',
+                first_session: { date: '2027-01-09', start: '10:00:00', end: '14:00:00', venue: 'Lucky Square Lt. 5' },
+                coach_name: 'Dani',
                 scores: [{ name: 'Meluncur maju', tier_name: 'Pemula', score: 4 }],
                 note: 'Sudah bagus.', reason: null, advice: null,
               },
@@ -118,7 +119,7 @@ describe('Daftar — laporan di akun orang tua (board 2.2, Tahap B)', () => {
     )
     renderAt('/daftar')
     expect(await screen.findByText('Canopus 1')).toBeInTheDocument()
-    expect(screen.getByText('Sabtu, 9 Januari 2027 · 10.00–14.00')).toBeInTheDocument()
+    expect(screen.getByText('Sabtu, 9 Januari 2027 · 10.00–14.00 · Lucky Square Lt. 5')).toBeInTheDocument()
     expect(screen.getByText('Tanpa biaya pendaftaran')).toBeInTheDocument()
   })
 
@@ -157,7 +158,7 @@ describe('Daftar — laporan di akun orang tua (board 2.2, Tahap B)', () => {
               health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
               program_id: 'p1', is_self: false, age: 8, age_category: 'Anak', program_name: 'Reguler Weekend', status: 'trial',
               reg_no: 'REG-2612-0051', submitted_at: '2026-12-10T03:00:00Z', media_consent: false,
-              trial: { date: '2026-12-26', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach_name: 'Dani' },
+              trial: { date: '2026-12-26', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' },
               decision: null, former_member: false, former_level_id: null, report: null,
             }],
           },
@@ -168,5 +169,31 @@ describe('Daftar — laporan di akun orang tua (board 2.2, Tahap B)', () => {
     renderAt('/daftar')
     expect(await screen.findByText('Sesi coba dijadwalkan')).toBeInTheDocument()
     expect(screen.queryByText('Tanpa biaya pendaftaran')).not.toBeInTheDocument()
+  })
+
+  it('first_session & venue null (Owner review item 1/2): tidak crash, pakai fallback', async () => {
+    server.use(
+      http.get(`${BASE}/registration/me`, () =>
+        HttpResponse.json({
+          data: {
+            kind: 'parent', name: 'Rina Dewi', email: 'rina@test.com', phone: '0812', relation: 'Ibu', email_verified: true,
+            athletes: [{
+              id: 'a1', name: 'Kirana Dewi', birth_date: '2018-03-03', sex: 'P', experience: 'none', previous_club: null, gear: 'advice',
+              health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+              program_id: 'p1', is_self: false, age: 8, age_category: 'Anak', program_name: 'Reguler Weekend', status: 'accepted',
+              reg_no: 'REG-2612-0051', submitted_at: '2026-12-10T03:00:00Z', media_consent: false, trial: null, decision: null,
+              former_member: false, former_level_id: null,
+              report: {
+                result: 'diterima', level: 'Swift', program: 'Reguler Weekend', first_session: null, coach_name: null,
+                scores: [], note: null, reason: null, advice: null,
+              },
+            }],
+          },
+          message: 'OK',
+        }),
+      ),
+    )
+    renderAt('/daftar')
+    expect(await screen.findByText('Dijadwalkan admin')).toBeInTheDocument()
   })
 })

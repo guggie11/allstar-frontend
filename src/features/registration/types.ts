@@ -1,5 +1,6 @@
 // Types for /api/v1/registration (design v4 papan 09). Mirrors
 // allstar-backend/src/app/schemas/registration.py field-for-field.
+import type { FirstSession } from '@/features/registration-review/types'
 
 export type RegKind = 'parent' | 'self'
 export type Relation = 'Ayah' | 'Ibu' | 'Wali'
@@ -64,12 +65,13 @@ export interface LevelOption {
 
 /** Laporan hasil sesi coba di akun orang tua (board 2.2) — hanya terisi
  * setelah admin publikasikan (`report_published_at`), tolak Tahap A
- * termasuk (selalu "terpublikasi"). */
+ * termasuk (selalu "terpublikasi"). Bentuk persis `ParentReportOut` di
+ * backend (registration.py ~635) — `first_session` OBJEK, bukan string. */
 export interface AthleteReport {
   result: 'diterima' | 'ditolak'
   level: string | null
   program: string | null
-  first_session: string | null
+  first_session: FirstSession | null
   coach_name: string | null
   scores: Array<{ name: string; tier_name: string; score: number }>
   note: string | null
@@ -87,8 +89,9 @@ export interface AthleteOut extends AthletePayload {
   reg_no: string | null
   submitted_at: string | null
   media_consent: boolean
-  /** Hanya terisi saat status trial (tahap jadwal/asesmen) — kontrak admin registrations §Akun orang tua. */
-  trial: { date: string; start: string; end: string; venue: string; coach_name: string } | null
+  /** Hanya terisi saat status trial (tahap jadwal/asesmen) — bentuk persis
+   * `ParentTrialOut` backend: tanpa coach_name, venue bisa null. */
+  trial: { date: string; start: string; end: string; venue: string | null } | null
   /** Hanya terisi saat status declined (Tahap A, sebelum Tahap B — pertahankan untuk kompatibilitas). */
   decision: { reason: string; note: string | null } | null
   /** Hanya terisi setelah laporan dipublikasikan (board 2.2). */

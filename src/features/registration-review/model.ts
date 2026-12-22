@@ -2,7 +2,7 @@
 // mudah diuji tanpa render. Nama hari/bulan & format tanggal mengikuti pola
 // src/pages/studio/model.ts.
 
-import type { LevelRef, RegistrationDetail, RegistrationListItem, Stage, StageFilter } from './types'
+import type { FirstSession, LevelRef, RegistrationDetail, RegistrationListItem, Stage, StageFilter } from './types'
 
 const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -62,6 +62,18 @@ export function initials(name: string): string {
     .join('')
     .slice(0, 2)
     .toUpperCase()
+}
+
+/**
+ * Formatter laporan "Latihan pertama" — SATU fungsi dipakai admin (kartu
+ * Penempatan & keputusan, Laporan) dan akun orang tua (status anak), supaya
+ * keduanya selalu identik. "Sabtu, 9 Januari 2027 · 10.00–12.00 · Lucky
+ * Square Lt. 5"; tempat dihilangkan bila null; null → "Dijadwalkan admin".
+ */
+export function formatFirstSession(fs: FirstSession | null): string {
+  if (!fs) return 'Dijadwalkan admin'
+  const base = `${dateLong(fs.date)} · ${timeRange(fs.start, fs.end)}`
+  return fs.venue ? `${base} · ${fs.venue}` : base
 }
 
 export const STAGE_PILL: Record<Stage, [string, string, string]> = {
@@ -126,10 +138,16 @@ export const TABS: Array<[StageFilter, string]> = [
   ['selesai', 'Selesai'],
 ]
 
-/** Teks & warna "Menunggu N hari" (merah bila ≥7); selesai → status laporan. */
-export function waitLabel(item: Pick<RegistrationListItem, 'stage' | 'waiting_days'> & { report_published_at?: string | null }): { text: string; color: string } {
+/** Teks & warna "Menunggu N hari" (merah bila ≥7); selesai → status laporan.
+ * "Sudah terkirim" mencakup DUA jalur: (1) `report_published_at` terisi
+ * (alur Tahap B publish_report), atau (2) status sudah 'declined' tanpa itu
+ * — itu tolak Tahap-A (`reject_registration`) yang TIDAK pernah melalui
+ * publish, jadi `report_published_at` backend akan selalu null untuknya. */
+export function waitLabel(
+  item: Pick<RegistrationListItem, 'stage' | 'waiting_days' | 'status'> & { report_published_at?: string | null },
+): { text: string; color: string } {
   if (item.stage === 'selesai') {
-    const published = item.report_published_at !== undefined ? Boolean(item.report_published_at) : true
+    const published = Boolean(item.report_published_at) || item.status === 'declined'
     return published ? { text: 'Laporan terkirim', color: '#6c6e70' } : { text: 'Laporan belum dikirim', color: '#96731a' }
   }
   const red = item.waiting_days >= 7

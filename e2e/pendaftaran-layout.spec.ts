@@ -26,40 +26,46 @@ const ATHLETES: Record<string, Record<string, unknown>> = {
   a1: {
     id: 'a1', reg_no: 'REG-2612-0051', name: 'Kirana Dewi', age: 7, age_category: 'Anak (7–9)',
     program: { id: 'p1', name: 'Reguler Weekend' }, parent_name: 'Rina Dewi', stage: 'baru', status: 'pending',
-    submitted_at: '2026-12-17T03:00:00Z', waiting_days: 2, trial: null, decision_reason: null, former_member: false,
+    submitted_at: '2026-12-17T03:00:00Z', waiting_days: 2, trial: null, decision_reason: null, former_member: false, report_published_at: null,
   },
   a2: {
     id: 'a2', reg_no: 'REG-2612-0052', name: 'Bima Santoso', age: 9, age_category: 'Anak (7–9)',
     program: { id: 'p1', name: 'Reguler Weekday' }, parent_name: 'Agus Santoso', stage: 'baru', status: 'pending',
-    submitted_at: '2026-12-18T03:00:00Z', waiting_days: 8, trial: null, decision_reason: null, former_member: false,
+    submitted_at: '2026-12-18T03:00:00Z', waiting_days: 8, trial: null, decision_reason: null, former_member: false, report_published_at: null,
   },
   a3: {
     id: 'a3', reg_no: 'REG-2612-0042', name: 'Nadia Putri', age: 13, age_category: 'Pra-remaja (10–12)',
     program: { id: 'p1', name: 'Reguler Weekend' }, parent_name: 'Sari Wulandari', stage: 'jadwal', status: 'trial',
     submitted_at: '2026-12-12T03:00:00Z', waiting_days: 7,
-    trial: { date: '2026-12-12', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }, decision_reason: null, former_member: false,
+    trial: { date: '2026-12-12', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }, decision_reason: null, former_member: false, report_published_at: null,
   },
   a5: {
     id: 'a5', reg_no: 'REG-2612-0039', name: 'Dimas Arya', age: 11, age_category: 'Pra-remaja (10–12)',
     program: { id: 'p1', name: 'Reguler Weekend' }, parent_name: 'Hendra Arya', stage: 'asesmen', status: 'trial',
     submitted_at: '2026-12-08T03:00:00Z', waiting_days: 0,
-    trial: { date: '2026-12-13', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }, decision_reason: null, former_member: false,
+    trial: { date: '2026-12-13', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }, decision_reason: null, former_member: false, report_published_at: null,
   },
   a6: {
     id: 'a6', reg_no: 'REG-2612-0036', name: 'Salsa Nabila', age: 8, age_category: 'Anak (7–9)',
     program: { id: 'p1', name: 'Reguler Weekend' }, parent_name: 'Nabila Putri', stage: 'keputusan', status: 'trial',
     submitted_at: '2026-12-05T03:00:00Z', waiting_days: 14,
-    trial: { date: '2026-12-13', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }, decision_reason: null, former_member: true,
+    trial: { date: '2026-12-13', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }, decision_reason: null, former_member: true, report_published_at: null,
   },
   a9: {
     id: 'a9', reg_no: 'REG-2612-0041', name: 'Raka Pratama', age: 10, age_category: 'Anak (7–9)',
     program: { id: 'p1', name: 'Reguler Weekend' }, parent_name: 'Sari Wulandari', stage: 'selesai', status: 'accepted',
     submitted_at: '2026-12-01T03:00:00Z', waiting_days: 0, trial: null, decision_reason: null, former_member: false,
+    // Tahap B terima: status cuma jadi 'accepted' lewat publish_report, jadi
+    // kalau statusnya sudah accepted, report_published_at pasti sudah terisi.
+    report_published_at: '2026-12-02T05:00:00Z',
   },
   a8: {
     id: 'a8', reg_no: 'REG-2611-0028', name: 'Fajar Hidayat', age: 12, age_category: 'Pra-remaja (10–12)',
     program: { id: 'p1', name: 'Fun Holiday' }, parent_name: 'Yuni Hidayat', stage: 'selesai', status: 'declined',
     submitted_at: '2026-11-20T03:00:00Z', waiting_days: 0, trial: null, decision_reason: 'Tidak hadir sesi coba 2 kali', former_member: false,
+    // Tolak Tahap A (reject_registration): status langsung 'declined' tanpa
+    // alur publish — report_published_at backend SELALU null di sini.
+    report_published_at: null,
   },
 }
 

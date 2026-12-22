@@ -21,7 +21,7 @@ import {
 import { clearDraft, loadDraft, saveDraft } from '@/features/registration/draft'
 import { ageCategory, ageOf, focusFirstError, initials, isEmail, isPhone, passwordError } from '@/features/registration/validation'
 import type { AthleteOut, Experience, Gear, Relation } from '@/features/registration/types'
-import { dateLong, timeRange } from '@/features/registration-review/model'
+import { dateLong, formatFirstSession, timeRange } from '@/features/registration-review/model'
 import { useSendInvitation } from '@/features/family/queries'
 import './daftar.css'
 
@@ -1568,8 +1568,7 @@ function StatusStep({ me, kind, onAddKid }: { me: NonNullable<ReturnType<typeof 
                 <span style={{ fontSize: 13, fontWeight: 600, color: '#2f5370' }}>Sesi coba</span>
                 <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 16px', margin: 0, fontSize: 13 }}>
                   <dt style={{ color: '#4a4c4e' }}>Waktu</dt><dd style={{ margin: 0 }}>{dateLong(a.trial.date)} · {timeRange(a.trial.start, a.trial.end)}</dd>
-                  <dt style={{ color: '#4a4c4e' }}>Tempat</dt><dd style={{ margin: 0 }}>{a.trial.venue}</dd>
-                  <dt style={{ color: '#4a4c4e' }}>Coach</dt><dd style={{ margin: 0 }}>{a.trial.coach_name}</dd>
+                  <dt style={{ color: '#4a4c4e' }}>Tempat</dt><dd style={{ margin: 0 }}>{a.trial.venue ?? 'Diinfokan admin'}</dd>
                   <dt style={{ color: '#4a4c4e' }}>Perlengkapan</dt><dd style={{ margin: 0 }}>Sepatu inline skate, helm, pelindung lutut, siku, dan pergelangan tangan</dd>
                 </dl>
               </div>
@@ -1579,7 +1578,7 @@ function StatusStep({ me, kind, onAddKid }: { me: NonNullable<ReturnType<typeof 
                 <dl style={{ flex: '1 1 280px', margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 14px', fontSize: 13 }}>
                   <dt style={{ color: '#6c6e70' }}>Level awal</dt><dd style={{ margin: 0, fontWeight: 600 }}>{a.report.level ?? '—'}</dd>
                   <dt style={{ color: '#6c6e70' }}>Program</dt><dd style={{ margin: 0 }}>{a.report.program ?? a.program_name}</dd>
-                  <dt style={{ color: '#6c6e70' }}>Latihan pertama</dt><dd style={{ margin: 0 }}>{a.report.first_session ?? 'Dijadwalkan admin'}</dd>
+                  <dt style={{ color: '#6c6e70' }}>Latihan pertama</dt><dd style={{ margin: 0 }}>{formatFirstSession(a.report.first_session)}</dd>
                   <dt style={{ color: '#6c6e70' }}>Yang dibawa</dt><dd style={{ margin: 0 }}>Sepatu inline skate, helm, pelindung lutut, siku, dan pergelangan tangan</dd>
                   <dt style={{ color: '#6c6e70' }}>Iuran bulanan</dt><dd style={{ margin: 0 }}>Mulai berlaku di bulan pertama latihan. Status iuran bisa dilihat di akun setelah latihan dimulai.</dd>
                 </dl>

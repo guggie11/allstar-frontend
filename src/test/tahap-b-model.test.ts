@@ -1,12 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import {
   fmtAvg,
+  formatFirstSession,
+  hm,
   levelChangeOf,
   overallAvg,
   scoreBarColor,
   scoreBarsOf,
   suggestOf,
   tierAvg,
+  waitLabel,
   type ScoredTrick,
 } from '@/features/registration-review/model'
 import type { LevelRef } from '@/features/registration-review/types'
@@ -95,5 +98,45 @@ describe('levelChangeOf', () => {
     expect(levelChangeOf(l1, l2)).toBe('turun')
     expect(levelChangeOf(null, l1)).toBeNull()
     expect(levelChangeOf(l1, null)).toBeNull()
+  })
+})
+
+describe('hm — format jam, buang detik, pakai titik (Owner review item 3)', () => {
+  it('memotong detik dari "HH:MM:SS" dan ganti : jadi .', () => {
+    expect(hm('10:00:00')).toBe('10.00')
+    expect(hm('09:05:30')).toBe('09.05')
+  })
+})
+
+describe('formatFirstSession — satu formatter admin + akun orang tua (Owner review item 1)', () => {
+  it('objek lengkap: tanggal panjang · jam tanpa detik · tempat', () => {
+    expect(formatFirstSession({ date: '2027-01-09', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' }))
+      .toBe('Sabtu, 9 Januari 2027 · 10.00–12.00 · Lucky Square Lt. 5')
+  })
+  it('venue null → tempat dihilangkan (bukan "· null")', () => {
+    expect(formatFirstSession({ date: '2027-01-09', start: '10:00:00', end: '12:00:00', venue: null }))
+      .toBe('Sabtu, 9 Januari 2027 · 10.00–12.00')
+  })
+  it('null (belum dijadwalkan) → "Dijadwalkan admin"', () => {
+    expect(formatFirstSession(null)).toBe('Dijadwalkan admin')
+  })
+})
+
+describe('waitLabel — "Laporan terkirim" vs "belum dikirim" (Owner review item 4)', () => {
+  it('report_published_at terisi (Tahap B publish) → sudah terkirim', () => {
+    expect(waitLabel({ stage: 'selesai', waiting_days: 0, status: 'accepted', report_published_at: '2026-12-20T03:00:00Z' }).text)
+      .toBe('Laporan terkirim')
+  })
+  it('Tahap B tolak/terima BELUM dipublikasikan (status masih trial) → belum dikirim', () => {
+    expect(waitLabel({ stage: 'selesai', waiting_days: 0, status: 'trial', report_published_at: null }).text)
+      .toBe('Laporan belum dikirim')
+  })
+  it('tolak Tahap A (reject_registration): status declined, report_published_at SELALU null → tetap dianggap sudah terkirim', () => {
+    expect(waitLabel({ stage: 'selesai', waiting_days: 0, status: 'declined', report_published_at: null }).text)
+      .toBe('Laporan terkirim')
+  })
+  it('bukan tahap selesai → teks menunggu N hari', () => {
+    expect(waitLabel({ stage: 'asesmen', waiting_days: 3, status: 'trial', report_published_at: null }).text)
+      .toBe('Menunggu 3 hari')
   })
 })

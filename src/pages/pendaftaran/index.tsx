@@ -34,6 +34,7 @@ import {
   experienceLabel,
   firstErrorKey,
   fmtAvg,
+  formatFirstSession,
   gearLabel,
   healthSummary,
   hm,
@@ -989,7 +990,12 @@ function AsesmenStage({ detail, onFlash, onReject }: { detail: RegistrationDetai
   const tiers = uniqueTiers(materials)
   const disciplines = uniqueDisciplines(materials)
 
-  const existingScores = detail.assessment?.scores ?? []
+  // material_id bisa null bila trik sudah dihapus setelah dinilai — snapshot
+  // nama/skor tetap tampil di "Hasil asesmen", tapi tidak bisa dipakai lagi
+  // untuk pre-fill rubrik (lewati, jangan sampai bikin key/paylaod null).
+  const existingScores = (detail.assessment?.scores ?? []).filter(
+    (s): s is typeof s & { material_id: string } => s.material_id !== null,
+  )
   const [picks, setPicks] = useState<string[]>(existingScores.map((s) => s.material_id))
   const [scores, setScores] = useState<Record<string, number>>(
     Object.fromEntries(existingScores.map((s) => [s.material_id, s.score])),
@@ -1248,7 +1254,7 @@ function KeputusanStage({ detail, onFlash }: { detail: RegistrationDetail; onFla
           <dt>Program</dt><dd>{detail.program.name}</dd>
           <dt>Jadwal kelas</dt><dd>{detail.placement?.class_schedule ?? 'Ditentukan setelah keputusan disimpan'}</dd>
           <dt>Latihan pertama</dt><dd style={{ fontWeight: 600 }}>
-            {detail.placement?.first_session ? `${dateLong(detail.placement.first_session.date)} · ${timeRange(detail.placement.first_session.start, detail.placement.first_session.end)}` : 'Dijadwalkan admin'}
+            {formatFirstSession(detail.placement?.first_session ?? null)}
           </dd>
         </dl>
         <div role="radiogroup" aria-label="Keputusan" style={{ display: 'flex', gap: 6 }}>
@@ -1332,7 +1338,7 @@ function SelesaiStage({ detail, onFlash }: { detail: RegistrationDetail; onFlash
                 <div style={{ flex: '2 1 220px', background: '#f4f4f4', borderRadius: 12, padding: 12 }}>
                   <div className="pa-mono" style={{ fontSize: 10, color: '#6c6e70' }}>LATIHAN PERTAMA</div>
                   <div style={{ fontSize: 14, fontWeight: 600, marginTop: 6, lineHeight: 1.4 }}>
-                    {placement?.first_session ? `${dateLong(placement.first_session.date)} · ${timeRange(placement.first_session.start, placement.first_session.end)}` : 'Dijadwalkan admin'}
+                    {formatFirstSession(placement?.first_session ?? null)}
                   </div>
                 </div>
               </div>
