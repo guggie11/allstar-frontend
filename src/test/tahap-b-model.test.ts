@@ -4,7 +4,9 @@ import {
   formatFirstSession,
   hm,
   levelChangeOf,
+  optionFor,
   overallAvg,
+  pillOf,
   scoreBarColor,
   scoreBarsOf,
   suggestOf,
@@ -138,5 +140,60 @@ describe('waitLabel — "Laporan terkirim" vs "belum dikirim" (Owner review item
   it('bukan tahap selesai → teks menunggu N hari', () => {
     expect(waitLabel({ stage: 'asesmen', waiting_days: 3, status: 'trial', report_published_at: null }).text)
       .toBe('Menunggu 3 hari')
+  })
+})
+
+describe('pillOf — pil "Diterima"/"Ditolak" ikuti keputusan, bukan status (Owner review item 1)', () => {
+  it('bukan tahap selesai → pakai STAGE_PILL', () => {
+    expect(pillOf({ stage: 'keputusan', status: 'trial' })[0]).toBe('Siap diputuskan')
+  })
+  it('BUG: baru selesai "Simpan keputusan · terima", status MASIH trial (belum publish) → harus "Diterima", bukan "Ditolak"', () => {
+    const pill = pillOf({ stage: 'selesai', status: 'trial', placement: { decision: 'terima', level: { id: 'l3', name: 'Canopus 3' } } })
+    expect(pill[0]).toBe('Diterima · Canopus 3')
+    expect(pill).toEqual(['Diterima · Canopus 3', '#e8f4ed', '#1f6b47'])
+  })
+  it('keputusan tolak tersimpan, belum publish (status masih trial) → "Ditolak"', () => {
+    expect(pillOf({ stage: 'selesai', status: 'trial', placement: { decision: 'tolak', level: null } })[0]).toBe('Ditolak')
+  })
+  it('sudah publish terima (status accepted) → "Diterima · {level}"', () => {
+    expect(pillOf({ stage: 'selesai', status: 'accepted', placement: { decision: 'terima', level: { id: 'l0', name: 'Swift' } } })[0]).toBe('Diterima · Swift')
+  })
+  it('sudah publish tolak (status declined) → "Ditolak"', () => {
+    expect(pillOf({ stage: 'selesai', status: 'declined', placement: { decision: 'tolak', level: null } })[0]).toBe('Ditolak')
+  })
+  it('tolak Tahap A (reject_registration): status declined langsung, tanpa placement → tetap "Ditolak"', () => {
+    expect(pillOf({ stage: 'selesai', status: 'declined' })[0]).toBe('Ditolak')
+  })
+  it('daftar (list, tanpa placement): status accepted → "Diterima" tanpa level (belum tersedia di list)', () => {
+    expect(pillOf({ stage: 'selesai', status: 'accepted' })[0]).toBe('Diterima')
+  })
+  it('daftar (list, tanpa placement): terima tersimpan belum publish (status trial, decision_reason kosong) → "Diterima"', () => {
+    expect(pillOf({ stage: 'selesai', status: 'trial', decision_reason: null })[0]).toBe('Diterima')
+  })
+  it('daftar (list, tanpa placement): tolak tersimpan belum publish (status trial, decision_reason terisi) → "Ditolak"', () => {
+    expect(pillOf({ stage: 'selesai', status: 'trial', decision_reason: 'Usia belum memenuhi' })[0]).toBe('Ditolak')
+  })
+})
+
+describe('optionFor — preview jadwal per level, live ikut radiogroup (Owner review item 4)', () => {
+  const OPTIONS = [
+    { level_id: 'l0', class_schedule: 'Sabtu & Minggu · 10.00–12.00', first_session: { date: '2027-01-09', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' } },
+    { level_id: 'l3', class_schedule: 'Sabtu & Minggu · 10.00–14.00', first_session: { date: '2027-01-09', start: '10:00:00', end: '14:00:00', venue: 'Lucky Square Lt. 5' } },
+    { level_id: 'l4', class_schedule: null, first_session: null },
+  ]
+  it('level dipilih punya opsi → kembalikan jadwal/latihan pertama level itu', () => {
+    expect(optionFor(OPTIONS, 'l3')?.class_schedule).toBe('Sabtu & Minggu · 10.00–14.00')
+    expect(formatFirstSession(optionFor(OPTIONS, 'l3')?.first_session ?? null)).toBe('Sabtu, 9 Januari 2027 · 10.00–14.00 · Lucky Square Lt. 5')
+  })
+  it('ganti level yang dipilih → jadwal ikut berubah (bukan dari level lain)', () => {
+    expect(optionFor(OPTIONS, 'l0')?.class_schedule).toBe('Sabtu & Minggu · 10.00–12.00')
+  })
+  it('opsi level ada tapi class_schedule/first_session null → fallback di formatFirstSession/pemanggil', () => {
+    expect(optionFor(OPTIONS, 'l4')?.class_schedule).toBeNull()
+    expect(formatFirstSession(optionFor(OPTIONS, 'l4')?.first_session ?? null)).toBe('Dijadwalkan admin')
+  })
+  it('level null/tidak ketemu di opsi → null', () => {
+    expect(optionFor(OPTIONS, null)).toBeNull()
+    expect(optionFor(OPTIONS, 'l9-tidak-ada')).toBeNull()
   })
 })

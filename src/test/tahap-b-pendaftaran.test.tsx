@@ -113,6 +113,23 @@ beforeEach(() => {
         scores: [{ material_id: 'm1', name: 'Meluncur maju', tier_name: 'Pemula', score: 4 }],
       },
     }),
+    // Owner review item 4: placement.options — jadwal kelas & latihan
+    // pertama PER level, dipakai live ikut radiogroup "Level awal".
+    a12: baseDetail('a12', {
+      stage: 'keputusan',
+      assessment: {
+        coach_name: 'Dani', gear_safe: true, note: 'Catatan.', assessed_at: '2026-12-13T03:00:00Z', avg: 4, suggested_level: { id: 'l3', name: 'Canopus 3' },
+        scores: [{ material_id: 'm1', name: 'Meluncur maju', tier_name: 'Pemula', score: 5 }],
+      },
+      placement: {
+        decision: null, level: null, reason: null, note: null, first_session: null, class_schedule: null,
+        report_published_at: null, report_called: false, level_change: null,
+        options: [
+          { level_id: 'l0', class_schedule: 'Sabtu & Minggu · 10.00–12.00', first_session: { date: '2027-01-09', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' } },
+          { level_id: 'l3', class_schedule: 'Sabtu & Minggu · 10.00–14.00', first_session: { date: '2027-01-09', start: '10:00:00', end: '14:00:00', venue: 'Lucky Square Lt. 5' } },
+        ],
+      },
+    }),
   }
 
   server.use(
@@ -285,5 +302,25 @@ describe('Owner review — nullability backend asli (item 2)', () => {
     renderPage('/pendaftaran?id=a11')
     await screen.findByText('Hasil asesmen')
     expect(screen.getByText((_, el) => el?.textContent === 'Rata-rata 3,5 · —')).toBeInTheDocument()
+  })
+})
+
+describe('Owner review — placement.options: jadwal live ikut level dipilih (item 4)', () => {
+  it('level SARAN (default) → jadwal & latihan pertama dari options level itu', async () => {
+    renderPage('/pendaftaran?id=a12')
+    await screen.findByText('Hasil asesmen')
+    // Default terpilih = suggested_level (Canopus 3, l3).
+    expect(screen.getByText('Sabtu & Minggu · 10.00–14.00')).toBeInTheDocument()
+    expect(screen.getByText('Sabtu, 9 Januari 2027 · 10.00–14.00 · Lucky Square Lt. 5')).toBeInTheDocument()
+  })
+
+  it('klik level lain → jadwal & latihan pertama berganti ke level itu (bukan statis)', async () => {
+    const user = userEvent.setup()
+    renderPage('/pendaftaran?id=a12')
+    await screen.findByText('Hasil asesmen')
+    await user.click(await screen.findByRole('radio', { name: /Swift/ }))
+    expect(screen.getByText('Sabtu & Minggu · 10.00–12.00')).toBeInTheDocument()
+    expect(screen.getByText('Sabtu, 9 Januari 2027 · 10.00–12.00 · Lucky Square Lt. 5')).toBeInTheDocument()
+    expect(screen.queryByText('Sabtu & Minggu · 10.00–14.00')).not.toBeInTheDocument()
   })
 })

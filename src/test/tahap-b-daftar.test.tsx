@@ -300,3 +300,79 @@ describe('Daftar — laporan di akun orang tua (board 2.2, Tahap B)', () => {
     expect(await screen.findByText('Dijadwalkan admin')).toBeInTheDocument()
   })
 })
+
+describe('Daftar — headline + body kotak status Tahap B (Owner review item 3)', () => {
+  function meWithReport(status: 'accepted' | 'declined', report: Record<string, unknown>) {
+    return {
+      kind: 'parent', name: 'Rina Dewi', email: 'rina@test.com', phone: '0812', relation: 'Ibu', email_verified: true,
+      athletes: [{
+        id: 'a1', name: 'Kirana Dewi', birth_date: '2018-03-03', sex: 'P', experience: 'none', previous_club: null, gear: 'advice',
+        health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+        program_id: 'p1', is_self: false, age: 8, age_category: 'Anak', program_name: 'Reguler Weekend', status,
+        reg_no: 'REG-2612-0051', submitted_at: '2026-12-10T03:00:00Z', media_consent: false, trial: null, decision: null,
+        former_member: false, former_level_id: null, report,
+      }],
+    }
+  }
+
+  it('diterima via Tahap B: headline "Diterima · level awal {level}", body ucapan selamat (bukan teks email generik)', async () => {
+    server.use(
+      http.get(`${BASE}/registration/me`, () =>
+        HttpResponse.json({
+          data: meWithReport('accepted', {
+            result: 'diterima', level: 'Canopus 3', program: 'Reguler Weekend',
+            first_session: { date: '2026-12-24', start: '16:00:00', end: '18:00:00', venue: 'Lucky Square Lt. 5' },
+            coach_name: 'Rina Pratama', scores: [], note: null, reason: null, advice: null,
+          }),
+          message: 'OK',
+        }),
+      ),
+    )
+    renderAt('/daftar')
+    expect(await screen.findByText('Diterima · level awal Canopus 3')).toBeInTheDocument()
+    expect(screen.getByText('Selamat, Kirana diterima di Allstar. Datang di latihan pertama sesuai jadwal di bawah.')).toBeInTheDocument()
+    expect(screen.queryByText(/Admin akan mengabari lewat email/)).not.toBeInTheDocument()
+  })
+
+  it('ditolak via Tahap B: headline "Perlu dibicarakan", body soal telepon (bukan "akan menghubungi untuk menjelaskan" lama)', async () => {
+    server.use(
+      http.get(`${BASE}/registration/me`, () =>
+        HttpResponse.json({
+          data: meWithReport('declined', {
+            result: 'ditolak', level: null, program: null, first_session: null, coach_name: null,
+            scores: [], note: null, reason: 'Usia belum memenuhi', advice: 'Daftar lagi tahun depan.',
+          }),
+          message: 'OK',
+        }),
+      ),
+    )
+    renderAt('/daftar')
+    expect(await screen.findByText('Perlu dibicarakan')).toBeInTheDocument()
+    expect(screen.getByText('Admin akan menghubungi lewat telepon untuk menjelaskan dan memberi pilihan program lain.')).toBeInTheDocument()
+    expect(screen.getByText('Usia belum memenuhi')).toBeInTheDocument()
+  })
+
+  it('tolak Tahap A (tanpa report): teks lama tidak berubah', async () => {
+    server.use(
+      http.get(`${BASE}/registration/me`, () =>
+        HttpResponse.json({
+          data: {
+            kind: 'parent', name: 'Rina Dewi', email: 'rina@test.com', phone: '0812', relation: 'Ibu', email_verified: true,
+            athletes: [{
+              id: 'a1', name: 'Fajar Hidayat', birth_date: '2014-02-15', sex: 'L', experience: 'self_taught', previous_club: null, gear: 'complete',
+              health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
+              program_id: 'p1', is_self: false, age: 12, age_category: 'Pra-remaja', program_name: 'Fun Holiday', status: 'declined',
+              reg_no: 'REG-2611-0028', submitted_at: '2026-11-20T03:00:00Z', media_consent: false, trial: null,
+              decision: { reason: 'Tidak hadir sesi coba 2 kali', note: 'Silakan daftar lagi.' },
+              former_member: false, former_level_id: null, report: null,
+            }],
+          },
+          message: 'OK',
+        }),
+      ),
+    )
+    renderAt('/daftar')
+    expect(await screen.findByText('Admin akan menghubungi untuk menjelaskan dan memberi pilihan lain.')).toBeInTheDocument()
+    expect(screen.queryByText('Perlu dibicarakan')).not.toBeInTheDocument()
+  })
+})

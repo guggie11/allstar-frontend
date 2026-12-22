@@ -2,7 +2,7 @@
 // mudah diuji tanpa render. Nama hari/bulan & format tanggal mengikuti pola
 // src/pages/studio/model.ts.
 
-import type { FirstSession, LevelRef, RegistrationDetail, RegistrationListItem, Stage, StageFilter } from './types'
+import type { FirstSession, LevelRef, PlacementOption, RegistrationDetail, RegistrationListItem, Stage, StageFilter } from './types'
 
 const MONTHS = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -76,6 +76,14 @@ export function formatFirstSession(fs: FirstSession | null): string {
   return fs.venue ? `${base} · ${fs.venue}` : base
 }
 
+/** Preview jadwal kelas & latihan pertama untuk level TERTENTU, live
+ * mengikuti radiogroup "Level awal" di step 4 (desain §schedOf/firstOf) —
+ * sebelum keputusan disimpan. `null`/tidak ketemu → fallback di pemanggil. */
+export function optionFor(options: PlacementOption[], levelId: string | null): PlacementOption | null {
+  if (!levelId) return null
+  return options.find((o) => o.level_id === levelId) ?? null
+}
+
 export const STAGE_PILL: Record<Stage, [string, string, string]> = {
   baru: ['Perlu dijadwalkan', '#fdf3e2', '#7a5a12'],
   jadwal: ['Sesi coba terjadwal', '#eaf1f7', '#2f5370'],
@@ -84,13 +92,27 @@ export const STAGE_PILL: Record<Stage, [string, string, string]> = {
   selesai: ['Ditolak', '#efefef', '#4a4c4e'],
 }
 
-/** Pil daftar/detail untuk tahap 'selesai': diterima tampil hijau + level. */
-export function pillOf(item: Pick<RegistrationListItem, 'stage' | 'status'> & { placement?: { level: LevelRef | null } | null }): [string, string, string] {
-  if (item.stage === 'selesai' && item.status === 'accepted') {
-    const levelName = item.placement?.level?.name
-    return [`Diterima${levelName ? ` · ${levelName}` : ''}`, '#e8f4ed', '#1f6b47']
-  }
-  return STAGE_PILL[item.stage]
+/** Pil daftar/detail untuk tahap 'selesai'. Ikuti `placement.decision` bila
+ * tersedia (detail) — INI yang benar, bukan `status`, karena `status` baru
+ * berubah ('accepted'/'declined') saat laporan DIPUBLIKASIKAN, sedangkan
+ * keputusan sudah tersimpan lebih dulu (stage sudah 'selesai', status masih
+ * 'trial'). Di daftar (list, tanpa `placement`) tebak dari `status` +
+ * `decision_reason` (tolak Tahap B selalu mengisi alasan; terima selalu
+ * mengosongkannya) — Tahap-A reject selalu `status==='declined'` langsung,
+ * jadi tetap jatuh ke "Ditolak". */
+export function pillOf(item: {
+  stage: Stage
+  status: string
+  decision_reason?: string | null
+  placement?: { decision: 'terima' | 'tolak' | null; level?: LevelRef | null } | null
+}): [string, string, string] {
+  if (item.stage !== 'selesai') return STAGE_PILL[item.stage]
+  const decidedTerima = item.placement
+    ? item.placement.decision === 'terima'
+    : item.status === 'accepted' || (item.status === 'trial' && !item.decision_reason)
+  if (!decidedTerima) return ['Ditolak', '#efefef', '#4a4c4e']
+  const levelName = item.placement?.decision === 'terima' ? item.placement.level?.name : undefined
+  return [`Diterima${levelName ? ` · ${levelName}` : ''}`, '#e8f4ed', '#1f6b47']
 }
 
 export const STAGE_ORDER: Stage[] = ['baru', 'jadwal', 'asesmen', 'keputusan', 'selesai']
@@ -138,16 +160,20 @@ export const TABS: Array<[StageFilter, string]> = [
   ['selesai', 'Selesai'],
 ]
 
-/** Teks & warna "Menunggu N hari" (merah bila ≥7); selesai → status laporan.
- * "Sudah terkirim" mencakup DUA jalur: (1) `report_published_at` terisi
+/** Sudah terkirim ke orang tua? DUA jalur: (1) `report_published_at` terisi
  * (alur Tahap B publish_report), atau (2) status sudah 'declined' tanpa itu
  * — itu tolak Tahap-A (`reject_registration`) yang TIDAK pernah melalui
  * publish, jadi `report_published_at` backend akan selalu null untuknya. */
+export function reportSent(item: { status: string; report_published_at?: string | null }): boolean {
+  return Boolean(item.report_published_at) || item.status === 'declined'
+}
+
+/** Teks & warna "Menunggu N hari" (merah bila ≥7); selesai → status laporan. */
 export function waitLabel(
   item: Pick<RegistrationListItem, 'stage' | 'waiting_days' | 'status'> & { report_published_at?: string | null },
 ): { text: string; color: string } {
   if (item.stage === 'selesai') {
-    const published = Boolean(item.report_published_at) || item.status === 'declined'
+    const published = reportSent(item)
     return published ? { text: 'Laporan terkirim', color: '#6c6e70' } : { text: 'Laporan belum dikirim', color: '#96731a' }
   }
   const red = item.waiting_days >= 7

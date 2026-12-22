@@ -43,7 +43,9 @@ import {
   levelChangeOf,
   maxDateISOWIB,
   metaLine,
+  optionFor,
   pillOf,
+  reportSent,
   scoreBarsOf,
   slotTitle,
   stepState,
@@ -105,6 +107,13 @@ export function PendaftaranPage() {
   const list = listQuery.data?.items ?? []
   const counts = listQuery.data?.counts
 
+  // KPI '05 Selesai' butuh berapa yang laporannya BELUM dikirim (desain
+  // §pillOf/kpis) — ini perlu item per-item (report_published_at/status),
+  // bukan hanya total dari `counts`. Ambil daftar 'selesai' terpisah dari
+  // tab aktif supaya kartu selalu akurat walau admin sedang di tab lain.
+  const selesaiQuery = useRegistrationList('selesai', '')
+  const selesaiBelumTerkirim = (selesaiQuery.data?.items ?? []).filter((a) => a.stage === 'selesai' && !reportSent(a)).length
+
   useEffect(() => {
     if (!selectedId && !autoSelected && listQuery.data?.items.length) {
       setParams((p) => {
@@ -129,11 +138,11 @@ export function PendaftaranPage() {
   const detail = detailQuery.data
 
   const kpis: Array<{ n: string; stage: StageFilter; label: string; count: number; note: string; noteDanger: boolean }> = [
-    { n: '01', stage: 'baru', label: 'Perlu dijadwalkan', count: counts?.baru ?? 0, note: `${counts?.baru_menunggu_2_hari ?? 0} menunggu ≥ 2 hari`, noteDanger: (counts?.baru_menunggu_2_hari ?? 0) > 0 },
-    { n: '02', stage: 'jadwal', label: 'Sesi coba', count: counts?.jadwal ?? 0, note: 'terjadwal', noteDanger: false },
-    { n: '03', stage: 'asesmen', label: 'Asesmen', count: counts?.asesmen ?? 0, note: 'diisi coach', noteDanger: false },
-    { n: '04', stage: 'keputusan', label: 'Keputusan', count: counts?.keputusan ?? 0, note: 'oleh Head Coach', noteDanger: false },
-    { n: '05', stage: 'selesai', label: 'Selesai', count: counts?.selesai ?? 0, note: 'ditolak', noteDanger: false },
+    { n: '01', stage: 'baru', label: 'Perlu dijadwalkan', count: counts?.baru ?? 0, note: `${counts?.baru_menunggu_2_hari ?? 0} menunggu ≥ 2 hari`, noteDanger: false },
+    { n: '02', stage: 'jadwal', label: 'Sesi coba terjadwal', count: counts?.jadwal ?? 0, note: 'terjadwal', noteDanger: false },
+    { n: '03', stage: 'asesmen', label: 'Menunggu asesmen', count: counts?.asesmen ?? 0, note: 'diisi coach', noteDanger: false },
+    { n: '04', stage: 'keputusan', label: 'Siap diputuskan', count: counts?.keputusan ?? 0, note: 'oleh Head Coach', noteDanger: false },
+    { n: '05', stage: 'selesai', label: 'Selesai', count: counts?.selesai ?? 0, note: `${selesaiBelumTerkirim} laporan belum dikirim`, noteDanger: selesaiBelumTerkirim > 0 },
   ]
 
   return (
@@ -1252,9 +1261,9 @@ function KeputusanStage({ detail, onFlash }: { detail: RegistrationDetail; onFla
         {change && <span style={{ fontSize: 12, color: '#6c6e70' }}>{levelChangeLabel(change)}</span>}
         <dl className="pa-kv">
           <dt>Program</dt><dd>{detail.program.name}</dd>
-          <dt>Jadwal kelas</dt><dd>{detail.placement?.class_schedule ?? 'Ditentukan setelah keputusan disimpan'}</dd>
+          <dt>Jadwal kelas</dt><dd>{optionFor(detail.placement?.options ?? [], levelId)?.class_schedule ?? 'Ditentukan setelah keputusan disimpan'}</dd>
           <dt>Latihan pertama</dt><dd style={{ fontWeight: 600 }}>
-            {formatFirstSession(detail.placement?.first_session ?? null)}
+            {formatFirstSession(optionFor(detail.placement?.options ?? [], levelId)?.first_session ?? null)}
           </dd>
         </dl>
         <div role="radiogroup" aria-label="Keputusan" style={{ display: 'flex', gap: 6 }}>

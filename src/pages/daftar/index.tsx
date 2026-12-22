@@ -1513,6 +1513,29 @@ const STATUS_BODY: Record<string, string> = {
   declined: 'Admin akan menghubungi untuk menjelaskan dan memberi pilihan lain.',
 }
 
+/** Headline + body kotak status (board 2.2). Hanya Tahap B yang PUBLISH
+ * laporan ke `a.report` (lihat `parent_report_out()` backend —
+ * `report_published_at` TIDAK PERNAH diisi oleh tolak Tahap A), jadi
+ * `a.report` yang menentukan apakah kita pakai teks desain Tahap B
+ * ("Diterima · level awal …" / "Perlu dibicarakan") atau teks lama
+ * (pending/trial/active/Tahap-A declined) yang tidak berubah. */
+function statusHeadlineBody(a: AthleteOut): { headline: string | null; body: string } {
+  if (a.report) {
+    const nm = a.name.split(' ')[0]
+    if (a.report.result === 'diterima') {
+      return {
+        headline: `Diterima · level awal ${a.report.level ?? '—'}`,
+        body: `Selamat, ${nm} diterima di Allstar. Datang di latihan pertama sesuai jadwal di bawah.`,
+      }
+    }
+    return {
+      headline: 'Perlu dibicarakan',
+      body: 'Admin akan menghubungi lewat telepon untuk menjelaskan dan memberi pilihan program lain.',
+    }
+  }
+  return { headline: null, body: STATUS_BODY[a.status] ?? STATUS_BODY.pending }
+}
+
 function StatusStep({ me, kind, onAddKid }: { me: NonNullable<ReturnType<typeof useRegistrationMe>['data']>; kind: Kind; onAddKid: () => void }) {
   const sentAthletes = me.athletes.filter((a) => a.status !== 'draft')
   const draftAthletes = me.athletes.filter((a) => a.status === 'draft')
@@ -1541,6 +1564,7 @@ function StatusStep({ me, kind, onAddKid }: { me: NonNullable<ReturnType<typeof 
         const pill = STATUS_PILL[a.status] ?? STATUS_PILL.pending
         const rank = STATUS_RANK[a.status] ?? 1
         const labels = ['Terkirim', 'Sesi coba', 'Diterima', 'Mulai latihan']
+        const { headline, body } = statusHeadlineBody(a)
         return (
           <section key={a.id} className="rg-card" style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 20 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
@@ -1560,8 +1584,9 @@ function StatusStep({ me, kind, onAddKid }: { me: NonNullable<ReturnType<typeof 
                 </li>
               ))}
             </ol>
-            <div style={{ background: '#f4f4f4', borderRadius: 14, padding: '14px 16px', fontSize: 14, lineHeight: 1.5, color: '#4a4c4e' }}>
-              {STATUS_BODY[a.status] ?? STATUS_BODY.pending}
+            <div style={{ background: '#f4f4f4', borderRadius: 14, padding: '14px 16px', fontSize: 14, lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {headline && <span style={{ fontWeight: 600, color: '#1b1c1e' }}>{headline}</span>}
+              <span style={{ color: '#4a4c4e' }}>{body}</span>
             </div>
             {a.status === 'trial' && a.trial && (
               <div style={{ background: '#eaf1f7', borderRadius: 14, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>

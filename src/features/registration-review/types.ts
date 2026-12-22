@@ -169,6 +169,15 @@ export interface FirstSession {
   venue: string | null
 }
 
+/** Preview jadwal per level (board 5.2 step 4, sebelum keputusan disimpan)
+ * — satu per level kelas aktif. Dipakai live mengikuti radiogroup "Level
+ * awal" (desain schedOf/firstOf). */
+export interface PlacementOption {
+  level_id: string
+  class_schedule: string | null
+  first_session: FirstSession | null
+}
+
 export interface PlacementDetail {
   decision: 'terima' | 'tolak' | null
   level: LevelRef | null
@@ -179,6 +188,7 @@ export interface PlacementDetail {
   report_published_at: string | null
   report_called: boolean
   level_change: LevelChange
+  options: PlacementOption[]
 }
 
 /** POST .../{id}/decision body. */
