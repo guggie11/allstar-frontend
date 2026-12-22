@@ -55,7 +55,7 @@ describe('Izin halaman /pendaftaran', () => {
     granted.clear()
     granted.add('registration.review')
     server.use(
-      http.get(`${BASE}/`, () => HttpResponse.json({ data: { items: [], counts: { semua: 0, baru: 0, jadwal: 0, asesmen: 0, selesai: 0, baru_menunggu_2_hari: 0 }, total: 0, page: 1, per_page: 50 }, message: 'OK' })),
+      http.get(`${BASE}/`, () => HttpResponse.json({ data: { items: [], counts: { semua: 0, baru: 0, jadwal: 0, asesmen: 0, keputusan: 0, selesai: 0, baru_menunggu_2_hari: 0 }, total: 0, page: 1, per_page: 50 }, message: 'OK' })),
     )
     renderAt('/pendaftaran')
     expect(await screen.findByText('Proses pendaftaran')).toBeInTheDocument()

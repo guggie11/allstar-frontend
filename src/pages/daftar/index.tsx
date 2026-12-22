@@ -12,6 +12,7 @@ import {
   useDeleteAthlete,
   useGoogleSignupDetails,
   usePrograms,
+  useRegistrationLevels,
   useRegistrationMe,
   useResendRegistrationVerification,
   useSubmitRegistration,
@@ -20,7 +21,7 @@ import {
 import { clearDraft, loadDraft, saveDraft } from '@/features/registration/draft'
 import { ageCategory, ageOf, focusFirstError, initials, isEmail, isPhone, passwordError } from '@/features/registration/validation'
 import type { AthleteOut, Experience, Gear, Relation } from '@/features/registration/types'
-import { dateLong, timeRange } from '@/features/registration-review/model'
+import { dateLong, formatFirstSession, timeRange } from '@/features/registration-review/model'
 import { useSendInvitation } from '@/features/family/queries'
 import './daftar.css'
 
@@ -55,6 +56,9 @@ interface AthleteDraftForm {
   ecName: string
   ecWa: string
   program: string
+  /** Kontrak §Daftar: "Sudah member ALLSTAR" + "Level terakhir". */
+  formerMember: boolean
+  formerLevelId: string
 }
 
 function blankKid(): AthleteDraftForm {
@@ -73,6 +77,8 @@ function blankKid(): AthleteDraftForm {
     ecName: '',
     ecWa: '',
     program: '',
+    formerMember: false,
+    formerLevelId: '',
   }
 }
 
@@ -92,6 +98,8 @@ function fromServer(a: AthleteOut): AthleteDraftForm {
     ecName: a.emergency_name ?? '',
     ecWa: a.emergency_phone ?? '',
     program: a.program_id,
+    formerMember: a.former_member,
+    formerLevelId: a.former_level_id ?? '',
   }
 }
 
@@ -283,6 +291,7 @@ export function DaftarPage() {
   const kidDobRef = useRef<HTMLInputElement>(null)
   const kidSexRef = useRef<HTMLSelectElement>(null)
   const kidClubRef = useRef<HTMLInputElement>(null)
+  const kidFormerLevelRef = useRef<HTMLSelectElement>(null)
   const kidEcNameRef = useRef<HTMLInputElement>(null)
   const kidEcWaRef = useRef<HTMLInputElement>(null)
   const kidProgramRef = useRef<HTMLDivElement>(null)
@@ -298,6 +307,7 @@ export function DaftarPage() {
 
   const meQuery = useRegistrationMe(isAuthenticated)
   const programsQuery = usePrograms()
+  const levelsQuery = useRegistrationLevels()
   const googleQuery = useGoogleSignupDetails(via === 'google' && !isAuthenticated)
 
   const createAccount = useCreateAccount()
@@ -445,6 +455,7 @@ export function DaftarPage() {
               : ''
   const sexErr = !c.sex ? 'Pilih jenis kelamin.' : ''
   const clubErr = c.exp === 'club' && !c.club.trim() ? 'Sebutkan nama klubnya.' : ''
+  const formerLevelErr = c.formerMember && !c.formerLevelId ? 'Pilih level terakhir.' : ''
   const ecNeeded = kind === 'self' || !c.ecSame
   const ecNameErr = ecNeeded && c.ecName.trim().length < 3 ? 'Isi nama kontak darurat.' : ''
   const ecWaErr = ecNeeded && !isPhone(c.ecWa) ? 'Nomor diawali 08, 10–13 angka.' : ''
@@ -453,13 +464,14 @@ export function DaftarPage() {
 
   async function saveKid(e: React.FormEvent) {
     e.preventDefault()
-    if (kidNameErr || dobErr || sexErr || clubErr || ecNameErr || ecWaErr || programErr) {
+    if (kidNameErr || dobErr || sexErr || clubErr || formerLevelErr || ecNameErr || ecWaErr || programErr) {
       setTried(true)
       focusFirstError([
         { err: kidNameErr, ref: kidNameRef },
         { err: dobErr, ref: kidDobRef },
         { err: sexErr, ref: kidSexRef },
         { err: clubErr, ref: kidClubRef },
+        { err: formerLevelErr, ref: kidFormerLevelRef },
         { err: ecNameErr, ref: kidEcNameRef },
         { err: ecWaErr, ref: kidEcWaRef },
         { err: programErr, ref: kidProgramRef },
@@ -481,6 +493,8 @@ export function DaftarPage() {
       emergency_name: ecNeeded ? c.ecName.trim() : null,
       emergency_phone: ecNeeded ? c.ecWa.trim() : null,
       program_id: c.program,
+      former_member: c.formerMember,
+      former_level_id: c.formerMember ? c.formerLevelId : null,
     }
     try {
       if (c.id) {
@@ -972,6 +986,39 @@ export function DaftarPage() {
                           <span id="daftar-anak-klub-error" className="rg-err" aria-live="polite">{kidTried ? clubErr : ''}</span>
                         </label>
                       )}
+                      <div style={{ borderTop: '1px solid #e2e3e3', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, cursor: 'pointer', minHeight: 32 }}>
+                          <input
+                            type="checkbox"
+                            checked={cur.formerMember}
+                            onChange={() => setCur({ ...c, formerMember: !c.formerMember, formerLevelId: c.formerMember ? '' : c.formerLevelId })}
+                            style={{ width: 18, height: 18, accentColor: '#1b1c1e' }}
+                          />
+                          Sudah member ALLSTAR
+                        </label>
+                        {cur.formerMember && (
+                          <label className="rg-lbl" htmlFor="daftar-anak-former-level">
+                            Level terakhir
+                            <select
+                              id="daftar-anak-former-level"
+                              ref={kidFormerLevelRef}
+                              className="rg-fld"
+                              value={cur.formerLevelId}
+                              onChange={(e) => setCur({ ...c, formerLevelId: e.target.value })}
+                              aria-invalid={kidTried && !!formerLevelErr}
+                              aria-describedby={kidTried && formerLevelErr ? 'daftar-anak-former-level-error' : undefined}
+                              style={{ borderColor: kidTried && formerLevelErr ? '#c0402a' : '#dcdddd' }}
+                            >
+                              <option value="">Pilih level</option>
+                              {(levelsQuery.data ?? []).map((l) => (
+                                <option key={l.id} value={l.id}>{l.name}</option>
+                              ))}
+                            </select>
+                            <span className="rg-hint">Coach tetap menilai ulang di sesi coba.</span>
+                            <span id="daftar-anak-former-level-error" className="rg-err" aria-live="polite">{kidTried ? formerLevelErr : ''}</span>
+                          </label>
+                        )}
+                      </div>
                     </section>
 
                     <section className="rg-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1405,7 +1452,7 @@ function RingkasStep({
                 <span><span className="rg-hint" style={{ display: 'block' }}>Perlengkapan</span>{gearLabel(a.gear)}</span>
                 <span><span className="rg-hint" style={{ display: 'block' }}>Kesehatan</span>{[a.health_condition, a.allergy && `Alergi ${a.allergy.toLowerCase()}`, a.injury && `Cedera: ${a.injury}`].filter(Boolean).join(' · ') || 'Tidak ada catatan'}</span>
                 <span><span className="rg-hint" style={{ display: 'block' }}>Kontak darurat</span>{a.emergency_same_as_account ? `${me.name} · ${me.phone}` : `${a.emergency_name} · ${a.emergency_phone}`}</span>
-                <span><span className="rg-hint" style={{ display: 'block' }}>Level</span>Ditentukan coach setelah sesi coba</span>
+                <span><span className="rg-hint" style={{ display: 'block' }}>Level</span>{a.former_member ? `Member lama · level terakhir ${a.former_level?.name ?? '—'}` : 'Ditentukan coach setelah sesi coba'}</span>
               </div>
             </section>
           ))}
@@ -1466,6 +1513,29 @@ const STATUS_BODY: Record<string, string> = {
   declined: 'Admin akan menghubungi untuk menjelaskan dan memberi pilihan lain.',
 }
 
+/** Headline + body kotak status (board 2.2). Hanya Tahap B yang PUBLISH
+ * laporan ke `a.report` (lihat `parent_report_out()` backend —
+ * `report_published_at` TIDAK PERNAH diisi oleh tolak Tahap A), jadi
+ * `a.report` yang menentukan apakah kita pakai teks desain Tahap B
+ * ("Diterima · level awal …" / "Perlu dibicarakan") atau teks lama
+ * (pending/trial/active/Tahap-A declined) yang tidak berubah. */
+function statusHeadlineBody(a: AthleteOut): { headline: string | null; body: string } {
+  if (a.report) {
+    const nm = a.name.split(' ')[0]
+    if (a.report.result === 'diterima') {
+      return {
+        headline: `Diterima · level awal ${a.report.level ?? '—'}`,
+        body: `Selamat, ${nm} diterima di Allstar. Datang di latihan pertama sesuai jadwal di bawah.`,
+      }
+    }
+    return {
+      headline: 'Perlu dibicarakan',
+      body: 'Admin akan menghubungi lewat telepon untuk menjelaskan dan memberi pilihan program lain.',
+    }
+  }
+  return { headline: null, body: STATUS_BODY[a.status] ?? STATUS_BODY.pending }
+}
+
 function StatusStep({ me, kind, onAddKid }: { me: NonNullable<ReturnType<typeof useRegistrationMe>['data']>; kind: Kind; onAddKid: () => void }) {
   const sentAthletes = me.athletes.filter((a) => a.status !== 'draft')
   const draftAthletes = me.athletes.filter((a) => a.status === 'draft')
@@ -1494,6 +1564,7 @@ function StatusStep({ me, kind, onAddKid }: { me: NonNullable<ReturnType<typeof 
         const pill = STATUS_PILL[a.status] ?? STATUS_PILL.pending
         const rank = STATUS_RANK[a.status] ?? 1
         const labels = ['Terkirim', 'Sesi coba', 'Diterima', 'Mulai latihan']
+        const { headline, body } = statusHeadlineBody(a)
         return (
           <section key={a.id} className="rg-card" style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 20 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
@@ -1513,25 +1584,40 @@ function StatusStep({ me, kind, onAddKid }: { me: NonNullable<ReturnType<typeof 
                 </li>
               ))}
             </ol>
-            <div style={{ background: '#f4f4f4', borderRadius: 14, padding: '14px 16px', fontSize: 14, lineHeight: 1.5, color: '#4a4c4e' }}>
-              {STATUS_BODY[a.status] ?? STATUS_BODY.pending}
+            <div style={{ background: '#f4f4f4', borderRadius: 14, padding: '14px 16px', fontSize: 14, lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {headline && <span style={{ fontWeight: 600, color: '#1b1c1e' }}>{headline}</span>}
+              <span style={{ color: '#4a4c4e' }}>{body}</span>
             </div>
             {a.status === 'trial' && a.trial && (
               <div style={{ background: '#eaf1f7', borderRadius: 14, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: '#2f5370' }}>Sesi coba</span>
                 <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 16px', margin: 0, fontSize: 13 }}>
                   <dt style={{ color: '#4a4c4e' }}>Waktu</dt><dd style={{ margin: 0 }}>{dateLong(a.trial.date)} · {timeRange(a.trial.start, a.trial.end)}</dd>
-                  <dt style={{ color: '#4a4c4e' }}>Tempat</dt><dd style={{ margin: 0 }}>{a.trial.venue}</dd>
-                  <dt style={{ color: '#4a4c4e' }}>Coach</dt><dd style={{ margin: 0 }}>{a.trial.coach_name}</dd>
+                  <dt style={{ color: '#4a4c4e' }}>Tempat</dt><dd style={{ margin: 0 }}>{a.trial.venue ?? 'Diinfokan admin'}</dd>
                   <dt style={{ color: '#4a4c4e' }}>Perlengkapan</dt><dd style={{ margin: 0 }}>Sepatu inline skate, helm, pelindung lutut, siku, dan pergelangan tangan</dd>
                 </dl>
               </div>
             )}
-            {a.status === 'declined' && a.decision && (
+            {a.status === 'accepted' && a.report && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
+                <dl style={{ flex: '1 1 280px', margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 14px', fontSize: 13 }}>
+                  <dt style={{ color: '#6c6e70' }}>Level awal</dt><dd style={{ margin: 0, fontWeight: 600 }}>{a.report.level ?? '—'}</dd>
+                  <dt style={{ color: '#6c6e70' }}>Program</dt><dd style={{ margin: 0 }}>{a.report.program ?? a.program_name}</dd>
+                  <dt style={{ color: '#6c6e70' }}>Latihan pertama</dt><dd style={{ margin: 0 }}>{formatFirstSession(a.report.first_session)}</dd>
+                  <dt style={{ color: '#6c6e70' }}>Yang dibawa</dt><dd style={{ margin: 0 }}>Sepatu inline skate, helm, pelindung lutut, siku, dan pergelangan tangan</dd>
+                  <dt style={{ color: '#6c6e70' }}>Iuran bulanan</dt><dd style={{ margin: 0 }}>Mulai berlaku di bulan pertama latihan. Status iuran bisa dilihat di akun setelah latihan dimulai.</dd>
+                </dl>
+                <div style={{ flex: '1 1 220px', display: 'flex', flexDirection: 'column', gap: 8, background: '#ffffff', borderRadius: 12, padding: 14 }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: '#1f7d52' }}>Tanpa biaya pendaftaran</span>
+                  <span style={{ fontSize: 13, color: '#4a4c4e', lineHeight: 1.5 }}>Tidak ada yang perlu dibayar sekarang. Cukup datang di latihan pertama sesuai jadwal.</span>
+                </div>
+              </div>
+            )}
+            {a.status === 'declined' && (a.report ?? a.decision) && (
               <div style={{ background: '#fdf6f4', borderRadius: 14, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: '#a2321d' }}>Ditolak</span>
-                <span style={{ fontSize: 13 }}><b>Alasan:</b> {a.decision.reason}</span>
-                {a.decision.note && <span style={{ fontSize: 13 }}><b>Saran:</b> {a.decision.note}</span>}
+                <span style={{ fontSize: 13 }}><b>Alasan:</b> {a.report?.reason ?? a.decision?.reason}</span>
+                {(a.report?.advice ?? a.decision?.note) && <span style={{ fontSize: 13 }}><b>Saran:</b> {a.report?.advice ?? a.decision?.note}</span>}
               </div>
             )}
           </section>

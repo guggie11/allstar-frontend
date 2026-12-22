@@ -38,7 +38,7 @@ describe('Status pendaftaran orang tua — trial & decision (kontrak /registrati
               health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
               program_id: 'p1', is_self: false, age: 8, age_category: 'Anak', program_name: 'Reguler Weekend', status: 'trial',
               reg_no: 'REG-2612-0051', submitted_at: '2026-12-10T03:00:00Z', media_consent: false,
-              trial: { date: '2026-12-26', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach_name: 'Dani' },
+              trial: { date: '2026-12-26', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' },
               decision: null,
             }],
           },
@@ -84,7 +84,7 @@ describe('Status pendaftaran orang tua — trial & decision (kontrak /registrati
               health_condition: null, allergy: null, injury: null, emergency_same_as_account: true, emergency_name: null, emergency_phone: null,
               program_id: 'p1', is_self: false, age: 8, age_category: 'Anak', program_name: 'Reguler Weekend', status: 'trial',
               reg_no: 'REG-2612-0051', submitted_at: '2026-12-10T03:00:00Z', media_consent: false,
-              trial: { date: '2026-12-26', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5', coach_name: 'Dani' },
+              trial: { date: '2026-12-26', start: '10:00:00', end: '12:00:00', venue: 'Lucky Square Lt. 5' },
               decision: null,
             }],
           },
@@ -94,7 +94,6 @@ describe('Status pendaftaran orang tua — trial & decision (kontrak /registrati
     )
     renderAt('/daftar')
     expect(await screen.findByText('Lucky Square Lt. 5')).toBeInTheDocument()
-    expect(screen.getByText('Dani')).toBeInTheDocument()
     expect(screen.getAllByText(/Sesi coba/).length).toBeGreaterThan(0)
   })
 

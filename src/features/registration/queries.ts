@@ -9,6 +9,7 @@ import type {
   AthletePayload,
   GoogleAccountCreatePayload,
   GoogleSignupDetails,
+  LevelOption,
   ProgramOption,
   RegistrationOut,
   SubmitPayload,
@@ -30,6 +31,18 @@ export function usePrograms() {
     queryKey: ['registration', 'programs'],
     queryFn: async () => {
       const res = await apiClient.get<ApiSuccess<ProgramOption[]>>('/registration/programs')
+      return res.data.data
+    },
+  })
+}
+
+// GET /registration/levels — public, level kelas aktif untuk select "Level
+// terakhir" (member lama, kontrak §Daftar).
+export function useRegistrationLevels() {
+  return useQuery({
+    queryKey: ['registration', 'levels'],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiSuccess<LevelOption[]>>('/registration/levels')
       return res.data.data
     },
   })

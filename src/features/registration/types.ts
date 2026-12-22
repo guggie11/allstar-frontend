@@ -1,5 +1,6 @@
 // Types for /api/v1/registration (design v4 papan 09). Mirrors
 // allstar-backend/src/app/schemas/registration.py field-for-field.
+import type { FirstSession } from '@/features/registration-review/types'
 
 export type RegKind = 'parent' | 'self'
 export type Relation = 'Ayah' | 'Ibu' | 'Wali'
@@ -49,6 +50,33 @@ export interface AthletePayload {
   emergency_name: string | null
   emergency_phone: string | null
   program_id: string
+  /** Kontrak Tahap B §Daftar: opsional, default false; `former_level_id`
+   * wajib bila true (422 bila diisi tapi former_member false — validator
+   * server membersihkannya). */
+  former_member: boolean
+  former_level_id: string | null
+}
+
+/** Level aktif untuk select "Level terakhir" — GET /registration/levels (publik). */
+export interface LevelOption {
+  id: string
+  name: string
+}
+
+/** Laporan hasil sesi coba di akun orang tua (board 2.2) — hanya terisi
+ * setelah admin publikasikan (`report_published_at`), tolak Tahap A
+ * termasuk (selalu "terpublikasi"). Bentuk persis `ParentReportOut` di
+ * backend (registration.py ~635) — `first_session` OBJEK, bukan string. */
+export interface AthleteReport {
+  result: 'diterima' | 'ditolak'
+  level: string | null
+  program: string | null
+  first_session: FirstSession | null
+  coach_name: string | null
+  scores: Array<{ name: string; tier_name: string; score: number }>
+  note: string | null
+  reason: string | null
+  advice: string | null
 }
 
 export interface AthleteOut extends AthletePayload {
@@ -61,10 +89,19 @@ export interface AthleteOut extends AthletePayload {
   reg_no: string | null
   submitted_at: string | null
   media_consent: boolean
-  /** Hanya terisi saat status trial (tahap jadwal/asesmen) — kontrak admin registrations §Akun orang tua. */
-  trial: { date: string; start: string; end: string; venue: string; coach_name: string } | null
-  /** Hanya terisi saat status declined. */
+  /** `ParentTrialOut` backend (registration.py) juga punya `coach_name`,
+   * tapi FE sengaja TIDAK memakainya di sini — kartu status Daftar tidak
+   * pernah menampilkan nama coach sebelum laporan dipublikasikan (lihat
+   * `statusHeadlineBody`/kartu "Sesi coba dijadwalkan"). Field ekstra di
+   * respons JSON diabaikan dengan aman oleh TS/axios, bukan bug. */
+  trial: { date: string; start: string; end: string; venue: string | null } | null
+  /** Hanya terisi saat status declined (Tahap A, sebelum Tahap B — pertahankan untuk kompatibilitas). */
   decision: { reason: string; note: string | null } | null
+  /** Hanya terisi setelah laporan dipublikasikan (board 2.2). */
+  report: AthleteReport | null
+  /** Nama level terakhir (member lama) — null bila `former_member` false
+   * atau levelnya sudah tidak aktif/dihapus. Dikirim backend sejak e9cb028. */
+  former_level: { id: string; name: string } | null
 }
 
 export interface RegistrationOut {

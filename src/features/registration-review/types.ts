@@ -2,11 +2,11 @@
 // papan 5.2). Mirrors allstar-backend/src/app/schemas/registration.py
 // (bagian admin) field-for-field — lihat pendaftaran-a-api.md.
 
-export type Stage = 'baru' | 'jadwal' | 'asesmen' | 'selesai'
-// 'keputusan' tidak pernah ada di kontrak (Tahap A tidak menghasilkan tahap
-// ini — lihat brief), tapi tab-nya tetap tampil seperti desain, selalu
-// kosong, tanpa pernah dikirim ke API sebagai `stage`.
-export type StageFilter = 'semua' | Stage | 'keputusan'
+// Tahap B (board 5.2 §3-5): 'keputusan' sekarang tahap nyata — asesmen
+// sudah ada, keputusan Head Coach belum disimpan. _STAGE_RANK BE: baru <
+// jadwal < asesmen < keputusan < selesai.
+export type Stage = 'baru' | 'jadwal' | 'asesmen' | 'keputusan' | 'selesai'
+export type StageFilter = 'semua' | Stage
 
 export interface ProgramRef {
   id: string
@@ -18,6 +18,8 @@ export interface TrialSummary {
   start: string
   end: string
   venue: string
+  /** Dikirim backend sejak commit 8a31125 (review follow-up item 5). */
+  contacted: boolean
 }
 
 export interface RegistrationListItem {
@@ -34,6 +36,12 @@ export interface RegistrationListItem {
   waiting_days: number
   trial: TrialSummary | null
   decision_reason: string | null
+  /** Badge "MEMBER LAMA" (kontrak §Owner decisions #3). */
+  former_member: boolean
+  /** null = belum dipublikasikan. Tahap-A reject (status langsung
+   * 'declined', tanpa alur publish) TIDAK pernah mengisi field ini — lihat
+   * `waitLabel()` untuk aturan "sudah terkirim" yang mencakup kasus itu. */
+  report_published_at: string | null
 }
 
 export interface RegistrationCounts {
@@ -41,6 +49,7 @@ export interface RegistrationCounts {
   baru: number
   jadwal: number
   asesmen: number
+  keputusan: number
   selesai: number
   baru_menunggu_2_hari: number
 }
@@ -94,6 +103,104 @@ export interface DecisionDetail {
   decided_by_name: string | null
 }
 
+// ---- Tahap B: asesmen, penempatan & keputusan, laporan ----------------
+
+export interface LevelRef {
+  id: string
+  name: string
+  order?: number
+}
+
+export interface MaterialDiscipline {
+  id: string
+  name: string
+}
+
+/** GET .../assessment-materials — kurikulum Teknik + Trik aktif saja. */
+export interface AssessmentMaterial {
+  id: string
+  name: string
+  hint: string | null
+  tier: { id: string; name: string; order: number }
+  subcategory: string
+  top: 'teknik' | 'trik'
+  disciplines: MaterialDiscipline[]
+}
+
+export interface AssessmentScoreInput {
+  material_id: string
+  score: number
+}
+
+/** PUT .../{id}/assessment body. */
+export interface AssessmentPayload {
+  scores: AssessmentScoreInput[]
+  gear_safe: boolean
+  note: string
+}
+
+export interface AssessmentScoreOut {
+  /** null bila material sudah dihapus setelahnya — nama/skor tetap tampil
+   * dari snapshot, hanya saja tak bisa dipakai untuk pre-fill ulang. */
+  material_id: string | null
+  name: string
+  tier_name: string
+  score: number
+}
+
+export interface AssessmentDetail {
+  /** null bila coach penilai sudah dihapus dari sistem. */
+  coach_name: string | null
+  gear_safe: boolean
+  note: string
+  /** null hanya secara teoretis (asesmen selalu dicap waktu saat disimpan),
+   * tetap dijaga nullable sesuai skema backend. */
+  assessed_at: string | null
+  /** Rata-rata keseluruhan, 1 desimal. */
+  avg: number | null
+  suggested_level: LevelRef | null
+  scores: AssessmentScoreOut[]
+}
+
+export type LevelChange = 'tetap' | 'naik' | 'turun' | null
+
+export interface FirstSession {
+  date: string
+  start: string
+  end: string
+  venue: string | null
+}
+
+/** Preview jadwal per level (board 5.2 step 4, sebelum keputusan disimpan)
+ * — satu per level kelas aktif. Dipakai live mengikuti radiogroup "Level
+ * awal" (desain schedOf/firstOf). */
+export interface PlacementOption {
+  level_id: string
+  class_schedule: string | null
+  first_session: FirstSession | null
+}
+
+export interface PlacementDetail {
+  decision: 'terima' | 'tolak' | null
+  level: LevelRef | null
+  reason: string | null
+  note: string | null
+  first_session: FirstSession | null
+  class_schedule: string | null
+  report_published_at: string | null
+  report_called: boolean
+  level_change: LevelChange
+  options: PlacementOption[]
+}
+
+/** POST .../{id}/decision body. */
+export interface DecisionPayload {
+  decision: 'terima' | 'tolak'
+  level_id?: string
+  reason?: RejectReason
+  note?: string | null
+}
+
 export interface RegistrationDetail {
   id: string
   reg_no: string
@@ -122,6 +229,10 @@ export interface RegistrationDetail {
   trial: TrialDetail | null
   decision: DecisionDetail | null
   family: FamilyAdminInfo
+  former_member: boolean
+  former_level: LevelRef | null
+  assessment: AssessmentDetail | null
+  placement: PlacementDetail | null
 }
 
 export interface FamilyAdminMember {

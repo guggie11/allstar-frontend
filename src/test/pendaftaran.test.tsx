@@ -17,12 +17,13 @@ interface Athlete {
   age_category: string
   program: { id: string; name: string }
   parent_name: string
-  stage: 'baru' | 'jadwal' | 'asesmen' | 'selesai'
+  stage: 'baru' | 'jadwal' | 'asesmen' | 'keputusan' | 'selesai'
   status: string
   submitted_at: string
   waiting_days: number
   trial: { date: string; start: string; end: string; venue: string } | null
   decision_reason: string | null
+  former_member: boolean
 }
 
 function athlete(partial: Partial<Athlete> & { id: string; name: string }): Athlete {
@@ -38,6 +39,7 @@ function athlete(partial: Partial<Athlete> & { id: string; name: string }): Athl
     waiting_days: 2,
     trial: null,
     decision_reason: null,
+    former_member: false,
     ...partial,
   }
 }
@@ -54,7 +56,6 @@ let rejectCalls: Array<{ id: string; body: unknown }> = []
 let capacityCalls: Array<unknown> = []
 let checkPutFails = false
 let capacityFailKey: string | null = null
-let listCallCount = 0
 
 let SLOTS: Array<{ key: string; program_slot_id: string | null; date: string; weekday: number; start: string; end: string; venue: string; level_name: string | null; capacity: number; booked: number; full: boolean; custom: boolean; trial_session_id: string | null }> = []
 const COACHES = [{ id: 'c1', name: 'Dani', specialization: 'Kelas Pemula', position: 'Coach' }]
@@ -114,7 +115,6 @@ beforeEach(() => {
   capacityCalls = []
   checkPutFails = false
   capacityFailKey = null
-  listCallCount = 0
   createSlotCalls = []
   deleteSlotCalls = []
   nextCreateFails = null
@@ -122,7 +122,6 @@ beforeEach(() => {
 
   server.use(
     http.get(`${BASE}/`, ({ request }) => {
-      listCallCount += 1
       const url = new URL(request.url)
       const stage = url.searchParams.get('stage') ?? 'semua'
       const q = (url.searchParams.get('q') ?? '').toLowerCase()
@@ -132,6 +131,7 @@ beforeEach(() => {
         baru: athletes.filter((a) => a.stage === 'baru').length,
         jadwal: athletes.filter((a) => a.stage === 'jadwal').length,
         asesmen: athletes.filter((a) => a.stage === 'asesmen').length,
+        keputusan: athletes.filter((a) => a.stage === 'keputusan').length,
         selesai: athletes.filter((a) => a.stage === 'selesai').length,
         baru_menunggu_2_hari: athletes.filter((a) => a.stage === 'baru' && a.waiting_days >= 2).length,
       }
@@ -214,6 +214,7 @@ beforeEach(() => {
           trial: trialById[a.id] ?? null,
           decision: decisionById[a.id] ?? null,
           family: familyById[a.id] ?? { members: [{ user_id: 'owner-' + a.id, name: a.parent_name, relation: 'Ibu', email: 'rina@test.com', is_owner: true }], invitation: null },
+          former_member: a.former_member, former_level: null, assessment: null, placement: null,
         },
         message: 'OK',
       })
@@ -280,23 +281,15 @@ describe('Halaman Proses pendaftaran — daftar, tab, cari', () => {
     expect(within(list).queryByText('Kirana Dewi')).not.toBeInTheDocument()
   })
 
-  it('tab Keputusan selalu kosong dan TIDAK memanggil API (enabled:false)', async () => {
+  it('tab Keputusan adalah tahap nyata (Tahap B): menyaring & memanggil API seperti tab lain', async () => {
     const user = userEvent.setup()
     renderPage()
     await screen.findByText('Kirana Dewi')
     const list = screen.getByLabelText('Daftar pendaftar')
-    // Pindah dulu ke tab lain (stage berbeda dari 'semua') supaya transisi
-    // berikutnya ke Keputusan benar-benar mengganti queryKey — kalau tidak,
-    // sabotase "enabled selalu true" tidak akan pernah ketahuan karena
-    // queryKey-nya kebetulan sama dengan saat mount.
     await user.click(within(list).getByRole('button', { name: /Perlu dijadwalkan 2/ }))
     await waitFor(() => expect(within(list).queryByText('Nadia Putri')).not.toBeInTheDocument())
-    const callsBeforeSwitch = listCallCount
     await user.click(within(list).getByRole('button', { name: /Keputusan/ }))
     expect(await screen.findByText('Tidak ada pendaftar di tahap ini.')).toBeInTheDocument()
-    // Beri waktu seandainya ada efek async yang masih mau memanggil API.
-    await new Promise((r) => setTimeout(r, 150))
-    expect(listCallCount).toBe(callsBeforeSwitch)
   })
 
   it('cari menyaring nama/REG (debounced)', async () => {

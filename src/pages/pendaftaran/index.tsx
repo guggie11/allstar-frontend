@@ -1,18 +1,24 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 import { Loader2, Plus, Search, Trash2 } from 'lucide-react'
 import type { ApiErrorBody } from '@/shared/api/types'
 import {
+  useAdminLevels,
+  useAssessmentMaterials,
   useCreateTrialSlot,
   useDeleteTrialSlot,
+  usePublishReport,
   useRecordAttendance,
   useRegistrationDetail,
   useRegistrationList,
   useRejectRegistration,
   useReviewCoaches,
   useRevokeFamilyMember,
+  useSaveAssessment,
+  useSaveDecision,
   useScheduleTrial,
+  useSetReportCalled,
   useTrialSlots,
   useUpdateCapacity,
   useUpdateChecks,
@@ -27,24 +33,32 @@ import {
   dateShort,
   experienceLabel,
   firstErrorKey,
+  fmtAvg,
+  formatFirstSession,
   gearLabel,
   healthSummary,
   hm,
   initials,
+  levelChangeLabel,
+  levelChangeOf,
   maxDateISOWIB,
   metaLine,
+  optionFor,
   pillOf,
+  reportSent,
+  scoreBarsOf,
   slotTitle,
   stepState,
+  suggestOf,
   timeRange,
   todayISOWIB,
   todayLabelWIB,
   validateSlotForm,
   waitLabel,
 } from '@/features/registration-review/model'
-import type { SlotFormValues } from '@/features/registration-review/model'
+import type { ScoredTrick, SlotFormValues } from '@/features/registration-review/model'
 import { REJECT_REASONS } from '@/features/registration-review/types'
-import type { RegistrationDetail, RejectReason, ReviewChecks, StageFilter, TrialSlot } from '@/features/registration-review/types'
+import type { AssessmentMaterial, LevelRef, RegistrationDetail, RejectReason, ReviewChecks, StageFilter, TrialSlot } from '@/features/registration-review/types'
 import './pendaftaran.css'
 
 function apiMessage(err: unknown, fallback: string): string {
@@ -53,6 +67,14 @@ function apiMessage(err: unknown, fallback: string): string {
     return body?.error?.message ?? fallback
   }
   return fallback
+}
+
+function apiCode(err: unknown): string | undefined {
+  if (axios.isAxiosError(err)) {
+    const body = err.response?.data as ApiErrorBody | undefined
+    return body?.error?.code
+  }
+  return undefined
 }
 
 function useDebounced(value: string, ms: number): string {
@@ -78,7 +100,7 @@ function useFocusOnChange<T extends HTMLElement>(value: string) {
   return ref
 }
 
-const STEP_LABELS = ['Cek data', 'Sesi coba', 'Asesmen', 'Keputusan', 'Laporan']
+const STEP_LABELS = ['Cek data', 'Sesi coba', 'Asesmen', 'Penempatan', 'Laporan']
 
 export function PendaftaranPage() {
   const [params, setParams] = useSearchParams()
@@ -89,16 +111,21 @@ export function PendaftaranPage() {
   const [flash, setFlash] = useState('')
   const [autoSelected, setAutoSelected] = useState(false)
 
-  // Tahap A tidak pernah menghasilkan tahap "keputusan" (lihat kontrak):
-  // tab itu selalu tampil kosong, dan query-nya dimatikan (enabled:false) —
-  // tidak ada permintaan sama sekali ke server saat tab ini aktif. Dipakai
-  // 'semua' + '' sebagai kunci query supaya tetap berbagi cache dengan
-  // tab "Semua" (dimuat saat halaman pertama kali dibuka) untuk angka KPI.
-  const apiStage: StageFilter = tab === 'keputusan' ? 'semua' : tab
-  const apiSearch = tab === 'keputusan' ? '' : search
-  const listQuery = useRegistrationList(apiStage, apiSearch, tab !== 'keputusan')
-  const list = tab === 'keputusan' ? [] : (listQuery.data?.items ?? [])
+  const listQuery = useRegistrationList(tab, search)
+  const list = listQuery.data?.items ?? []
   const counts = listQuery.data?.counts
+
+  // KPI '05 Selesai' butuh berapa yang laporannya BELUM dikirim (desain
+  // §pillOf/kpis) — ini perlu item per-item (report_published_at/status),
+  // bukan hanya total dari `counts`. Ambil daftar 'selesai' terpisah dari
+  // tab aktif supaya kartu selalu akurat walau admin sedang di tab lain.
+  const selesaiQuery = useRegistrationList('selesai', '')
+  const selesaiBelumTerkirim = (selesaiQuery.data?.items ?? []).filter((a) => a.stage === 'selesai' && !reportSent(a)).length
+  // Owner review item 5 (backend commit 8a31125): kartu '02' desain pakai
+  // "{n} belum dihubungi" (PendaftaranAdmin.dc.html kpis[1]), bukan teks
+  // statis — backend sekarang mengirim trial.contacted di list.
+  const jadwalQuery = useRegistrationList('jadwal', '')
+  const jadwalBelumDihubungi = (jadwalQuery.data?.items ?? []).filter((a) => a.stage === 'jadwal' && !a.trial?.contacted).length
 
   useEffect(() => {
     if (!selectedId && !autoSelected && listQuery.data?.items.length) {
@@ -124,11 +151,11 @@ export function PendaftaranPage() {
   const detail = detailQuery.data
 
   const kpis: Array<{ n: string; stage: StageFilter; label: string; count: number; note: string; noteDanger: boolean }> = [
-    { n: '01', stage: 'baru', label: 'Perlu dijadwalkan', count: counts?.baru ?? 0, note: `${counts?.baru_menunggu_2_hari ?? 0} menunggu ≥ 2 hari`, noteDanger: (counts?.baru_menunggu_2_hari ?? 0) > 0 },
-    { n: '02', stage: 'jadwal', label: 'Sesi coba', count: counts?.jadwal ?? 0, note: 'terjadwal', noteDanger: false },
-    { n: '03', stage: 'asesmen', label: 'Asesmen', count: counts?.asesmen ?? 0, note: 'diisi coach', noteDanger: false },
-    { n: '04', stage: 'keputusan', label: 'Keputusan', count: 0, note: 'oleh Head Coach', noteDanger: false },
-    { n: '05', stage: 'selesai', label: 'Selesai', count: counts?.selesai ?? 0, note: 'ditolak', noteDanger: false },
+    { n: '01', stage: 'baru', label: 'Perlu dijadwalkan', count: counts?.baru ?? 0, note: `${counts?.baru_menunggu_2_hari ?? 0} menunggu ≥ 2 hari`, noteDanger: false },
+    { n: '02', stage: 'jadwal', label: 'Sesi coba terjadwal', count: counts?.jadwal ?? 0, note: `${jadwalBelumDihubungi} belum dihubungi`, noteDanger: jadwalBelumDihubungi > 0 },
+    { n: '03', stage: 'asesmen', label: 'Menunggu asesmen', count: counts?.asesmen ?? 0, note: 'diisi coach', noteDanger: false },
+    { n: '04', stage: 'keputusan', label: 'Siap diputuskan', count: counts?.keputusan ?? 0, note: 'oleh Head Coach', noteDanger: false },
+    { n: '05', stage: 'selesai', label: 'Selesai', count: counts?.selesai ?? 0, note: `${selesaiBelumTerkirim} laporan belum dikirim`, noteDanger: selesaiBelumTerkirim > 0 },
   ]
 
   return (
@@ -171,7 +198,7 @@ export function PendaftaranPage() {
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {TABS.map(([k, label]) => {
               const on = tab === k
-              const count = k === 'semua' ? (counts?.semua ?? 0) : k === 'keputusan' ? 0 : (counts?.[k] ?? 0)
+              const count = k === 'semua' ? (counts?.semua ?? 0) : (counts?.[k] ?? 0)
               return (
                 <button
                   key={k}
@@ -223,6 +250,9 @@ export function PendaftaranPage() {
                   </span>
                   <span style={{ fontSize: 12, color: '#6c6e70' }}>{metaLine(a)}</span>
                   <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                    {a.former_member && (
+                      <span className="pa-mono" style={{ fontSize: 9.5, fontWeight: 600, padding: '3px 6px', borderRadius: 5, background: '#eef0f1', color: '#4a4c4e' }}>MEMBER LAMA</span>
+                    )}
                     <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 8px', borderRadius: 999, background: pill[1], color: pill[2] }}>{pill[0]}</span>
                     <span style={{ fontSize: 11, color: wait.color }}>{wait.text}</span>
                   </span>
@@ -270,6 +300,12 @@ function DetailPanel({
   const pill = pillOf(detail)
   const [rejectOpen, setRejectOpen] = useState(false)
   const flashRef = useFocusOnChange<HTMLDivElement>(flash)
+  // Review item 1: pesan server untuk 409 REGISTRATION_STAGE_INVALID/
+  // ALREADY_DECIDED harus tetap tampil walau tahap berpindah (mis. refetch
+  // membawa detail ke stage 'selesai' sehingga KeputusanStage lenyap) —
+  // disimpan di level DetailPanel (bukan state lokal child), role=alert.
+  const [flashErr, setFlashErr] = useState('')
+  const flashErrRef = useFocusOnChange<HTMLDivElement>(flashErr)
 
   return (
     <>
@@ -303,6 +339,9 @@ function DetailPanel({
       {flash && (
         <div ref={flashRef} tabIndex={-1} role="status" style={{ background: '#e8f4ed', color: '#1f6b47', borderRadius: 12, padding: '10px 14px', fontSize: 13 }}>{flash}</div>
       )}
+      {flashErr && (
+        <div ref={flashErrRef} tabIndex={-1} role="alert" style={{ background: '#fdece8', color: '#a2321d', borderRadius: 12, padding: '10px 14px', fontSize: 13 }}>{flashErr}</div>
+      )}
 
       {rejectOpen ? (
         <RejectPanel detail={detail} onClose={() => setRejectOpen(false)} onDone={(msg) => { setFlash(msg); setRejectOpen(false) }} />
@@ -310,8 +349,9 @@ function DetailPanel({
         <>
           {detail.stage === 'baru' && <BaruStage detail={detail} onFlash={setFlash} onReject={() => setRejectOpen(true)} />}
           {detail.stage === 'jadwal' && <JadwalStage detail={detail} onFlash={setFlash} onReject={() => setRejectOpen(true)} />}
-          {detail.stage === 'asesmen' && <AsesmenStage detail={detail} onReject={() => setRejectOpen(true)} />}
-          {detail.stage === 'selesai' && <SelesaiStage detail={detail} />}
+          {detail.stage === 'asesmen' && <AsesmenStage detail={detail} onFlash={setFlash} onReject={() => setRejectOpen(true)} />}
+          {detail.stage === 'keputusan' && <KeputusanStage detail={detail} onFlash={setFlash} onFlashErr={setFlashErr} />}
+          {detail.stage === 'selesai' && <SelesaiStage detail={detail} onFlash={setFlash} />}
         </>
       )}
       <AkunKeluarga detail={detail} />
@@ -918,50 +958,518 @@ function RescheduleButton({ detail, onFlash }: { detail: RegistrationDetail; onF
   )
 }
 
-function AsesmenStage({ detail, onReject }: { detail: RegistrationDetail; onReject: () => void }) {
-  const trial = detail.trial!
+const RATING_LEGEND = '1 belum bisa · 2 perlu dibantu · 3 bisa dengan arahan · 4 bisa sendiri · 5 mahir'
+
+function uniqueTiers(materials: AssessmentMaterial[]): LevelRef[] {
+  const seen = new Map<string, LevelRef>()
+  for (const m of materials) if (!seen.has(m.tier.id)) seen.set(m.tier.id, { id: m.tier.id, name: m.tier.name, order: m.tier.order })
+  return [...seen.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+}
+
+function uniqueDisciplines(materials: AssessmentMaterial[]): Array<{ id: string; name: string }> {
+  const seen = new Map<string, { id: string; name: string }>()
+  for (const m of materials) for (const d of m.disciplines) if (!seen.has(d.id)) seen.set(d.id, d)
+  return [...seen.values()]
+}
+
+/** radiogroup 1–5 dengan navigasi panah kiri/kanan (roving tabindex), 44px di pointer:coarse. */
+function ScoreRadioGroup({ label, value, onChange }: { label: string; value: number | undefined; onChange: (n: number) => void }) {
+  function onKeyDown(e: KeyboardEvent<HTMLButtonElement>, n: number) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault()
+      const next = n >= 5 ? 1 : n + 1
+      onChange(next)
+      ;(e.currentTarget.parentElement?.children[next - 1] as HTMLElement | undefined)?.focus()
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const prev = n <= 1 ? 5 : n - 1
+      onChange(prev)
+      ;(e.currentTarget.parentElement?.children[prev - 1] as HTMLElement | undefined)?.focus()
+    }
+  }
   return (
-    <div className="pa-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <h3 style={{ margin: 0, fontSize: 16 }}>3 · Asesmen murid</h3>
-      <dl className="pa-kv">
-        <dt>Sesi coba</dt><dd>{dateLong(trial.date)} · {timeRange(trial.start, trial.end)}</dd>
-        <dt>Coach penilai</dt><dd>{trial.coach?.name ?? '—'}</dd>
-        <dt>Kehadiran</dt><dd style={{ color: '#1f7d52', fontWeight: 600 }}>Hadir</dd>
-      </dl>
-      <div style={{ background: '#f4f4f4', borderRadius: 12, padding: '12px 14px', fontSize: 13, lineHeight: 1.5, color: '#4a4c4e' }}>
-        Asesmen oleh coach dan keputusan Head Coach menyusul di tahap berikutnya.
-      </div>
-      <button type="button" onClick={onReject} className="pa-btn2" style={{ color: '#b53a22', borderColor: '#f0cfc6', alignSelf: 'flex-start' }}>Tolak pendaftaran</button>
+    <div role="radiogroup" aria-label={label} className="pa-score-group" style={{ display: 'flex', gap: 4 }}>
+      {[1, 2, 3, 4, 5].map((n) => {
+        const on = value === n
+        return (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            aria-label={`${label} nilai ${n}`}
+            tabIndex={on || (value === undefined && n === 1) ? 0 : -1}
+            onClick={() => onChange(n)}
+            onKeyDown={(e) => onKeyDown(e, n)}
+            className="pa-score-btn"
+            style={{ border: `1.5px solid ${on ? '#1b1c1e' : '#dcdddd'}`, background: on ? '#1b1c1e' : '#ffffff', color: on ? '#ffffff' : '#1b1c1e' }}
+          >
+            {n}
+          </button>
+        )
+      })}
     </div>
   )
 }
 
-function SelesaiStage({ detail }: { detail: RegistrationDetail }) {
-  const decision = detail.decision
+function AsesmenStage({ detail, onFlash, onReject, editMode, onCancel, onStageInvalid }: { detail: RegistrationDetail; onFlash: (s: string) => void; onReject?: () => void; editMode?: boolean; onCancel?: () => void; onStageInvalid?: (msg: string) => void }) {
+  const trial = detail.trial!
+  const materialsQuery = useAssessmentMaterials()
+  const levelsQuery = useAdminLevels()
+  const saveMutation = useSaveAssessment(detail.id)
+  const materials = materialsQuery.data ?? []
+  const tiers = uniqueTiers(materials)
+  const disciplines = uniqueDisciplines(materials)
+
+  // material_id bisa null bila trik sudah dihapus setelah dinilai — snapshot
+  // nama/skor tetap tampil di "Hasil asesmen", tapi tidak bisa dipakai lagi
+  // untuk pre-fill rubrik (lewati, jangan sampai bikin key/paylaod null).
+  const existingScores = (detail.assessment?.scores ?? []).filter(
+    (s): s is typeof s & { material_id: string } => s.material_id !== null,
+  )
+  const [picks, setPicks] = useState<string[]>(existingScores.map((s) => s.material_id))
+  const [scores, setScores] = useState<Record<string, number>>(
+    Object.fromEntries(existingScores.map((s) => [s.material_id, s.score])),
+  )
+  const [gearSafe, setGearSafe] = useState(detail.assessment?.gear_safe ?? false)
+  const [note, setNote] = useState(detail.assessment?.note ?? '')
+  const [tierId, setTierId] = useState('')
+  const [discId, setDiscId] = useState('semua')
+  const [err, setErr] = useState('')
+  const errRef = useFocusOnChange<HTMLSpanElement>(err)
+
+  useEffect(() => {
+    if (!tierId && tiers.length) setTierId(tiers[0].id)
+  }, [tierId, tiers])
+
+  const byId = new Map(materials.map((m) => [m.id, m]))
+  const visibleMaterials = materials.filter((m) => m.tier.id === tierId && (discId === 'semua' || m.disciplines.some((d) => d.id === discId)))
+
+  function toggle(id: string) {
+    setErr('')
+    setPicks((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.concat(id)))
+  }
+  function remove(id: string) {
+    setErr('')
+    setPicks((p) => p.filter((x) => x !== id))
+    setScores((s) => {
+      const next = { ...s }
+      delete next[id]
+      return next
+    })
+  }
+
+  const scoredTricks: ScoredTrick[] = picks
+    .filter((id) => scores[id] !== undefined && byId.get(id))
+    .map((id) => ({ tierOrder: byId.get(id)!.tier.order, score: scores[id] }))
+  const avg = scoredTricks.length ? Math.round((scoredTricks.reduce((a, s) => a + s.score, 0) / scoredTricks.length) * 10) / 10 : null
+  const suggested = scoredTricks.length ? suggestOf(scoredTricks, tiers, levelsQuery.data ?? []) : null
+  const missing = picks.filter((id) => scores[id] === undefined).length
+
+  async function save() {
+    if (!picks.length) { setErr('Pilih minimal satu trik untuk dinilai.'); return }
+    if (missing) { setErr(`Nilai ${missing} trik yang belum diisi.`); return }
+    if (!note.trim()) { setErr('Tulis catatan coach untuk orang tua.'); return }
+    setErr('')
+    try {
+      await saveMutation.mutateAsync({
+        scores: picks.map((id) => ({ material_id: id, score: scores[id] })),
+        gear_safe: gearSafe,
+        note: note.trim(),
+      })
+      if (editMode) {
+        onFlash('Asesmen diperbarui. Level saran & hasil ikut diperbarui.')
+        onCancel?.()
+      } else {
+        onFlash('Asesmen tersimpan. Head Coach bisa menetapkan level.')
+      }
+    } catch (e) {
+      const code = apiCode(e)
+      const msg = apiMessage(e, 'Asesmen gagal disimpan. Coba lagi.')
+      // Review item 1: 409 REGISTRATION_STAGE_INVALID (atau ALREADY_DECIDED
+      // bila backend suatu saat mengirimnya di endpoint ini) berarti stage
+      // sudah berubah di server (mis. admin lain menyimpan keputusan)
+      // selagi form "Ubah asesmen" terbuka — tutup form kembali ke step 4
+      // dan tampilkan pesan server di sana (role=alert), bukan di form
+      // basi yang baru saja tertutup.
+      if (editMode && (code === 'REGISTRATION_STAGE_INVALID' || code === 'ALREADY_DECIDED') && onStageInvalid) {
+        onStageInvalid(msg)
+        return
+      }
+      setErr(msg)
+    }
+  }
+
+  const statusText = err || (!picks.length ? 'Belum ada trik dipilih' : missing ? `${missing} trik belum dinilai` : 'Semua trik sudah dinilai')
+  const statusOk = !err && picks.length > 0 && missing === 0
+
   return (
-    <article aria-label="Laporan hasil" style={{ background: '#ffffff', border: '1px solid #e2e3e3', borderRadius: 16, overflow: 'hidden' }}>
-      <div style={{ background: '#1b1c1e', color: '#ffffff', padding: '18px 20px', display: 'flex', alignItems: 'center', gap: 14 }}>
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={{ fontSize: 16, fontWeight: 600 }}>Laporan hasil pendaftaran</span>
-          <span className="pa-mono" style={{ fontSize: 10, color: '#dcdddd' }}>{detail.reg_no}</span>
-        </div>
-        <span style={{ fontSize: 12, fontWeight: 600, padding: '6px 10px', borderRadius: 999, background: '#ffffff', color: '#1b1c1e' }}>BELUM DITERIMA</span>
+    <div className="pa-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+        <h3 style={{ margin: 0, fontSize: 16 }}>3 · {editMode ? 'Ubah asesmen' : 'Asesmen murid'}</h3>
+        <span className="pa-mono" style={{ fontSize: 10, color: '#6c6e70' }}>
+          DIISI COACH · {(trial.coach?.name ?? '—').split(' ')[0].toUpperCase()} · SESI {dateShort(trial.date).toUpperCase()}
+        </span>
       </div>
-      <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <dl className="pa-kv">
-          <dt>Nama</dt><dd style={{ fontWeight: 600 }}>{detail.name}</dd>
-          <dt>Usia</dt><dd>{detail.age} tahun · {detail.age_category}</dd>
-        </dl>
-        <div style={{ background: '#fdf6f4', borderRadius: 12, padding: 12 }}>
-          <div className="pa-mono" style={{ fontSize: 10, color: '#a2321d' }}>ALASAN</div>
-          <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{decision?.reason ?? '—'}</div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, background: '#f4f4f4', borderRadius: 12, padding: 12 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>Pilih trik dari Kurikulum</span>
+          <div role="group" aria-label="Tingkat trik" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, background: '#ffffff', border: '1px solid #e2e3e3', borderRadius: 10, padding: 3 }}>
+            {tiers.map((t) => {
+              const on = tierId === t.id
+              const items = materials.filter((m) => m.tier.id === t.id && (discId === 'semua' || m.disciplines.some((d) => d.id === discId)))
+              const picked = items.filter((m) => picks.includes(m.id)).length
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setTierId(t.id)}
+                  style={{ minHeight: 34, padding: '0 10px', border: 0, borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 600, background: on ? '#1b1c1e' : 'transparent', color: on ? '#ffffff' : '#4a4c4e' }}
+                >
+                  {t.name} <span className="pa-mono" style={{ fontSize: 10, fontWeight: 400, opacity: 0.75 }}>{picked ? `${picked}/${items.length}` : items.length}</span>
+                </button>
+              )
+            })}
+          </div>
         </div>
-        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}><b>Saran:</b> {decision?.note ?? '—'}</p>
-        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55, color: '#4a4c4e' }}>
-          Admin akan menghubungi lewat telepon bila ingin berdiskusi. Pendaftaran bisa diajukan lagi dari akun orang tua.
+        <div role="group" aria-label="Filter disiplin" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+          <span style={{ fontSize: 12, color: '#6c6e70', marginRight: 2 }}>Disiplin</span>
+          <button type="button" aria-pressed={discId === 'semua'} onClick={() => setDiscId('semua')} style={{ minHeight: 32, padding: '0 12px', border: `1px solid ${discId === 'semua' ? '#1b1c1e' : '#e2e3e3'}`, borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 500, background: discId === 'semua' ? '#1b1c1e' : '#ffffff', color: discId === 'semua' ? '#ffffff' : '#4a4c4e' }}>Semua</button>
+          {disciplines.map((d) => (
+            <button key={d.id} type="button" aria-pressed={discId === d.id} onClick={() => setDiscId(d.id)} style={{ minHeight: 32, padding: '0 12px', border: `1px solid ${discId === d.id ? '#1b1c1e' : '#e2e3e3'}`, borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', fontSize: 12, fontWeight: 500, background: discId === d.id ? '#1b1c1e' : '#ffffff', color: discId === d.id ? '#ffffff' : '#4a4c4e' }}>{d.name}</button>
+          ))}
+        </div>
+        {materialsQuery.isLoading && <span style={{ fontSize: 13, color: '#6c6e70' }}>Memuat kurikulum…</span>}
+        {!materialsQuery.isLoading && visibleMaterials.length === 0 && (
+          <p style={{ margin: 0, padding: '10px 12px', background: '#ffffff', borderRadius: 10, fontSize: 13, color: '#6c6e70' }}>Belum ada trik untuk disiplin ini di tingkat ini.</p>
+        )}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(200px, 100%), 1fr))', gap: 6 }}>
+          {visibleMaterials.map((m) => {
+            const on = picks.includes(m.id)
+            return (
+              <label key={m.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 12px', background: '#ffffff', borderRadius: 10, border: `1.5px solid ${on ? '#1b1c1e' : '#e2e3e3'}`, cursor: 'pointer' }}>
+                <input type="checkbox" checked={on} onChange={() => toggle(m.id)} style={{ width: 17, height: 17, margin: '1px 0 0', flex: 'none', accentColor: '#1b1c1e' }} />
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600 }}>{m.name}</span>
+                  {m.hint && <span style={{ fontSize: 11, lineHeight: 1.4, color: '#6c6e70' }}>{m.hint}</span>}
+                  <span className="pa-mono" style={{ fontSize: 9.5, lineHeight: 1.4, letterSpacing: '0.04em', color: '#4a4c4e' }}>
+                    {m.subcategory.toUpperCase()} · {m.disciplines.map((d) => d.name).join(', ').toUpperCase()}
+                  </span>
+                </span>
+              </label>
+            )
+          })}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+        <span style={{ fontSize: 13, fontWeight: 600 }}>Trik yang dinilai</span>
+        <span className="pa-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{picks.length} TRIK DIPILIH</span>
+      </div>
+      {picks.length === 0 && (
+        <p style={{ margin: 0, padding: 12, border: '1px dashed #dcdddd', borderRadius: 12, fontSize: 13, color: '#6c6e70' }}>
+          Belum ada trik dipilih. Centang trik dari {tiers.map((t) => t.name).join(', ')} di atas.
         </p>
+      )}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {picks.map((id) => {
+          const m = byId.get(id)
+          if (!m) return null
+          return (
+            <div key={id} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 14px', padding: '8px 0', borderBottom: '1px solid #f2f2f2' }}>
+              <span style={{ flex: '1 1 200px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 14, fontWeight: 600 }}>{m.name}</span>
+                  <span className="pa-mono" style={{ fontSize: 9.5, letterSpacing: '0.06em', padding: '2px 6px', borderRadius: 4, background: '#efefef', color: '#4a4c4e' }}>{m.tier.name.toUpperCase()}</span>
+                </span>
+                {m.hint && <span style={{ fontSize: 12, color: '#6c6e70' }}>{m.hint}</span>}
+              </span>
+              <ScoreRadioGroup label={m.name} value={scores[id]} onChange={(n) => { setErr(''); setScores((s) => ({ ...s, [id]: n })) }} />
+              <button type="button" aria-label={`Hapus ${m.name} dari asesmen`} onClick={() => remove(id)} className="pa-capacity-btn" style={{ width: 38, height: 38, borderRadius: 10, border: '1.5px solid #dcdddd', background: '#ffffff', color: '#6c6e70', display: 'grid', placeItems: 'center' }}>
+                <span aria-hidden="true">×</span>
+              </button>
+            </div>
+          )
+        })}
       </div>
-    </article>
+      <span style={{ fontSize: 12, color: '#6c6e70' }}>{RATING_LEGEND}</span>
+      <label className="pa-check-row">
+        <input type="checkbox" checked={gearSafe} onChange={() => setGearSafe((v) => !v)} style={{ width: 17, height: 17, accentColor: '#1b1c1e' }} />
+        Perlengkapan aman dipakai (helm, pelindung, sepatu pas)
+      </label>
+      <label className="pa-lbl" htmlFor="pa-asesmen-note">Catatan coach (tampil di laporan untuk orang tua)
+        <textarea id="pa-asesmen-note" className="pa-fld" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Contoh: sudah bisa meluncur lurus, perlu latihan berhenti T-stop." />
+      </label>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, background: '#f4f4f4', borderRadius: 12, padding: '12px 14px' }}>
+        <span style={{ fontSize: 13 }}>Rata-rata <b>{fmtAvg(avg)}</b> · saran level <b style={{ color: '#b53a22' }}>{suggested?.name ?? '—'}</b></span>
+        <span ref={errRef} tabIndex={-1} role={err ? 'alert' : undefined} style={{ fontSize: 12, color: statusOk ? '#1f7d52' : '#c0402a' }}>{statusText}</span>
+      </div>
+      <button type="button" onClick={() => void save()} disabled={saveMutation.isPending} className="pa-btn" style={{ background: '#d8452a', color: '#ffffff', alignSelf: 'flex-end' }}>
+        {saveMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" style={{ marginRight: 8 }} />}
+        {editMode ? 'Simpan perubahan asesmen' : 'Simpan asesmen · lanjut penempatan'}
+      </button>
+      {editMode ? (
+        <button type="button" onClick={onCancel} className="pa-btn2" style={{ alignSelf: 'flex-start' }}>Batal</button>
+      ) : (
+        onReject && <button type="button" onClick={onReject} className="pa-btn2" style={{ color: '#b53a22', borderColor: '#f0cfc6', alignSelf: 'flex-start' }}>Tolak pendaftaran</button>
+      )}
+    </div>
+  )
+}
+
+function KeputusanStage({ detail, onFlash, onFlashErr }: { detail: RegistrationDetail; onFlash: (s: string) => void; onFlashErr: (s: string) => void }) {
+  const levelsQuery = useAdminLevels()
+  const decisionMutation = useSaveDecision(detail.id)
+  const assessment = detail.assessment
+  const bars = scoreBarsOf(assessment?.scores ?? [])
+  // Review BLOCKING: kontrak D6 & backend (PUT /assessment diizinkan di
+  // stage asesmen MAUPUN keputusan) mengizinkan asesmen diubah selama
+  // keputusan belum disimpan — FE sebelumnya tidak punya jalan untuk itu.
+  const [editingAsesmen, setEditingAsesmen] = useState(false)
+  const decisionSaved = detail.placement?.decision != null
+
+  const [levelId, setLevelId] = useState(detail.placement?.level?.id ?? assessment?.suggested_level?.id ?? '')
+  const [decision, setDecision] = useState<'terima' | 'tolak' | ''>('')
+  const [reason, setReason] = useState<RejectReason | ''>('')
+  const [reasonNote, setReasonNote] = useState('')
+  const [err, setErr] = useState('')
+  const errRef = useFocusOnChange<HTMLDivElement>(err)
+
+  const levels = levelsQuery.data ?? []
+  const chosenLevel = levels.find((l) => l.id === levelId) ?? null
+  const change = detail.former_member ? levelChangeOf(chosenLevel, detail.former_level) : null
+
+  const decideText = decision === 'tolak' ? 'Simpan keputusan · tolak' : decision === 'terima' ? `Simpan keputusan · terima di ${chosenLevel?.name ?? '—'}` : 'Pilih terima atau tolak'
+  const decideBg = decision === 'tolak' ? '#c0402a' : decision === 'terima' ? '#d8452a' : '#b9babb'
+
+  async function decide() {
+    if (!decision) { setErr('Pilih terima atau tolak.'); return }
+    if (decision === 'terima' && !levelId) { setErr('Pilih level awal.'); return }
+    if (decision === 'tolak' && !reason) { setErr('Pilih alasan penolakan.'); return }
+    setErr('')
+    try {
+      await decisionMutation.mutateAsync(
+        decision === 'terima'
+          ? { decision: 'terima', level_id: levelId, note: reasonNote.trim() || undefined }
+          : { decision: 'tolak', reason: reason as RejectReason, note: reasonNote.trim() || undefined },
+      )
+      onFlash('Keputusan tersimpan. Periksa laporan lalu kirim ke akun orang tua.')
+    } catch (e) {
+      setErr(apiMessage(e, 'Keputusan gagal disimpan. Coba lagi.'))
+    }
+  }
+
+  return (
+    <>
+      {editingAsesmen ? (
+        <AsesmenStage
+          detail={detail}
+          onFlash={onFlash}
+          editMode
+          onCancel={() => setEditingAsesmen(false)}
+          onStageInvalid={(msg) => { setEditingAsesmen(false); onFlashErr(msg) }}
+        />
+      ) : (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
+          <div className="pa-card" style={{ flex: '1 1 280px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+              <h3 style={{ margin: 0, fontSize: 16 }}>Hasil asesmen</h3>
+              {!decisionSaved && (
+                <button type="button" className="pa-btn2" onClick={() => setEditingAsesmen(true)}>Ubah asesmen</button>
+              )}
+            </div>
+            {bars.map((b) => (
+          <div key={b.label} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+              <span>{b.label}</span>
+              <span className="pa-mono">{b.value}/5</span>
+            </div>
+            <div style={{ height: 6, borderRadius: 999, background: '#efefef' }}>
+              <div style={{ height: 6, borderRadius: 999, width: `${b.widthPct}%`, background: b.color }} />
+            </div>
+          </div>
+        ))}
+        <span style={{ fontSize: 13, color: '#4a4c4e' }}>Rata-rata <b>{fmtAvg(assessment?.avg ?? null)}</b> · {assessment?.coach_name ?? '—'}</span>
+        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, background: '#f4f4f4', borderRadius: 10, padding: '10px 12px' }}>&quot;{assessment?.note ?? '—'}&quot;</p>
+      </div>
+      <div className="pa-card" style={{ flex: '1 1 320px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <h3 style={{ margin: 0, fontSize: 16 }}>4 · Penempatan &amp; keputusan</h3>
+        {detail.former_member && detail.former_level && (
+          <span style={{ fontSize: 12, color: '#6c6e70' }}>Level terakhir: <b>{detail.former_level.name}</b></span>
+        )}
+        <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
+          <legend style={{ fontSize: 13, fontWeight: 500, padding: 0, marginBottom: 8 }}>Level awal</legend>
+          <div role="radiogroup" aria-label="Level awal" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {levels.map((l) => {
+              const on = levelId === l.id
+              const sug = assessment?.suggested_level?.id === l.id
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setLevelId(l.id)}
+                  style={{ position: 'relative', minHeight: 42, padding: '0 14px', borderRadius: 10, border: `1.5px solid ${on ? '#1b1c1e' : '#dcdddd'}`, background: on ? '#1b1c1e' : '#ffffff', color: on ? '#ffffff' : '#1b1c1e', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }}
+                >
+                  {l.name}{' '}
+                  <span className="pa-mono" style={{ display: 'block', fontSize: 9, fontWeight: 500, color: on ? '#ffffff' : '#b53a22' }}>{sug ? 'SARAN' : ' '}</span>
+                </button>
+              )
+            })}
+          </div>
+        </fieldset>
+        {change && <span style={{ fontSize: 12, color: '#6c6e70' }}>{levelChangeLabel(change)}</span>}
+        <dl className="pa-kv">
+          <dt>Program</dt><dd>{detail.program.name}</dd>
+          <dt>Jadwal kelas</dt><dd>{optionFor(detail.placement?.options ?? [], levelId)?.class_schedule ?? 'Ditentukan setelah keputusan disimpan'}</dd>
+          <dt>Latihan pertama</dt><dd style={{ fontWeight: 600 }}>
+            {formatFirstSession(optionFor(detail.placement?.options ?? [], levelId)?.first_session ?? null)}
+          </dd>
+        </dl>
+        <div role="radiogroup" aria-label="Keputusan" style={{ display: 'flex', gap: 6 }}>
+          {([['terima', 'Terima'], ['tolak', 'Tolak']] as const).map(([k, label]) => {
+            const on = decision === k
+            const c = k === 'terima' ? '#2e9e6b' : '#c0402a'
+            return (
+              <button key={k} type="button" role="radio" aria-checked={on} onClick={() => { setErr(''); setDecision(k) }} style={{ flex: 1, minHeight: 44, borderRadius: 12, border: `1.5px solid ${on ? c : '#dcdddd'}`, background: on ? c : '#ffffff', color: on ? '#ffffff' : '#1b1c1e', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600 }}>{label}</button>
+            )
+          })}
+        </div>
+        {decision === 'tolak' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <label className="pa-lbl" htmlFor="pa-dec-reason">Alasan
+              <select id="pa-dec-reason" className="pa-fld" value={reason} onChange={(e) => setReason(e.target.value as RejectReason)}>
+                <option value="">Pilih alasan</option>
+                {REJECT_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </label>
+            <label className="pa-lbl" htmlFor="pa-dec-note">Saran untuk orang tua
+              <textarea id="pa-dec-note" className="pa-fld" value={reasonNote} onChange={(e) => setReasonNote(e.target.value)} />
+            </label>
+          </div>
+        )}
+        {err && <div ref={errRef} tabIndex={-1} role="alert" style={{ background: '#fdece8', color: '#a2321d', borderRadius: 10, padding: '10px 12px', fontSize: 13 }}>{err}</div>}
+        <button type="button" onClick={() => void decide()} disabled={!decision || decisionMutation.isPending} className="pa-btn" style={{ background: decideBg, color: '#ffffff' }}>
+          {decisionMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" style={{ marginRight: 8 }} />}
+          {decideText}
+        </button>
+        <span style={{ fontSize: 12, color: '#6c6e70' }}>Keputusan ditetapkan Head Coach. Setelah disimpan, laporan hasil dibuat otomatis.</span>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+function SelesaiStage({ detail, onFlash }: { detail: RegistrationDetail; onFlash: (s: string) => void }) {
+  const decision = detail.decision
+  const placement = detail.placement
+  const accepted = detail.status === 'accepted' || placement?.decision === 'terima'
+  const publishMutation = usePublishReport(detail.id)
+  const calledMutation = useSetReportCalled(detail.id)
+  const published = Boolean(placement?.report_published_at) || Boolean(decision) // Tahap-A reject: terkirim otomatis
+  const bars = scoreBarsOf(detail.assessment?.scores ?? [])
+  const [publishErr, setPublishErr] = useState('')
+
+  async function publish() {
+    setPublishErr('')
+    try {
+      await publishMutation.mutateAsync()
+      onFlash(`Laporan tampil di akun ${detail.parent.name.split(' ')[0]}.`)
+    } catch (e) {
+      setPublishErr(apiMessage(e, 'Laporan gagal dikirim. Coba lagi.'))
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
+      <article aria-label="Laporan hasil" style={{ flex: '2 1 380px', background: '#ffffff', border: '1px solid #e2e3e3', borderRadius: 16, overflow: 'hidden' }}>
+        <div style={{ background: '#1b1c1e', color: '#ffffff', padding: '18px 20px', display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <span style={{ fontSize: 16, fontWeight: 600 }}>Laporan hasil sesi coba</span>
+            <span className="pa-mono" style={{ fontSize: 10, color: '#dcdddd' }}>{detail.reg_no}</span>
+          </div>
+          <span style={{ fontSize: 12, fontWeight: 600, padding: '6px 10px', borderRadius: 999, background: accepted ? '#2e9e6b' : '#ffffff', color: accepted ? '#ffffff' : '#1b1c1e' }}>
+            {accepted ? 'DITERIMA' : 'BELUM DITERIMA'}
+          </span>
+        </div>
+        <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <dl className="pa-kv">
+            <dt>Nama</dt><dd style={{ fontWeight: 600 }}>{detail.name}</dd>
+            <dt>Usia</dt><dd>{detail.age} tahun · {detail.age_category}</dd>
+            <dt>Coach penilai</dt><dd>{detail.assessment?.coach_name ?? detail.trial?.coach?.name ?? '—'}</dd>
+          </dl>
+          {accepted ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                <div style={{ flex: '1 1 140px', background: '#f4f4f4', borderRadius: 12, padding: 12 }}>
+                  <div className="pa-mono" style={{ fontSize: 10, color: '#6c6e70' }}>LEVEL AWAL</div>
+                  <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>{placement?.level?.name ?? '—'}</div>
+                </div>
+                <div style={{ flex: '2 1 220px', background: '#f4f4f4', borderRadius: 12, padding: 12 }}>
+                  <div className="pa-mono" style={{ fontSize: 10, color: '#6c6e70' }}>LATIHAN PERTAMA</div>
+                  <div style={{ fontSize: 14, fontWeight: 600, marginTop: 6, lineHeight: 1.4 }}>
+                    {formatFirstSession(placement?.first_session ?? null)}
+                  </div>
+                </div>
+              </div>
+              {bars.map((b) => (
+                <div key={b.label} style={{ display: 'grid', gridTemplateColumns: '170px 1fr 36px', alignItems: 'center', gap: 10, fontSize: 12 }}>
+                  <span>{b.label}</span>
+                  <div style={{ height: 6, borderRadius: 999, background: '#efefef' }}>
+                    <div style={{ height: 6, borderRadius: 999, width: `${b.widthPct}%`, background: b.color }} />
+                  </div>
+                  <span className="pa-mono" style={{ textAlign: 'right' }}>{b.value}/5</span>
+                </div>
+              ))}
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}><b>Catatan coach:</b> {detail.assessment?.note ?? '—'}</p>
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55, color: '#4a4c4e' }}>
+                Bawa sepatu inline skate, helm, dan pelindung lutut, siku, serta pergelangan tangan. Iuran bulanan mulai berlaku di bulan pertama latihan.
+              </p>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ background: '#fdf6f4', borderRadius: 12, padding: 12 }}>
+                <div className="pa-mono" style={{ fontSize: 10, color: '#a2321d' }}>ALASAN</div>
+                <div style={{ fontSize: 14, fontWeight: 600, marginTop: 4 }}>{placement?.reason ?? decision?.reason ?? '—'}</div>
+              </div>
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}><b>Saran:</b> {placement?.note ?? decision?.note ?? '—'}</p>
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55, color: '#4a4c4e' }}>
+                Admin akan menghubungi lewat telepon bila ingin berdiskusi. Pendaftaran bisa diajukan lagi dari akun orang tua.
+              </p>
+            </div>
+          )}
+        </div>
+      </article>
+      <div className="pa-card" style={{ flex: '1 1 240px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <h3 style={{ margin: 0, fontSize: 16 }}>5 · Kirim laporan</h3>
+        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: '#4a4c4e' }}>
+          Laporan muncul di halaman status pendaftaran di akun orang tua ({detail.parent.name}).
+        </p>
+        {publishErr && <div role="alert" style={{ background: '#fdece8', color: '#a2321d', borderRadius: 10, padding: '10px 12px', fontSize: 13 }}>{publishErr}</div>}
+        <button type="button" disabled={published || publishMutation.isPending} onClick={() => void publish()} className="pa-btn" style={{ background: published ? '#2e9e6b' : '#d8452a', color: '#ffffff' }}>
+          {publishMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" style={{ marginRight: 8 }} />}
+          {published ? 'Terkirim ke akun orang tua ✓' : 'Tampilkan di akun orang tua'}
+        </button>
+        <label className="pa-check-row">
+          <input
+            type="checkbox"
+            checked={placement?.report_called ?? false}
+            onChange={() => calledMutation.mutate(!(placement?.report_called ?? false))}
+            style={{ width: 17, height: 17, accentColor: '#1b1c1e' }}
+          />
+          Sudah dijelaskan ke orang tua lewat telepon
+        </label>
+        {accepted && (
+          <span style={{ fontSize: 12, color: '#6c6e70' }}>
+            Setelah dikirim, {detail.name.split(' ')[0]} tercatat di level {placement?.level?.name ?? '—'}.
+          </span>
+        )}
+      </div>
+    </div>
   )
 }
 

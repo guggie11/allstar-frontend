@@ -40,4 +40,7 @@ export const handlers = BASES.flatMap((BASE) => [
   http.post(`${BASE}/auth/login`, loginResponse),
   http.post(`${BASE}/auth/refresh`, refreshUnauth),
   http.get(`${BASE}/auth/me`, meUnauth),
+  // Default no-op: banyak halaman memanggil ini tanpa butuh datanya (lihat
+  // kontrak Tahap B §Daftar); tes yang perlu datanya override lewat server.use().
+  http.get(`${BASE}/registration/levels`, () => HttpResponse.json({ data: [], message: 'OK' })),
 ])
