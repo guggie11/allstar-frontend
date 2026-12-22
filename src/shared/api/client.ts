@@ -9,12 +9,9 @@ export const apiClient = axios.create({
   baseURL: BASE_URL,
   timeout: 30_000,
   withCredentials: true,
-  // JANGAN set 'Content-Type': 'application/json' secara global di sini:
-  // axios sudah otomatis memakai application/json untuk payload objek biasa,
-  // tapi header default yang dipaksa ini akan "bocor" ke request FormData
-  // (unggah foto/dokumen) dan merusaknya — axios melihat Content-Type sudah
-  // application/json lalu mengubah FormData jadi string JSON (field valid,
-  // tapi isi berkas hilang sama sekali, bukan multipart lagi).
+  headers: {
+    'Content-Type': 'application/json',
+  },
 })
 
 function getCsrfToken(): string {
