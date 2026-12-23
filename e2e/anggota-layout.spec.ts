@@ -76,7 +76,18 @@ async function mockBackend(page: Page) {
   await page.route('**/api/v1/curriculum/categories', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
 
   await page.route('**/api/v1/members/summary', (route) => route.fulfill({ json: { data: SUMMARY, message: 'OK' } }))
-  await page.route(/\/api\/v1\/members\?/, (route) => route.fulfill({ json: { data: { items: MEMBERS, total: MEMBERS.length, page: 1, page_size: 20 }, message: 'OK' } }))
+  await page.route(/\/api\/v1\/members\?/, (route) => {
+    const url = new URL(route.request().url())
+    const issue = url.searchParams.get('issue')
+    const status = url.searchParams.get('status')
+    let items = MEMBERS
+    if (issue === 'no_level') items = MEMBERS.filter((m) => !m.level)
+    else if (issue === 'no_program') items = MEMBERS.filter((m) => !m.program)
+    else if (issue === 'over_capacity') items = []
+    else if (issue === 'cuti') items = MEMBERS.filter((m) => m.status === 'cuti')
+    else if (status) items = MEMBERS.filter((m) => m.status === status)
+    route.fulfill({ json: { data: { items, total: items.length, page: 1, page_size: 20 }, message: 'OK' } })
+  })
   await page.route(/\/api\/v1\/members\/(m1|m2)$/, (route) => {
     const id = route.request().url().split('/').pop()
     const m = MEMBERS.find((x) => x.id === id)!
@@ -164,6 +175,32 @@ for (const w of WIDTHS) {
       await expect(card.getByText('5/8')).toBeVisible()
       await noOverflow(page)
       await card.screenshot({ path: shot(`ka-level-card-${w.name}`) })
+    })
+
+    test(`'Perlu tindakan' pakai GET /members?issue= (ee9847b) (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/anggota')
+      const list = page.getByRole('region', { name: 'Daftar anggota' })
+      await expect(list.getByText('Kirana Dewi')).toBeVisible()
+
+      // Tab "Perlu tindakan" tanpa jenis dipilih: daftar gabungan 4 jenis.
+      await page.getByRole('tab', { name: 'Perlu tindakan' }).click()
+      await expect(list.getByText('Laras Wening')).toBeVisible()
+      await expect(list.getByText('Kirana Dewi')).toHaveCount(0)
+      await expect(page.getByText(/gabungan 4 jenis, tidak dipaginasi/i)).toBeVisible()
+      await noOverflow(page)
+
+      // Pilih satu jenis spesifik lewat picker — request tunggal ?issue=cuti.
+      const picker = page.getByRole('group', { name: 'Jenis perlu tindakan' })
+      const [req] = await Promise.all([
+        page.waitForRequest((r) => r.url().includes('/members?') && r.url().includes('issue=cuti')),
+        picker.getByRole('button', { name: /Sedang cuti/ }).click(),
+      ])
+      expect(req.url()).toContain('issue=cuti')
+      await expect(list.getByText('Laras Wening')).toBeVisible()
+      await expect(page.getByText(/gabungan 4 jenis/i)).toHaveCount(0)
+      await noOverflow(page)
+      await page.screenshot({ path: shot(`am-issue-filter-${w.name}`), fullPage: true })
     })
   })
 }

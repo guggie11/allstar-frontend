@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -96,9 +96,18 @@ beforeEach(() => {
       http.get(`${root}/training/programs`, () => HttpResponse.json({ data: [], message: 'ok' })),
       http.get(`${root}/training/coaches`, () => HttpResponse.json({ data: [], message: 'ok' })),
       http.get(`${root}/members/summary`, () => HttpResponse.json({ data: summary, message: 'ok' })),
-      http.get(`${root}/members`, () =>
-        HttpResponse.json({ data: { items: members, total: members.length, page: 1, page_size: 20 }, message: 'ok' }),
-      ),
+      http.get(`${root}/members`, ({ request }) => {
+        const url = new URL(request.url)
+        const issue = url.searchParams.get('issue')
+        const status = url.searchParams.get('status')
+        let filtered = members
+        if (issue === 'no_level') filtered = members.filter((m) => !m.level)
+        else if (issue === 'no_program') filtered = members.filter((m) => !m.program)
+        else if (issue === 'over_capacity') filtered = []
+        else if (issue === 'cuti') filtered = members.filter((m) => m.status === 'cuti')
+        else if (status) filtered = members.filter((m) => m.status === status)
+        return HttpResponse.json({ data: { items: filtered, total: filtered.length, page: 1, page_size: 20 }, message: 'ok' })
+      }),
       http.get(`${root}/members/:id`, ({ params }) => {
         const m = members.find((x) => x.id === params.id) ?? members[0]
         return HttpResponse.json({ data: detail(m), message: 'ok' })
@@ -149,5 +158,30 @@ describe('AnggotaPage', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Status' }))
     expect(screen.getByText(/cuti tanpa batas waktu/i)).toBeInTheDocument()
     expect(screen.queryByText(/otomatis setelah cuti selesai/i)).toBeNull()
+  })
+
+  it('"Perlu tindakan" combined view shows the union of all 4 issue kinds', async () => {
+    login(['members.read', 'members.update'])
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    await userEvent.click(screen.getByRole('tab', { name: 'Perlu tindakan' }))
+    // Combined (no specific kind picked yet): only Laras Wening (cuti) matches.
+    expect(await screen.findByText('Laras Wening')).toBeInTheDocument()
+    expect(screen.queryByText('Kirana Dewi')).toBeNull()
+    expect(screen.getByText(/gabungan 4 jenis, tidak dipaginasi/i)).toBeInTheDocument()
+  })
+
+  it('picking one issue kind uses GET /members?issue=<kind> (ee9847b), not a client filter', async () => {
+    login(['members.read', 'members.update'])
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    await userEvent.click(screen.getByRole('tab', { name: 'Perlu tindakan' }))
+    await screen.findByText('Laras Wening')
+    const picker = screen.getByRole('group', { name: 'Jenis perlu tindakan' })
+    await userEvent.click(within(picker).getByRole('button', { name: /Sedang cuti/ }))
+    expect((await screen.findAllByText('Laras Wening')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Kirana Dewi')).toBeNull()
+    // Back to a normal, paginated single request.
+    expect(screen.queryByText(/gabungan 4 jenis/i)).toBeNull()
   })
 })
