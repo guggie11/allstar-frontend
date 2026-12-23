@@ -66,7 +66,7 @@ const summary: MemberSummary = {
   issues: [
     { kind: 'no_level', label: 'Anggota tanpa level', count: 0 },
     { kind: 'no_program', label: 'Anggota tanpa program', count: 0 },
-    { kind: 'over_capacity', label: 'Level melebihi kapasitas', count: 0 },
+    { kind: 'over_capacity', label: '0 level melebihi kapasitas', count: 0 },
     { kind: 'cuti', label: 'Sedang cuti', count: 1 },
   ],
 }
@@ -101,7 +101,8 @@ beforeEach(() => {
         const issue = url.searchParams.get('issue')
         const status = url.searchParams.get('status')
         let filtered = members
-        if (issue === 'no_level') filtered = members.filter((m) => !m.level)
+        if (issue === 'any') filtered = members.filter((m) => !m.level || !m.program || m.status === 'cuti')
+        else if (issue === 'no_level') filtered = members.filter((m) => !m.level)
         else if (issue === 'no_program') filtered = members.filter((m) => !m.program)
         else if (issue === 'over_capacity') filtered = []
         else if (issue === 'cuti') filtered = members.filter((m) => m.status === 'cuti')
@@ -160,7 +161,7 @@ describe('AnggotaPage', () => {
     expect(screen.queryByText(/otomatis setelah cuti selesai/i)).toBeNull()
   })
 
-  it('"Perlu tindakan" combined view shows the union of all 4 issue kinds', async () => {
+  it('"Perlu tindakan" combined view (issue=any) shows the union of all 4 issue kinds', async () => {
     login(['members.read', 'members.update'])
     renderPage()
     await screen.findByText('Kirana Dewi')
@@ -168,7 +169,7 @@ describe('AnggotaPage', () => {
     // Combined (no specific kind picked yet): only Laras Wening (cuti) matches.
     expect(await screen.findByText('Laras Wening')).toBeInTheDocument()
     expect(screen.queryByText('Kirana Dewi')).toBeNull()
-    expect(screen.getByText(/gabungan 4 jenis, tidak dipaginasi/i)).toBeInTheDocument()
+    expect(screen.getByText(/Semua jenis perlu tindakan \(gabungan\)/i)).toBeInTheDocument()
   })
 
   it('picking one issue kind uses GET /members?issue=<kind> (ee9847b), not a client filter', async () => {
@@ -181,7 +182,18 @@ describe('AnggotaPage', () => {
     await userEvent.click(within(picker).getByRole('button', { name: /Sedang cuti/ }))
     expect((await screen.findAllByText('Laras Wening')).length).toBeGreaterThan(0)
     expect(screen.queryByText('Kirana Dewi')).toBeNull()
-    // Back to a normal, paginated single request.
-    expect(screen.queryByText(/gabungan 4 jenis/i)).toBeNull()
+    // Table heading reflects the picked kind, not the combined view.
+    expect(screen.queryByText(/Semua jenis perlu tindakan/i)).toBeNull()
+  })
+
+  it('over_capacity table heading is member-perspective, not the level-count summary label (c13e588)', async () => {
+    login(['members.read', 'members.update'])
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    await userEvent.click(screen.getByRole('tab', { name: 'Perlu tindakan' }))
+    await screen.findByText('Laras Wening')
+    const picker = screen.getByRole('group', { name: 'Jenis perlu tindakan' })
+    await userEvent.click(within(picker).getByRole('button', { name: /level melebihi kapasitas/i }))
+    expect(await screen.findByText(/Anggota di level yang melebihi kapasitas/)).toBeInTheDocument()
   })
 })

@@ -52,7 +52,7 @@ const SUMMARY = {
   issues: [
     { kind: 'no_level', label: 'Anggota tanpa level', count: 0 },
     { kind: 'no_program', label: 'Anggota tanpa program', count: 1 },
-    { kind: 'over_capacity', label: 'Level melebihi kapasitas', count: 0 },
+    { kind: 'over_capacity', label: '0 level melebihi kapasitas', count: 0 },
     { kind: 'cuti', label: 'Sedang cuti', count: 1 },
   ],
 }
@@ -81,7 +81,8 @@ async function mockBackend(page: Page) {
     const issue = url.searchParams.get('issue')
     const status = url.searchParams.get('status')
     let items = MEMBERS
-    if (issue === 'no_level') items = MEMBERS.filter((m) => !m.level)
+    if (issue === 'any') items = MEMBERS.filter((m) => !m.level || !m.program || m.status === 'cuti')
+    else if (issue === 'no_level') items = MEMBERS.filter((m) => !m.level)
     else if (issue === 'no_program') items = MEMBERS.filter((m) => !m.program)
     else if (issue === 'over_capacity') items = []
     else if (issue === 'cuti') items = MEMBERS.filter((m) => m.status === 'cuti')
@@ -177,30 +178,43 @@ for (const w of WIDTHS) {
       await card.screenshot({ path: shot(`ka-level-card-${w.name}`) })
     })
 
-    test(`'Perlu tindakan' pakai GET /members?issue= (ee9847b) (${w.name})`, async ({ page }) => {
+    test(`'Perlu tindakan' pakai GET /members?issue=any|<kind> (ee9847b, c13e588) (${w.name})`, async ({ page }) => {
       await mockBackend(page)
       await page.goto('/anggota')
       const list = page.getByRole('region', { name: 'Daftar anggota' })
       await expect(list.getByText('Kirana Dewi')).toBeVisible()
 
-      // Tab "Perlu tindakan" tanpa jenis dipilih: daftar gabungan 4 jenis.
-      await page.getByRole('tab', { name: 'Perlu tindakan' }).click()
+      // Tab "Perlu tindakan" tanpa jenis dipilih: satu request ?issue=any.
+      const [anyReq] = await Promise.all([
+        page.waitForRequest((r) => r.url().includes('/members?') && r.url().includes('issue=any')),
+        page.getByRole('tab', { name: 'Perlu tindakan' }).click(),
+      ])
+      expect(anyReq.url()).toContain('issue=any')
       await expect(list.getByText('Laras Wening')).toBeVisible()
       await expect(list.getByText('Kirana Dewi')).toHaveCount(0)
-      await expect(page.getByText(/gabungan 4 jenis, tidak dipaginasi/i)).toBeVisible()
+      await expect(page.getByText(/Semua jenis perlu tindakan \(gabungan\)/i)).toBeVisible()
       await noOverflow(page)
 
       // Pilih satu jenis spesifik lewat picker — request tunggal ?issue=cuti.
       const picker = page.getByRole('group', { name: 'Jenis perlu tindakan' })
-      const [req] = await Promise.all([
+      const [cutiReq] = await Promise.all([
         page.waitForRequest((r) => r.url().includes('/members?') && r.url().includes('issue=cuti')),
         picker.getByRole('button', { name: /Sedang cuti/ }).click(),
       ])
-      expect(req.url()).toContain('issue=cuti')
+      expect(cutiReq.url()).toContain('issue=cuti')
       await expect(list.getByText('Laras Wening')).toBeVisible()
-      await expect(page.getByText(/gabungan 4 jenis/i)).toHaveCount(0)
+      await expect(page.getByText(/Semua jenis perlu tindakan/i)).toHaveCount(0)
       await noOverflow(page)
       await page.screenshot({ path: shot(`am-issue-filter-${w.name}`), fullPage: true })
+
+      // over_capacity: table heading is member-perspective, unlike the
+      // summary's level-count label (c13e588).
+      const [overReq] = await Promise.all([
+        page.waitForRequest((r) => r.url().includes('/members?') && r.url().includes('issue=over_capacity')),
+        picker.getByRole('button', { name: /level melebihi kapasitas/i }).click(),
+      ])
+      expect(overReq.url()).toContain('issue=over_capacity')
+      await expect(page.getByText(/Anggota di level yang melebihi kapasitas/i)).toBeVisible()
     })
   })
 }

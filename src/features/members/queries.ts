@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/shared/api/client'
 import type { ApiSuccess } from '@/shared/api/types'
 
@@ -90,9 +90,11 @@ export interface MemberDetail {
 
 export interface MemberFilters {
   status?: MemberStatus
-  /** `GET /members?issue=` (ee9847b): overrides `status` server-side, same
-   *  kind values as summary().issues[].kind. 422 on an unknown value. */
-  issue?: MemberIssueKind
+  /** `GET /members?issue=` (ee9847b, c13e588): one kind, overrides `status`
+   *  server-side, same values as summary().issues[].kind — plus `"any"`,
+   *  the union of all four, paginated/sorted like the normal list. 422 on
+   *  an unknown value. */
+  issue?: MemberIssueParam
   level_id?: string
   program_id?: string
   coach_id?: string
@@ -115,12 +117,19 @@ export interface MemberProgramSummary {
   member_count: number
 }
 export interface MemberIssue {
+  /** One row of the "Perlu tindakan" summary. `count` is LEVELS for
+   *  kind="over_capacity" (how many levels are over capacity), not
+   *  members — `GET /members?issue=over_capacity` lists every MEMBER of
+   *  those levels, so its `total` is usually a bigger number (c13e588). */
   kind: 'no_level' | 'no_program' | 'over_capacity' | 'cuti'
   label: string
   count: number
 }
 export type MemberIssueKind = MemberIssue['kind']
-/** Same 4 values the backend accepts for `GET /members?issue=` (ee9847b). */
+/** `?issue=` also accepts `"any"`: the union of all four (c13e588),
+ *  paginated/sorted like the normal list — no matching summary row. */
+export type MemberIssueParam = MemberIssueKind | 'any'
+/** The 4 real issue kinds (summary rows); used to render the chip picker. */
 export const ISSUE_KINDS: MemberIssueKind[] = ['no_level', 'no_program', 'over_capacity', 'cuti']
 
 export interface MemberSummary {
@@ -152,6 +161,11 @@ function qs(filters: MemberFilters): Record<string, unknown> {
   return out
 }
 
+/**
+ * "Perlu tindakan" tanpa satu jenis masalah dipilih: `GET /members?issue=any`
+ * (c13e588) adalah UNION keempat jenis, dipaginasi/diurutkan seperti daftar
+ * biasa — satu permintaan, bukan 4 digabung di klien lagi.
+ */
 export function useMembers(filters: MemberFilters, enabled = true) {
   return useQuery({
     queryKey: [...KEY, 'list', filters],
@@ -159,34 +173,6 @@ export function useMembers(filters: MemberFilters, enabled = true) {
     queryFn: async () =>
       (await apiClient.get<ApiSuccess<MemberListResponse>>('/members', { params: qs(filters) })).data.data,
     placeholderData: (prev) => prev,
-  })
-}
-
-/**
- * "Perlu tindakan" tanpa satu jenis masalah dipilih: desain (tabDefs
- * 'tindakan' di AnggotaManagement.dc.html) menampilkan SATU daftar gabungan
- * dari keempat jenis (`issuesOf(m).length > 0`). Backend hanya memfilter
- * satu `issue` per permintaan (ee9847b), jadi di sini FE meminta keempat
- * jenis sekaligus dan menggabungkan hasilnya di klien (dedupe by id).
- * Trade-off yang disengaja: daftar gabungan ini TIDAK dipaginasi lewat
- * backend (diambil sampai 100 per jenis sekali jalan) — dilaporkan ke
- * owner/builder sebagai keterbatasan Tahap 1 untuk klub besar.
- */
-export function useMembersByEachIssue(
-  enabled: boolean,
-  base: Pick<MemberFilters, 'level_id' | 'program_id' | 'search'>,
-) {
-  return useQueries({
-    queries: ISSUE_KINDS.map((issue) => ({
-      queryKey: [...KEY, 'list', 'by-issue', issue, base],
-      enabled,
-      queryFn: async () =>
-        (
-          await apiClient.get<ApiSuccess<MemberListResponse>>('/members', {
-            params: qs({ ...base, issue, page: 1, page_size: 100 }),
-          })
-        ).data.data,
-    })),
   })
 }
 

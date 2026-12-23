@@ -1,4 +1,4 @@
-import type { MemberIssue, MemberStatus } from './queries'
+import type { MemberIssue, MemberIssueKind, MemberStatus } from './queries'
 
 /** Inisial 1-2 huruf, mis. "Kirana Dewi" → "KD". */
 export function initials(name: string): string {
@@ -72,6 +72,21 @@ export function validateCoachInLevel(coachId: string | null | undefined, levelCo
  * yang bisa dihitung sekarang, tanpa data iuran/absensi). FE just sums it. */
 export function totalIssues(issues: MemberIssue[]): number {
   return issues.reduce((n, i) => n + i.count, 0)
+}
+
+/**
+ * Table-perspective text for each issue kind (c13e588): the summary's
+ * `over_capacity` label/count is LEVELS ("3 level melebihi kapasitas"), but
+ * `GET /members?issue=over_capacity` lists MEMBERS of those levels — a
+ * bigger, different number. Using the summary label verbatim as a table
+ * heading would read as a contradiction (heading says "3", table shows more
+ * rows), so the table gets its own member-perspective phrasing instead.
+ */
+export const ISSUE_TABLE_LABEL: Record<MemberIssueKind, string> = {
+  no_level: 'Anggota tanpa level',
+  no_program: 'Anggota tanpa program',
+  over_capacity: 'Anggota di level yang melebihi kapasitas',
+  cuti: 'Anggota sedang cuti',
 }
 
 /** Format an ISO datetime (backend UTCDateTime) as "3 Des 2026" for display. */

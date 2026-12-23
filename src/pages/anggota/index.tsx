@@ -10,12 +10,12 @@ import {
   useMember,
   useMemberSummary,
   useMembers,
-  useMembersByEachIssue,
   useMoveMember,
 } from '@/features/members/queries'
 import { classLevels, programs as programsApi, useCoaches } from '@/features/training/queries'
 import { apiMessage } from '@/pages/curriculum/model'
 import {
+  ISSUE_TABLE_LABEL,
   STATUS_LABEL,
   STATUS_LOOK,
   fillLabel,
@@ -35,10 +35,10 @@ const avatarColor = (seed: string) =>
   AVATAR_COLORS[Math.abs([...seed].reduce((a, c) => a + c.charCodeAt(0), 0)) % AVATAR_COLORS.length]
 
 // Backend list filter `status` only knows active/cuti/nonaktif (contract
-// §Anggota). "Semua" sends no status. "Perlu tindakan" has a server-side
-// `issue=` filter (ee9847b) for one issue kind at a time; with no specific
-// kind picked it shows the design's combined list (all 4 kinds merged
-// client-side — see useMembersByEachIssue).
+// §Anggota). "Semua" sends no status. "Perlu tindakan" uses the server-side
+// `issue=` filter (ee9847b, c13e588): a single kind, or "any" — the union
+// of all four, paginated/sorted exactly like the normal list — when no
+// specific kind is picked in the chip row.
 type Tab = 'semua' | 'active' | 'cuti' | 'nonaktif' | 'tindakan'
 const TABS: Array<[Tab, string]> = [
   ['semua', 'Semua'],
@@ -75,50 +75,23 @@ export function AnggotaPage() {
 
   const serverStatus: MemberStatus | undefined =
     tab === 'active' || tab === 'cuti' || tab === 'nonaktif' ? tab : undefined
-  // "Perlu tindakan" + no specific issue chosen = the design's combined list
-  // (all 4 issue kinds); otherwise a normal single-request, paginated list
-  // (plain status, or one issue kind via ?issue=).
-  const combinedMode = tab === 'tindakan' && !issueFilter
-  const baseFilters = { level_id: levelF || undefined, program_id: progF || undefined, search: search || undefined }
   const {
     data: listResp,
-    isLoading: singleLoading,
-    isError: singleErr,
-    refetch: refetchSingle,
-  } = useMembers(
-    {
-      status: tab === 'tindakan' ? undefined : serverStatus,
-      issue: tab === 'tindakan' ? (issueFilter ?? undefined) : undefined,
-      ...baseFilters,
-      page,
-      page_size: PAGE_SIZE,
-    },
-    !combinedMode,
-  )
-  const combinedQueries = useMembersByEachIssue(combinedMode, baseFilters)
-
-  let rows: MemberListItem[]
-  let total: number
-  let listLoading: boolean
-  let listErr: boolean
-  if (combinedMode) {
-    const merged = new Map<string, MemberListItem>()
-    combinedQueries.forEach((q) => q.data?.items.forEach((it) => merged.set(it.id, it)))
-    rows = [...merged.values()]
-    total = rows.length
-    listLoading = combinedQueries.some((q) => q.isLoading)
-    listErr = combinedQueries.some((q) => q.isError)
-  } else {
-    rows = listResp?.items ?? []
-    total = listResp?.total ?? 0
-    listLoading = singleLoading
-    listErr = singleErr
-  }
-  const refetchList = () => {
-    if (combinedMode) combinedQueries.forEach((q) => q.refetch())
-    else refetchSingle()
-  }
-  const pages = combinedMode ? 1 : Math.max(1, Math.ceil(total / PAGE_SIZE))
+    isLoading: listLoading,
+    isError: listErr,
+    refetch: refetchList,
+  } = useMembers({
+    status: tab === 'tindakan' ? undefined : serverStatus,
+    issue: tab === 'tindakan' ? (issueFilter ?? 'any') : undefined,
+    level_id: levelF || undefined,
+    program_id: progF || undefined,
+    search: search || undefined,
+    page,
+    page_size: PAGE_SIZE,
+  })
+  const rows = listResp?.items ?? []
+  const total = listResp?.total ?? 0
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   const reset = (
     patch: Partial<{ tab: Tab; levelF: string; progF: string; search: string; issueFilter: MemberIssueKind | null }>,
@@ -247,7 +220,10 @@ export function AnggotaPage() {
             >
               <span className="am-issue__dot" style={{ background: i.count ? '#c0402a' : '#a3a5a7' }} />
               <span style={{ flex: 1 }}>{i.label}</span>
-              <span className="am-issue__count">{i.count}</span>
+              {/* over_capacity's label already embeds the count ("N level
+                  melebihi kapasitas", c13e588) — a second badge would
+                  duplicate the number. */}
+              {i.kind !== 'over_capacity' && <span className="am-issue__count">{i.count}</span>}
             </button>
           ))}
         </div>
@@ -317,7 +293,8 @@ export function AnggotaPage() {
                   onClick={() => reset({ issueFilter: i.kind })}
                 >
                   {i.label}
-                  <span className="am-tab__count">{i.count}</span>
+                  {/* over_capacity's label already embeds the count. */}
+                  {i.kind !== 'over_capacity' && <span className="am-tab__count">{i.count}</span>}
                 </button>
               ))}
             </div>
@@ -361,6 +338,12 @@ export function AnggotaPage() {
             </p>
           )}
 
+          {tab === 'tindakan' && (
+            <p className="am-hint" style={{ margin: 0 }}>
+              Tabel: {issueFilter ? ISSUE_TABLE_LABEL[issueFilter] : 'Semua jenis perlu tindakan (gabungan)'}
+            </p>
+          )}
+
           <div className="am-table-wrap">
             <div className="am-tbl am-table" role="table" aria-label="Anggota">
               <div role="row" className="am-row-head">
@@ -387,14 +370,12 @@ export function AnggotaPage() {
             </div>
           </div>
           <div className="am-foot">
-            <span>
-              {combinedMode ? `Menampilkan semua ${total} anggota (gabungan 4 jenis, tidak dipaginasi)` : rangeText(page, PAGE_SIZE, rows.length, total)}
-            </span>
+            <span>{rangeText(page, PAGE_SIZE, rows.length, total)}</span>
             <span className="am-foot__btns">
-              <button type="button" className="am-btn" style={{ minHeight: 34 }} disabled={combinedMode || page <= 1} onClick={() => setPage((p) => p - 1)}>
+              <button type="button" className="am-btn" style={{ minHeight: 34 }} disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
                 ‹ Sebelumnya
               </button>
-              <button type="button" className="am-btn" style={{ minHeight: 34 }} disabled={combinedMode || page >= pages} onClick={() => setPage((p) => p + 1)}>
+              <button type="button" className="am-btn" style={{ minHeight: 34 }} disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
                 Berikutnya ›
               </button>
             </span>
