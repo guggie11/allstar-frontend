@@ -310,6 +310,11 @@
   align-items: center;
   padding: 9px 10px;
 }
+/* Read-only users (no members.update): no checkbox column at all, not an
+   empty 28px gap -- FE review B1. */
+.am-row-head--nocheck, .am-row--nocheck {
+  grid-template-columns: minmax(170px, 1.7fr) minmax(110px, 1fr) 84px 70px;
+}
 .am-row-head {
   font-family: 'Geist Mono', monospace;
   font-size: 10px;

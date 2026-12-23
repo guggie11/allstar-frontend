@@ -11,6 +11,7 @@ import {
   venues,
 } from '@/features/training/queries'
 import { apiMessage } from '@/pages/curriculum/model'
+import { isOverCapacity } from '@/features/members/model'
 import { MasterDataTabs } from '@/pages/master-data'
 import '@/pages/master-data/master-data.css'
 import { KIND_STRIPE, ladderOrder, scheduleFor, tierLook } from './model'
@@ -196,7 +197,12 @@ function LadderSection({ ladder, tiersById, discs, programsFor }: LadderProps) {
                   </span>
                   <span className="tp-step__name">{l.name}</span>
                   <span className="tp-bar" aria-hidden="true">
-                    <span style={{ width: '0%', background: look.bar }} />
+                    <span
+                      style={{
+                        width: l.capacity ? `${Math.min(100, Math.round((l.member_count / l.capacity) * 100))}%` : '0%',
+                        background: isOverCapacity(l.member_count, l.capacity) ? '#c0402a' : look.bar,
+                      }}
+                    />
                   </span>
                   <span className="tp-step__row">
                     <span className="tp-step__count">{l.member_count}/{l.capacity ?? '—'}</span>

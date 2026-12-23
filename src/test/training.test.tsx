@@ -121,6 +121,44 @@ describe('TrainingPage', () => {
     expect(screen.getByText('3 bln')).toBeInTheDocument()
   })
 
+  it('ladder bar fill is wired to member_count/capacity, not hardcoded 0% (FE review L1)', async () => {
+    login(MANAGER)
+    renderPage()
+    const steps = await screen.findAllByRole('button', { pressed: undefined, name: /^L\d/ })
+    // Swift: 18/20 = 90%, not over capacity -> tier colour, not red.
+    const swiftFill = steps[0].querySelector('.tp-bar > span') as HTMLElement
+    expect(swiftFill.style.width).toBe('90%')
+    expect(swiftFill.style.background).not.toBe('rgb(192, 64, 42)')
+    // Canopus 1: 5/8 = 62.5% rounded to 63%.
+    const c1Fill = steps[1].querySelector('.tp-bar > span') as HTMLElement
+    expect(c1Fill.style.width).toBe('63%')
+  })
+
+  it('ladder bar clamps to 100% and turns red only when strictly over capacity (FE review L1)', async () => {
+    const overLevels = levels.map((l) => (l.id === 'c1' ? { ...l, capacity: 8, member_count: 10 } : l))
+    server.use(
+      ...ROOTS.map((root) => http.get(`${root}/training/class-levels`, () => HttpResponse.json({ data: overLevels, message: 'ok' }))),
+    )
+    login(MANAGER)
+    renderPage()
+    const steps = await screen.findAllByRole('button', { pressed: undefined, name: /^L\d/ })
+    const c1Fill = steps[1].querySelector('.tp-bar > span') as HTMLElement
+    expect(c1Fill.style.width).toBe('100%')
+    expect(c1Fill.style.background).toBe('rgb(192, 64, 42)')
+  })
+
+  it('ladder bar with no capacity shows no fill (0%)', async () => {
+    const noCapLevels = levels.map((l) => (l.id === 'c1' ? { ...l, capacity: null } : l))
+    server.use(
+      ...ROOTS.map((root) => http.get(`${root}/training/class-levels`, () => HttpResponse.json({ data: noCapLevels, message: 'ok' }))),
+    )
+    login(MANAGER)
+    renderPage()
+    const steps = await screen.findAllByRole('button', { pressed: undefined, name: /^L\d/ })
+    const c1Fill = steps[1].querySelector('.tp-bar > span') as HTMLElement
+    expect(c1Fill.style.width).toBe('0%')
+  })
+
   it('counts only active programs and disciplines, and invents no athlete numbers', async () => {
     login(MANAGER)
     renderPage()

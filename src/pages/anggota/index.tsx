@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { usePermission } from '@/features/auth/usePermission'
 import {
   type MemberDetail,
@@ -303,7 +303,7 @@ export function AnggotaPage() {
             </div>
           )}
 
-          {pickedIds.length > 0 && (
+          {canUpdate && pickedIds.length > 0 && (
             <div className="am-bulkbar">
               <span style={{ fontSize: 13, fontWeight: 600 }}>{pickedIds.length} dipilih</span>
               <select
@@ -349,8 +349,8 @@ export function AnggotaPage() {
 
           <div className="am-table-wrap">
             <div className="am-tbl am-table" role="table" aria-label="Anggota">
-              <div role="row" className="am-row-head">
-                <input type="checkbox" aria-label="Pilih semua di halaman ini" checked={allChecked} onChange={toggleAll} />
+              <div role="row" className={`am-row-head${canUpdate ? '' : ' am-row-head--nocheck'}`}>
+                {canUpdate && <input type="checkbox" aria-label="Pilih semua di halaman ini" checked={allChecked} onChange={toggleAll} />}
                 <span role="columnheader">ANGGOTA · ORANG TUA</span>
                 <span role="columnheader">LEVEL · PROGRAM</span>
                 <span role="columnheader">COACH</span>
@@ -365,6 +365,7 @@ export function AnggotaPage() {
                     item={r}
                     selected={selected === r.id}
                     checked={!!picked[r.id]}
+                    canUpdate={canUpdate}
                     onSelect={() => setSelected(r.id)}
                     onCheck={() => setPicked((p) => ({ ...p, [r.id]: !p[r.id] }))}
                   />
@@ -452,12 +453,14 @@ function MemberRow({
   item,
   selected,
   checked,
+  canUpdate,
   onSelect,
   onCheck,
 }: {
   item: MemberListItem
   selected: boolean
   checked: boolean
+  canUpdate: boolean
   onSelect: () => void
   onCheck: () => void
 }) {
@@ -466,16 +469,18 @@ function MemberRow({
     <div
       role="row"
       aria-selected={selected}
-      className={`am-row${selected ? ' am-row--on' : ''}`}
+      className={`am-row${selected ? ' am-row--on' : ''}${canUpdate ? '' : ' am-row--nocheck'}`}
       onClick={onSelect}
     >
-      <input
-        type="checkbox"
-        aria-label={`Pilih ${item.name}`}
-        checked={checked}
-        onClick={(e) => e.stopPropagation()}
-        onChange={onCheck}
-      />
+      {canUpdate && (
+        <input
+          type="checkbox"
+          aria-label={`Pilih ${item.name}`}
+          checked={checked}
+          onClick={(e) => e.stopPropagation()}
+          onChange={onCheck}
+        />
+      )}
       <span className="am-who">
         <span aria-hidden="true" className="am-avatar" style={{ background: avatarColor(item.level?.name ?? item.name) }}>
           {initials(item.name)}
@@ -668,6 +673,11 @@ function KelasPane({
   const [coach, setCoach] = useState(member.coach?.id ?? '')
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const reasonRef = useRef<HTMLInputElement>(null)
+  // All reason-validation messages mention "alasan" (Indonesian for
+  // reason) -- used to target aria-invalid/describedby/focus at the
+  // reason field specifically, not the coach-mismatch error (FE review M2).
+  const reasonInvalid = Boolean(error?.toLowerCase().includes('alasan'))
 
   const currentLevel = levels.find((l) => l.id === level)
   // Sabotage check: coach pilihan harus salah satu coach level ini.
@@ -682,6 +692,7 @@ function KelasPane({
     const err = validateLevelMove(levelChanged, reason)
     if (err) {
       setError(err)
+      reasonRef.current?.focus()
       return
     }
     if (!validateCoachInLevel(coach, levelCoachIds)) {
@@ -749,11 +760,19 @@ function KelasPane({
       {levelChanged && (
         <label className="am-lbl">
           Alasan ubah level (wajib, tanpa uji level)
-          <input className="am-fld" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="mis. hasil asesmen ulang 12 Des" />
+          <input
+            ref={reasonRef}
+            className="am-fld"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="mis. hasil asesmen ulang 12 Des"
+            aria-invalid={reasonInvalid}
+            aria-describedby={reasonInvalid ? 'ka-level-reason-error' : undefined}
+          />
         </label>
       )}
       {error && (
-        <p role="alert" className="am-alert">
+        <p role="alert" id="ka-level-reason-error" className="am-alert">
           {error}
         </p>
       )}
@@ -778,6 +797,10 @@ function StatusPane({ member, canUpdate, onFlash }: { member: MemberDetail; canU
   const [next, setNext] = useState<MemberStatus>(choices[0][0])
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const reasonRef = useRef<HTMLInputElement>(null)
+  // Same "alasan" heuristic as KelasPane (FE review M2): distinguishes the
+  // reason-required message from the unrelated "status harus berbeda" one.
+  const reasonInvalid = Boolean(error?.toLowerCase().includes('alasan'))
 
   // After a successful save, `member.status` changes (query invalidated,
   // detail refetched) but local `next`/`reason` used to stay stale — the
@@ -798,6 +821,7 @@ function StatusPane({ member, canUpdate, onFlash }: { member: MemberDetail; canU
     const err = validateStatusChange(member.status, next, reason)
     if (err) {
       setError(err)
+      if (err.toLowerCase().includes('alasan')) reasonRef.current?.focus()
       return
     }
     try {
@@ -837,7 +861,15 @@ function StatusPane({ member, canUpdate, onFlash }: { member: MemberDetail; canU
         <>
           <label className="am-lbl">
             Alasan cuti
-            <input className="am-fld" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="mis. cedera lutut" />
+            <input
+              ref={reasonRef}
+              className="am-fld"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="mis. cedera lutut"
+              aria-invalid={reasonInvalid}
+              aria-describedby={reasonInvalid ? 'ka-status-reason-error' : undefined}
+            />
           </label>
           <p className="am-note">
             Cuti tanpa batas waktu — kursinya di kelas dilepas dan iuran tidak ditagih sampai admin mengaktifkan
@@ -849,7 +881,15 @@ function StatusPane({ member, canUpdate, onFlash }: { member: MemberDetail; canU
         <>
           <label className="am-lbl">
             Alasan berhenti
-            <input className="am-fld" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="mis. pindah kota" />
+            <input
+              ref={reasonRef}
+              className="am-fld"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="mis. pindah kota"
+              aria-invalid={reasonInvalid}
+              aria-describedby={reasonInvalid ? 'ka-status-reason-error' : undefined}
+            />
           </label>
           <p className="am-note" style={{ color: '#c0402a' }}>
             Akun orang tua tetap ada, tapi atlet keluar dari kelas dan tagihan berikutnya dibatalkan.
@@ -857,7 +897,7 @@ function StatusPane({ member, canUpdate, onFlash }: { member: MemberDetail; canU
         </>
       )}
       {error && (
-        <p role="alert" className="am-alert">
+        <p role="alert" id="ka-status-reason-error" className="am-alert">
           {error}
         </p>
       )}

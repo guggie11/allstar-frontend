@@ -280,6 +280,13 @@ export function ClassLevelModal({ edit, tierId, tiers, disciplines, coaches, onS
         <legend style={labelStyle}>
           Coach (bisa lebih dari satu; urutan klik menentukan coach utama)
         </legend>
+        {/* Checkbox chip list kept as-is (FE review L2, documented deviation):
+            design shows a multi-select dropdown for "Coach yang dipegang",
+            but with click-order-determines-lead-coach semantics (decision #2
+            above) a checkbox list communicates "pick + order" more directly
+            than a multi-select <select>, and avoids re-deriving the lead
+            coach from DOM selection order. Revisit if the design is updated
+            with an explicit ordered-multi-select pattern. */}
         {coaches.length === 0 && <p className="md-field__hint">Belum ada pengguna berperan Pelatih / Head Coach.</p>}
         {coaches.map((c) => {
           const pos = pickedCoaches.indexOf(c.id)

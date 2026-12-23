@@ -157,12 +157,45 @@ describe('AnggotaPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/alasan cuti wajib/i)
   })
 
+  it('reason input gets aria-invalid/describedby and focus on a reason error (FE review M2)', async () => {
+    login(['members.read', 'members.update'])
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Status' }))
+    const input = screen.getByPlaceholderText('mis. cedera lutut')
+    await userEvent.click(screen.getByRole('button', { name: 'Ajukan cuti' }))
+    const err = await screen.findByRole('alert')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveAttribute('aria-describedby', err.id)
+    expect(input).toHaveFocus()
+  })
+
   it('hides mutation controls from a read-only user', async () => {
     login(['members.read'])
     renderPage()
     await screen.findByText('Kirana Dewi')
     await userEvent.click(await screen.findByRole('tab', { name: 'Status' }))
     expect(screen.queryByRole('button', { name: /Ajukan cuti|Nonaktifkan anggota|Aktifkan kembali/ })).toBeNull()
+  })
+
+  it('read-only user (members.read only) sees no checkboxes or bulk bar (FE review B1)', async () => {
+    login(['members.read'])
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    expect(screen.queryByRole('checkbox', { name: /Pilih/i })).toBeNull()
+    expect(screen.queryByText(/dipilih$/)).toBeNull()
+    expect(screen.queryByText('Pindahkan program')).toBeNull()
+  })
+
+  it('members.update user sees checkboxes and the bulk bar after picking rows (FE review B1)', async () => {
+    login(['members.read', 'members.update'])
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    const checkbox = screen.getByRole('checkbox', { name: 'Pilih Kirana Dewi' })
+    expect(checkbox).toBeInTheDocument()
+    await userEvent.click(checkbox)
+    expect(await screen.findByText('1 dipilih')).toBeInTheDocument()
+    expect(screen.getByText('Pindahkan program')).toBeInTheDocument()
   })
 
   it('cuti note no longer mentions a time limit (owner decision: no cuti_months)', async () => {

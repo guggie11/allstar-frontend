@@ -58,10 +58,14 @@ const SUMMARY = {
   needs_action_members: 1,
 }
 
-async function mockBackend(page: Page) {
+async function mockBackend(
+  page: Page,
+  permissions = ['members.read', 'members.update', 'training.read', 'training.update'],
+  roles: Array<{ slug: string; name: string }> = [{ slug: 'super-admin', name: 'Super Admin' }],
+) {
   await page.route('**/api/v1/auth/refresh', (route) => route.fulfill({ json: { data: { access_token: 'test-token' }, message: 'OK' } }))
   await page.route('**/api/v1/auth/me', (route) =>
-    route.fulfill({ json: { data: { id: 'u1', name: 'Admin', email: 'admin@test.com', status: 'active', roles: [{ slug: 'super-admin', name: 'Super Admin' }], permissions: ['members.read', 'members.update', 'training.read', 'training.update'] }, message: 'OK' } }),
+    route.fulfill({ json: { data: { id: 'u1', name: 'Admin', email: 'admin@test.com', status: 'active', roles, permissions }, message: 'OK' } }),
   )
   await page.route('**/api/v1/settings/public', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
   await page.route('**/api/v1/menus/my-menu**', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
@@ -269,6 +273,52 @@ for (const w of WIDTHS) {
       await expect(page.getByRole('button', { name: 'Ajukan cuti' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Aktifkan kembali' })).toBeVisible()
       await expect(page.getByRole('radio', { name: 'Aktif', exact: true })).toHaveAttribute('aria-checked', 'true')
+      await noOverflow(page)
+    })
+
+    test(`read-only (members.read only) sees no checkboxes/bulk bar, layout stays correct (FE review B1) (${w.name})`, async ({ page }) => {
+      await mockBackend(page, ['members.read', 'training.read'], [{ slug: 'staff', name: 'Staff' }])
+      await page.goto('/anggota')
+      await expect(page.getByRole('region', { name: 'Daftar anggota' }).getByText('Kirana Dewi')).toBeVisible()
+      await expect(page.getByRole('checkbox', { name: /Pilih/i })).toHaveCount(0)
+      await expect(page.getByText('Pindahkan program')).toHaveCount(0)
+      // Column headers still line up without an empty checkbox gutter.
+      await expect(page.getByRole('columnheader', { name: 'ANGGOTA · ORANG TUA' })).toBeVisible()
+      await noOverflow(page)
+      await page.screenshot({ path: shot(`am-readonly-${w.name}`), fullPage: true })
+      await page.locator('.am-table-wrap').screenshot({ path: shot(`am-readonly-table-${w.name}`) })
+    })
+
+    test(`reason error sets aria-invalid/describedby and focus (FE review M2) (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/anggota')
+      await page.getByRole('region', { name: 'Daftar anggota' }).getByText('Kirana Dewi').click()
+      await page.getByRole('tab', { name: 'Status' }).click()
+      const input = page.getByPlaceholder('mis. cedera lutut')
+      await page.getByRole('button', { name: 'Ajukan cuti' }).click()
+      const err = page.getByRole('alert')
+      await expect(err).toBeVisible()
+      const errId = await err.getAttribute('id')
+      await expect(input).toHaveAttribute('aria-invalid', 'true')
+      await expect(input).toHaveAttribute('aria-describedby', errId ?? '')
+      await expect(input).toBeFocused()
+      await noOverflow(page)
+    })
+
+    test(`ladder bar fill wired to member_count/capacity (FE review L1) (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/training')
+      await expect(page.getByRole('heading', { name: 'Kelola pelatihan' })).toBeVisible()
+      // Swift: 18/20 = 90%, not over capacity.
+      const swiftFill = page.locator('.tp-step').nth(0).locator('.tp-bar > span')
+      const swiftWidth = await swiftFill.evaluate((el) => el.style.width)
+      expect(swiftWidth).toBe('90%')
+      // Canopus 1: 5/8 = 62.5% rounded to 63%, not over.
+      const c1Fill = page.locator('.tp-step').nth(1).locator('.tp-bar > span')
+      const c1Width = await c1Fill.evaluate((el) => el.style.width)
+      expect(c1Width).toBe('63%')
+      const c1Bg = await c1Fill.evaluate((el) => getComputedStyle(el).backgroundColor)
+      expect(c1Bg).not.toBe('rgb(192, 64, 42)')
       await noOverflow(page)
     })
   })

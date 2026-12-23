@@ -203,7 +203,13 @@ export function useMember(id: string | null) {
 
 function useInvalidate() {
   const qc = useQueryClient()
-  return () => qc.invalidateQueries({ queryKey: KEY })
+  // Moving/changing status/bulk-moving members changes a level's isi kelas
+  // (member_count) shown on Kelola pelatihan — refresh ['training'] too
+  // (same pattern as features/coaches/queries.ts useInvalidate, FE review M1).
+  return () => {
+    qc.invalidateQueries({ queryKey: KEY })
+    qc.invalidateQueries({ queryKey: ['training'] })
+  }
 }
 
 /** PATCH /members/:id/move body (schemas.members.MemberMoveIn). Omitted =
