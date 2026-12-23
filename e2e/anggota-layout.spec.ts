@@ -55,6 +55,7 @@ const SUMMARY = {
     { kind: 'over_capacity', label: '0 level melebihi kapasitas', count: 0 },
     { kind: 'cuti', label: 'Sedang cuti', count: 1 },
   ],
+  needs_action_members: 1,
 }
 
 async function mockBackend(page: Page) {
@@ -101,11 +102,29 @@ async function mockBackend(page: Page) {
           family_accounts: [{ user_id: 'u-parent', name: m.parent_name, relation: 'Ayah', phone: m.phone, is_owner: true }],
           cuti_note: m.status === 'cuti' ? 'Cedera lutut' : null,
           nonaktif_reason: null,
-          history: [{ id: 'e1', kind: 'status', from_value: null, to_value: 'active', reason: null, by_user_name: 'Admin · Rina', at: '2026-12-03T06:42:42Z' }],
+          history: m.id === 'm1'
+            ? [
+                {
+                  id: 'e1', kind: 'status', from_value: null, to_value: 'active', from_label: null, to_label: 'Aktif',
+                  reason: null, by_user_name: 'Admin · Rina', at: '2026-12-03T06:42:42Z',
+                },
+                {
+                  id: 'e2', kind: 'level', from_value: 'c1', to_value: 'swift', from_label: 'Canopus 1', to_label: 'Swift',
+                  reason: 'hasil asesmen ulang', by_user_name: 'Admin · Rina', at: '2026-11-01T00:00:00Z',
+                },
+              ]
+            : [{ id: 'e1', kind: 'status', from_value: null, to_value: 'cuti', from_label: null, to_label: 'Cuti', reason: 'Cedera lutut', by_user_name: 'Admin · Rina', at: '2026-12-03T06:42:42Z' }],
         },
         message: 'OK',
       },
     })
+  })
+  await page.route(/\/api\/v1\/members\/(m1|m2)\/status$/, async (route) => {
+    const id = route.request().url().split('/').slice(-2, -1)[0]
+    const body = route.request().postDataJSON() as { status: string }
+    const m = MEMBERS.find((x) => x.id === id)
+    if (m) m.status = body.status as typeof m.status
+    route.fulfill({ json: { data: m, message: 'OK' } })
   })
 }
 
@@ -133,6 +152,11 @@ function shot(name: string): string {
 for (const w of WIDTHS) {
   test.describe(`tata letak /anggota @ ${w.name}`, () => {
     test.use({ viewport: { width: w.width, height: w.height }, hasTouch: w.hasTouch, isMobile: w.isMobile })
+
+    test.beforeEach(() => {
+      MEMBERS[0].status = 'active'
+      MEMBERS[1].status = 'cuti'
+    })
 
     test(`daftar + KPI + detail panel (${w.name})`, async ({ page }) => {
       await mockBackend(page)
@@ -215,6 +239,32 @@ for (const w of WIDTHS) {
       ])
       expect(overReq.url()).toContain('issue=over_capacity')
       await expect(page.getByText(/Anggota di level yang melebihi kapasitas/i)).toBeVisible()
+    })
+
+    test(`riwayat menampilkan from_label/to_label, bukan uuid mentah (bdceeac) (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/anggota')
+      await page.getByRole('region', { name: 'Daftar anggota' }).getByText('Kirana Dewi').click()
+      await page.getByRole('tab', { name: 'Riwayat' }).click()
+      await expect(page.getByText(/Level: Canopus 1 → Swift \(hasil asesmen ulang\)/)).toBeVisible()
+      await expect(page.getByText(/Status: — → Aktif/)).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`panel status reset ke status baru setelah simpan sukses (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/anggota')
+      await page.getByRole('region', { name: 'Daftar anggota' }).getByText('Kirana Dewi').click()
+      await page.getByRole('tab', { name: 'Status' }).click()
+      await page.getByPlaceholder('mis. cedera lutut').fill('Cedera lutut')
+      await page.getByRole('button', { name: 'Ajukan cuti' }).click()
+
+      await expect(page.getByRole('status')).toContainText(/cuti\. iuran tidak ditagih/i)
+      // Must reflect the new current status, not keep the just-applied one.
+      await expect(page.getByRole('button', { name: 'Ajukan cuti' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Aktifkan kembali' })).toBeVisible()
+      await expect(page.getByRole('radio', { name: 'Aktif', exact: true })).toHaveAttribute('aria-checked', 'true')
+      await noOverflow(page)
     })
   })
 }

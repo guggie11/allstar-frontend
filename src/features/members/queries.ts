@@ -53,6 +53,11 @@ export interface MemberEvent {
   kind: 'status' | 'level' | 'program' | 'coach'
   from_value: string | null
   to_value: string | null
+  /** Human text (level/program/coach name, or the Indonesian status word)
+   *  resolved server-side (bdceeac) — render these, not the raw ids/status
+   *  in from_value/to_value. */
+  from_label: string | null
+  to_label: string | null
   reason: string | null
   by_user_name: string | null
   at: string
@@ -141,6 +146,11 @@ export interface MemberSummary {
   per_level: MemberLevelSummary[]
   per_program: MemberProgramSummary[]
   issues: MemberIssue[]
+  /** KPI number for "Perlu tindakan" (bdceeac): distinct members matched
+   *  by `?issue=any`, NOT a sum of issues[].count — that double-counts a
+   *  member matching more than one kind, and over_capacity's count there
+   *  is LEVELS, not members. */
+  needs_action_members: number
 }
 
 const KEY = ['members']

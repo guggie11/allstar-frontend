@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import {
+  eventLabel,
   fillLabel,
   formatDate,
   initials,
   isOverCapacity,
   rangeText,
-  totalIssues,
   validateCoachInLevel,
   validateLevelMove,
   validateStatusChange,
@@ -72,18 +72,51 @@ describe('validateCoachInLevel — sabotage: coach list limited to the level', (
   })
 })
 
-describe('totalIssues — backend already returns issues as a labelled list', () => {
-  const issues = [
-    { kind: 'no_level' as const, label: 'Anggota tanpa level', count: 2 },
-    { kind: 'no_program' as const, label: 'Anggota tanpa program', count: 1 },
-    { kind: 'over_capacity' as const, label: 'Level melebihi kapasitas', count: 3 },
-    { kind: 'cuti' as const, label: 'Sedang cuti', count: 4 },
-  ]
-  it('sums all issue counts', () => {
-    expect(totalIssues(issues)).toBe(10)
+describe('eventLabel — uses backend-resolved labels, not raw ids/status (bdceeac)', () => {
+  it('builds "Kind: from → to" using from_label/to_label', () => {
+    expect(
+      eventLabel({
+        id: 'e1',
+        kind: 'level',
+        from_value: 'uuid-canopus-1',
+        to_value: 'uuid-sirius',
+        from_label: 'Canopus 1',
+        to_label: 'Sirius',
+        reason: null,
+        by_user_name: 'Admin',
+        at: '2026-12-03T06:42:42Z',
+      }),
+    ).toBe('Level: Canopus 1 → Sirius')
   })
-  it('zero issues', () => {
-    expect(totalIssues([])).toBe(0)
+  it('appends the reason in parentheses when present', () => {
+    expect(
+      eventLabel({
+        id: 'e2',
+        kind: 'status',
+        from_value: 'active',
+        to_value: 'cuti',
+        from_label: 'Aktif',
+        to_label: 'Cuti',
+        reason: 'Cedera lutut',
+        by_user_name: 'Admin',
+        at: '2026-12-03T06:42:42Z',
+      }),
+    ).toBe('Status: Aktif → Cuti (Cedera lutut)')
+  })
+  it('falls back to a dash when a label is missing (e.g. cleared)', () => {
+    expect(
+      eventLabel({
+        id: 'e3',
+        kind: 'coach',
+        from_value: null,
+        to_value: null,
+        from_label: null,
+        to_label: null,
+        reason: null,
+        by_user_name: null,
+        at: '2026-12-03T06:42:42Z',
+      }),
+    ).toBe('Coach: — → —')
   })
 })
 

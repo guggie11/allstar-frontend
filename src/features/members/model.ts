@@ -1,4 +1,4 @@
-import type { MemberIssue, MemberIssueKind, MemberStatus } from './queries'
+import type { MemberEvent, MemberIssueKind, MemberStatus } from './queries'
 
 /** Inisial 1-2 huruf, mis. "Kirana Dewi" → "KD". */
 export function initials(name: string): string {
@@ -67,13 +67,6 @@ export function validateCoachInLevel(coachId: string | null | undefined, levelCo
   return levelCoachIds.includes(coachId)
 }
 
-/** Backend already returns issues as a list with Indonesian labels
- * (MemberSummaryOut.issues: list[MemberIssue], kontrak §Anggota — hanya item
- * yang bisa dihitung sekarang, tanpa data iuran/absensi). FE just sums it. */
-export function totalIssues(issues: MemberIssue[]): number {
-  return issues.reduce((n, i) => n + i.count, 0)
-}
-
 /**
  * Table-perspective text for each issue kind (c13e588): the summary's
  * `over_capacity` label/count is LEVELS ("3 level melebihi kapasitas"), but
@@ -87,6 +80,26 @@ export const ISSUE_TABLE_LABEL: Record<MemberIssueKind, string> = {
   no_program: 'Anggota tanpa program',
   over_capacity: 'Anggota di level yang melebihi kapasitas',
   cuti: 'Anggota sedang cuti',
+}
+
+/** Indonesian noun shown before a history line, e.g. "Level: Canopus 1 →
+ * Sirius" (kontrak §3 history list). */
+export const EVENT_KIND_LABEL: Record<MemberEvent['kind'], string> = {
+  status: 'Status',
+  level: 'Level',
+  program: 'Program',
+  coach: 'Coach',
+}
+
+/**
+ * One history line, e.g. "Level: Canopus 1 → Sirius (hasil asesmen ulang)".
+ * Uses the backend-resolved `from_label`/`to_label` (bdceeac) — never the
+ * raw `from_value`/`to_value` ids/status, which would show a UUID instead
+ * of a name.
+ */
+export function eventLabel(ev: MemberEvent): string {
+  const base = `${EVENT_KIND_LABEL[ev.kind]}: ${ev.from_label ?? '—'} → ${ev.to_label ?? '—'}`
+  return ev.reason ? `${base} (${ev.reason})` : base
 }
 
 /** Format an ISO datetime (backend UTCDateTime) as "3 Des 2026" for display. */

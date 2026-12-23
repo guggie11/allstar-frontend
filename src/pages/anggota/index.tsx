@@ -18,11 +18,11 @@ import {
   ISSUE_TABLE_LABEL,
   STATUS_LABEL,
   STATUS_LOOK,
+  eventLabel,
   fillLabel,
   formatDate,
   initials,
   rangeText,
-  totalIssues,
   validateCoachInLevel,
   validateLevelMove,
   validateStatusChange,
@@ -162,7 +162,7 @@ export function AnggotaPage() {
         <Kpi label="Baru bulan ini" value={summary?.new_this_month ?? '—'} sub="dari pendaftaran" fg="#1f7d52" />
         <Kpi
           label="Perlu tindakan"
-          value={summary ? totalIssues(summary.issues) : '—'}
+          value={summary?.needs_action_members ?? '—'}
           sub="anggota"
           fg="#c0402a"
           warn
@@ -283,7 +283,7 @@ export function AnggotaPage() {
                 className={`am-tab${issueFilter === null ? ' am-tab--on' : ''}`}
                 onClick={() => reset({ issueFilter: null })}
               >
-                Semua jenis<span className="am-tab__count">{totalIssues(summary.issues)}</span>
+                Semua jenis<span className="am-tab__count">{summary.needs_action_members}</span>
               </button>
               {summary.issues.map((i) => (
                 <button
@@ -644,11 +644,6 @@ function DetailPanel({
   )
 }
 
-function eventLabel(ev: MemberDetail['history'][number]): string {
-  const base = `${ev.kind}: ${ev.from_value ?? '—'} → ${ev.to_value ?? '—'}`
-  return ev.reason ? `${base} (${ev.reason})` : base
-}
-
 function KelasPane({
   member,
   canUpdate,
@@ -781,6 +776,20 @@ function StatusPane({ member, canUpdate, onFlash }: { member: MemberDetail; canU
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
 
+  // After a successful save, `member.status` changes (query invalidated,
+  // detail refetched) but local `next`/`reason` used to stay stale — the
+  // radio and button label kept showing the just-applied transition
+  // instead of resetting to the new current status. Re-derive whenever the
+  // member's actual status changes.
+  const [lastStatus, setLastStatus] = useState(member.status)
+  if (lastStatus !== member.status) {
+    setLastStatus(member.status)
+    const freshChoices = STATUS_CHOICES.filter(([k]) => k !== member.status)
+    setNext(freshChoices[0][0])
+    setReason('')
+    setError(null)
+  }
+
   const save = async () => {
     setError(null)
     const err = validateStatusChange(member.status, next, reason)
@@ -828,8 +837,8 @@ function StatusPane({ member, canUpdate, onFlash }: { member: MemberDetail; canU
             <input className="am-fld" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="mis. cedera lutut" />
           </label>
           <p className="am-note">
-            Cuti tanpa batas waktu — tempat di kelas tetap disimpan dan iuran tidak ditagih sampai admin mengaktifkan
-            kembali secara manual.
+            Cuti tanpa batas waktu — kursinya di kelas dilepas dan iuran tidak ditagih sampai admin mengaktifkan
+            kembali. Saat aktif lagi, anak kembali ke levelnya bila masih ada kursi.
           </p>
         </>
       )}

@@ -52,7 +52,7 @@ const detail = (m: MemberListItem): MemberDetail => ({
   since: m.since,
   cuti_note: m.status === 'cuti' ? 'Cedera lutut' : null,
   nonaktif_reason: null,
-  history: [{ id: 'e1', kind: 'status', from_value: null, to_value: 'active', reason: null, by_user_name: 'Admin · Rina', at: '2026-12-03T06:42:42Z' }],
+  history: [{ id: 'e1', kind: 'status', from_value: null, to_value: 'active', from_label: null, to_label: 'Aktif', reason: null, by_user_name: 'Admin · Rina', at: '2026-12-03T06:42:42Z' }],
 })
 
 const summary: MemberSummary = {
@@ -69,6 +69,7 @@ const summary: MemberSummary = {
     { kind: 'over_capacity', label: '0 level melebihi kapasitas', count: 0 },
     { kind: 'cuti', label: 'Sedang cuti', count: 1 },
   ],
+  needs_action_members: 1,
 }
 
 function login(permissions: string[]) {
@@ -90,6 +91,8 @@ function renderPage() {
 }
 
 beforeEach(() => {
+  members[0].status = 'active'
+  members[1].status = 'cuti'
   server.use(
     ...ROOTS.flatMap((root) => [
       http.get(`${root}/training/class-levels`, () => HttpResponse.json({ data: [], message: 'ok' })),
@@ -113,6 +116,12 @@ beforeEach(() => {
         const m = members.find((x) => x.id === params.id) ?? members[0]
         return HttpResponse.json({ data: detail(m), message: 'ok' })
       }),
+      http.post(`${root}/members/:id/status`, async ({ params, request }) => {
+        const body = (await request.json()) as { status: MemberListItem['status'] }
+        const m = members.find((x) => x.id === params.id)
+        if (m) m.status = body.status
+        return HttpResponse.json({ data: detail(members.find((x) => x.id === params.id)!), message: 'ok' })
+      }),
     ]),
   )
 })
@@ -131,7 +140,7 @@ describe('AnggotaPage', () => {
     renderPage()
     await screen.findByText('Kirana Dewi')
     await userEvent.click(await screen.findByRole('tab', { name: 'Riwayat' }))
-    expect(await screen.findByText(/status: — → active/)).toBeInTheDocument()
+    expect(await screen.findByText(/Status: — → Aktif/)).toBeInTheDocument()
     expect(screen.getByText('Pesan & riwayat pesan belum tersedia.')).toBeInTheDocument()
   })
 
@@ -159,6 +168,17 @@ describe('AnggotaPage', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Status' }))
     expect(screen.getByText(/cuti tanpa batas waktu/i)).toBeInTheDocument()
     expect(screen.queryByText(/otomatis setelah cuti selesai/i)).toBeNull()
+  })
+
+  it('cuti note says the seat is released, not kept (owner decision: cuti releases the seat)', async () => {
+    login(['members.read', 'members.update'])
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Status' }))
+    expect(screen.getByText(/kursinya di kelas dilepas/i)).toBeInTheDocument()
+    expect(screen.getByText(/kembali ke levelnya bila masih ada kursi/i)).toBeInTheDocument()
+    // Must not claim the old (now-wrong) behaviour: seat kept during cuti.
+    expect(screen.queryByText(/tempat di kelas tetap disimpan/i)).toBeNull()
   })
 
   it('"Perlu tindakan" combined view (issue=any) shows the union of all 4 issue kinds', async () => {
@@ -195,5 +215,62 @@ describe('AnggotaPage', () => {
     const picker = screen.getByRole('group', { name: 'Jenis perlu tindakan' })
     await userEvent.click(within(picker).getByRole('button', { name: /level melebihi kapasitas/i }))
     expect(await screen.findByText(/Anggota di level yang melebihi kapasitas/)).toBeInTheDocument()
+  })
+
+  it('status pane resets to the new current status after a successful save', async () => {
+    login(['members.read', 'members.update'])
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Status' }))
+    await userEvent.type(screen.getByPlaceholderText('mis. cedera lutut'), 'Cedera lutut')
+    await userEvent.click(screen.getByRole('button', { name: 'Ajukan cuti' }))
+
+    // Success flash shown.
+    expect(await screen.findByRole('status')).toHaveTextContent(/cuti\. iuran tidak ditagih/i)
+    // Pane must follow the new current status (cuti), not keep showing the
+    // just-applied transition: "Ajukan cuti" disappears, "Aktif" becomes the
+    // selected radio and "Aktifkan kembali" the button — not stale state.
+    expect(screen.queryByRole('button', { name: 'Ajukan cuti' })).toBeNull()
+    expect(await screen.findByRole('button', { name: 'Aktifkan kembali' })).toBeInTheDocument()
+    const radio = screen.getByRole('radio', { name: 'Aktif' })
+    expect(radio).toHaveAttribute('aria-checked', 'true')
+    // The reason field from the previous transition must not linger either.
+    expect(screen.queryByDisplayValue('Cedera lutut')).toBeNull()
+  })
+
+  it('history renders backend-resolved from_label/to_label, not raw ids (bdceeac)', async () => {
+    server.use(
+      ...ROOTS.flatMap((root) => [
+        http.get(`${root}/members/m1`, () => {
+          const m = members.find((x) => x.id === 'm1')!
+          return HttpResponse.json({
+            data: {
+              ...detail(m),
+              history: [
+                {
+                  id: 'e9',
+                  kind: 'level',
+                  from_value: 'uuid-canopus-1',
+                  to_value: 'uuid-sirius',
+                  from_label: 'Canopus 1',
+                  to_label: 'Sirius',
+                  reason: 'hasil asesmen ulang',
+                  by_user_name: 'Admin · Rina',
+                  at: '2026-12-03T06:42:42Z',
+                },
+              ],
+            },
+            message: 'ok',
+          })
+        }),
+      ]),
+    )
+    login(['members.read', 'members.update'])
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Riwayat' }))
+    expect(await screen.findByText(/Level: Canopus 1 → Sirius \(hasil asesmen ulang\)/)).toBeInTheDocument()
+    // Must not leak the raw uuid values anywhere.
+    expect(screen.queryByText(/uuid-canopus-1|uuid-sirius/)).toBeNull()
   })
 })
