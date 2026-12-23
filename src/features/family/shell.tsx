@@ -189,7 +189,7 @@ export const NAV_ITEMS: Array<{ label: string; icon: string; href: string | null
   { label: 'Pendaftaran', icon: 'folder', href: '/daftar' },
   { label: 'Jadwal latihan', icon: 'cal', href: null },
   { label: 'Progres', icon: 'chart', href: null },
-  { label: 'Komposisi tubuh', icon: 'scale', href: null },
+  { label: 'Komposisi tubuh', icon: 'scale', href: '/komposisi-tubuh' },
   { label: 'Riwayat lomba', icon: 'trophy', href: '/riwayat-lomba' },
   { label: 'Kelas saya', icon: 'book', href: null },
   { label: 'Pembayaran', icon: 'card', href: null },

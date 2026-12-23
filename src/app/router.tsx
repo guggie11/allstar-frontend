@@ -106,6 +106,21 @@ export const router = createBrowserRouter([
       }
     },
   },
+  // Komposisi tubuh (orang tua), papan 3.5 (desain v6). Sama kerangka
+  // (sidebar atlet) dengan /profil-anak dan /riwayat-lomba.
+  {
+    path: '/komposisi-tubuh',
+    lazy: async () => {
+      const { KomposisiTubuhPage } = await import('../pages/komposisi-tubuh')
+      return {
+        Component: () => (
+          <ProtectedRoute>
+            <KomposisiTubuhPage />
+          </ProtectedRoute>
+        ),
+      }
+    },
+  },
   {
     path: '/forgot-password',
     lazy: async () => {

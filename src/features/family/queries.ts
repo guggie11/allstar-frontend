@@ -14,6 +14,9 @@ import type {
   GeneralPayload,
   HealthPayload,
   InjuryPayload,
+  MeasurementHistoryOut,
+  MeasurementPayload,
+  MeasurementPointOut,
   PhotoItem,
   RaceFileOut,
   RaceHistoryOut,
@@ -22,6 +25,7 @@ import type {
   SchoolPayload,
   SectionKey,
   SendInvitationPayload,
+  UpdateMeasurementPayload,
   UpdateRacePayload,
   UpdateResultPayload,
 } from './types'
@@ -377,5 +381,60 @@ export function useDeleteRaceFile(athleteId: string) {
       await apiClient.delete(`/family/athletes/${athleteId}/races/${raceId}/files/${fileId}`)
     },
     onSuccess: () => invalidateRaces(queryClient, athleteId),
+  })
+}
+
+// --- Komposisi tubuh (papan 3.5) -------------------------------------------
+
+function invalidateMeasurements(queryClient: ReturnType<typeof useQueryClient>, athleteId: string) {
+  // Kunci query per-anak (queryKey menyertakan athleteId) supaya ganti anak
+  // tidak pernah menampilkan data pengukuran anak sebelumnya (kontrak sabotase).
+  void queryClient.invalidateQueries({ queryKey: ['family', 'measurements', athleteId] })
+}
+
+// GET /family/athletes/{id}/measurements
+export function useMeasurements(athleteId: string) {
+  return useQuery({
+    queryKey: ['family', 'measurements', athleteId],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiSuccess<MeasurementHistoryOut>>(`/family/athletes/${athleteId}/measurements`)
+      return res.data.data
+    },
+    enabled: !!athleteId,
+  })
+}
+
+// POST /family/athletes/{id}/measurements
+export function useAddMeasurement(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: MeasurementPayload) => {
+      const res = await apiClient.post<ApiSuccess<MeasurementPointOut>>(`/family/athletes/${athleteId}/measurements`, payload)
+      return res.data.data
+    },
+    onSuccess: () => invalidateMeasurements(queryClient, athleteId),
+  })
+}
+
+// PATCH /family/athletes/{id}/measurements/{mid}
+export function useUpdateMeasurement(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, payload }: { id: string; payload: UpdateMeasurementPayload }) => {
+      const res = await apiClient.patch<ApiSuccess<MeasurementPointOut>>(`/family/athletes/${athleteId}/measurements/${id}`, payload)
+      return res.data.data
+    },
+    onSuccess: () => invalidateMeasurements(queryClient, athleteId),
+  })
+}
+
+// DELETE /family/athletes/{id}/measurements/{mid}
+export function useDeleteMeasurement(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.delete(`/family/athletes/${athleteId}/measurements/${id}`)
+    },
+    onSuccess: () => invalidateMeasurements(queryClient, athleteId),
   })
 }

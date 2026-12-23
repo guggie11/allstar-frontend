@@ -332,3 +332,64 @@ export interface UpdateResultPayload {
   field_size?: number | null
   medal?: Exclude<Medal, null>
 }
+
+// Types for /api/v1/family/athletes/{id}/measurements (kontrak Komposisi
+// tubuh, papan 3.5, desain v6 KomposisiTubuh.dc.html). Mirrors
+// allstar-backend schemas/family.py field-for-field (final alignment TODO:
+// lihat laporan).
+
+export type MeasurementDelta = string | null
+
+export interface MeasurementPointOut {
+  id: string
+  date: string
+  height_cm: number | null
+  /** Tinggi yang DIPAKAI untuk BMI — bisa dari pengukuran ini atau carried dari pengukuran lebih lama (lihat height_carried). */
+  height_used_cm: number | null
+  /** true bila height_used_cm berasal dari pengukuran SEBELUMNYA (tinggi pengukuran ini sendiri belum diisi). */
+  height_carried: boolean
+  weight_kg: number
+  bmi: number | null
+  fat_pct: number | null
+  fat_kg: number | null
+  muscle_kg: number | null
+  skeletal_kg: number | null
+  measured_by: string | null
+}
+
+export interface MeasurementDeltas {
+  weight: MeasurementDelta
+  bmi: MeasurementDelta
+  fat_pct: MeasurementDelta
+  fat_kg: MeasurementDelta
+  muscle: MeasurementDelta
+  skeletal: MeasurementDelta
+}
+
+export interface MeasurementCardsOut {
+  date: string
+  measured_by: string | null
+  height_cm: number | null
+  height_last_cm: number | null
+  height_last_date: string | null
+  deltas: MeasurementDeltas
+  coach_note: string | null
+}
+
+export interface MeasurementHistoryOut {
+  latest: MeasurementCardsOut | null
+  series: MeasurementPointOut[]
+  history: MeasurementPointOut[]
+}
+
+export interface MeasurementPayload {
+  date: string
+  weight_kg: number
+  height_cm?: number | null
+  fat_pct?: number | null
+  muscle_kg?: number | null
+  skeletal_kg?: number | null
+  measured_by?: string | null
+}
+
+export type UpdateMeasurementPayload = Partial<MeasurementPayload>
