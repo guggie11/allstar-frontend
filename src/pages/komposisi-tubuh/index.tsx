@@ -165,7 +165,7 @@ function validateMeasurementFields(
   }
 
   const skeletalParsed = f.skeletal.trim() ? parseDecimalInput(f.skeletal) : null
-  if (f.skeletal.trim() && skeletalParsed == null) errors.skeletal = 'Otot rangka tidak valid, mis. 1,3.'
+  if (f.skeletal.trim() && skeletalParsed == null) errors.skeletal = 'Otot rangka tidak valid, mis. 10,4.'
   else {
     const e = skeletalRangeError(skeletalParsed, muscleParsed, weightParsed)
     if (e) errors.skeletal = e
@@ -269,7 +269,7 @@ function MeasurementFieldsFields({
           className="pf-fld"
           value={state.skeletal}
           onChange={(e) => setState({ ...state, skeletal: e.target.value })}
-          placeholder="mis. 1,3 (opsional)"
+          placeholder="mis. 10,4 (opsional)"
           inputMode="decimal"
           aria-invalid={errors.skeletal ? 'true' : undefined}
           aria-describedby={errors.skeletal ? `${idPrefix}-skeletal-err` : undefined}
@@ -628,7 +628,7 @@ function KomposisiTubuhContent({ list, athleteId }: { list: FamilyAthleteListIte
               <h2 id="komp-h" style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: '-0.01em' }}>Pengukuran terakhir</h2>
               {hasData ? (
                 <span style={{ fontSize: 13, color: '#4a4c4e' }}>
-                  Pengukuran {raceDateLong(meta!.date)}{meta!.measured_by ? ` · diukur ${meta!.measured_by}` : ''} · timbangan analisis komposisi tubuh (BIA) · {heightNoteOf()}
+                  Pengukuran {raceDateLong(meta!.date)}{meta!.measured_by ? ` · diukur ${meta!.measured_by}` : ''} · {heightNoteOf()}
                 </span>
               ) : (
                 <span style={{ fontSize: 13, color: '#4a4c4e' }}>Belum ada pengukuran yang dicatat untuk anak ini.</span>

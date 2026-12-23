@@ -318,6 +318,28 @@ describe('Komposisi tubuh — render halaman', () => {
     expect(screen.getByText(/terakhir 131,9 cm/)).toBeInTheDocument()
   })
 
+  it('baris "Pengukuran terakhir" tidak menyebut alat (BIA) dan tidak ada "· diukur" bila measured_by kosong', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Komposisi tubuh' })
+    expect(screen.getByText(/Pengukuran 13 Des 2026 · diukur Coach Sandri · tinggi badan belum tercatat/)).toBeInTheDocument()
+    expect(screen.queryByText(/timbangan analisis komposisi tubuh/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/BIA/)).not.toBeInTheDocument()
+  })
+
+  it('"· diukur …" tidak tampil bila measured_by null (diukur sendiri di rumah)', async () => {
+    server.use(
+      http.get(`${BASE}/athletes/:id/measurements`, ({ params }) => {
+        if (params.id !== 'medina') return HttpResponse.json({ data: emptyHistory(), message: 'OK' })
+        const h = measurementsById.medina
+        return HttpResponse.json({ data: { ...h, latest: { ...h.latest!, measured_by: null } }, message: 'OK' })
+      }),
+    )
+    renderPage()
+    await screen.findByRole('heading', { name: 'Komposisi tubuh' })
+    expect(screen.getByText(/Pengukuran 13 Des 2026 · tinggi badan belum tercatat/)).toBeInTheDocument()
+    expect(screen.queryByText(/diukur Coach Sandri/)).not.toBeInTheDocument()
+  })
+
   it('anak tanpa pengukuran: empty state tampil, form tambah masih bisa dibuka', async () => {
     renderPage('/komposisi-tubuh?anak=rafa')
     await screen.findByRole('heading', { name: 'Komposisi tubuh' })
