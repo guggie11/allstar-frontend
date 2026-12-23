@@ -243,7 +243,7 @@ export function Sidebar({ athletes, active }: { athletes: Array<{ is_self: boole
       <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ background: '#f4f4f4', border: '1px solid #e2e3e3', borderRadius: 16, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span className="pf-mono" style={{ fontSize: 10, letterSpacing: '0.08em', color: '#6c6e70' }}>AKUN ORANG TUA</span>
-          <span style={{ fontSize: 12, lineHeight: 1.5, color: '#4a4c4e' }}>Satu akun untuk semua anak. Pilih anak di atas halaman untuk melihat dan mengubah datanya.</span>
+          <span style={{ fontSize: 12, lineHeight: 1.5, color: '#4a4c4e' }}>Satu akun untuk semua anak. Pilih anak di atas halaman untuk melihat dan mengubah profilnya.</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px' }}>
           <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#1b1c1e', color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 600, flex: 'none' }}>
