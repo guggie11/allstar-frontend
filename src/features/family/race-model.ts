@@ -104,7 +104,8 @@ export function medalColors(medal: Medal): { bg: string; fg: string } {
   return MEDAL_COLORS[medal ?? '']
 }
 
-const MONTHS_SHORT_ID = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES']
+// Diekspor (dipakai juga oleh komposisi-model.ts untuk label bulan grafik).
+export const MONTHS_SHORT_ID = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES']
 
 /** Tanggal lomba dari "YYYY-MM-DD" (date-only, tidak perlu konversi zona). */
 export function raceDateParts(dateISO: string): { day: string; mon: string; year: string } {
