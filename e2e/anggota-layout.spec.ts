@@ -173,6 +173,10 @@ for (const w of WIDTHS) {
       // Canopus 1 is exactly full (8/8) — must NOT be painted red like
       // over-capacity (owner round 2 + backend over_capacity now strict >).
       await expect(page.getByText('8 / 8')).toHaveCSS('color', 'rgb(74, 76, 78)')
+      // Table columns match the design exactly (AnggotaManagement.dc.html
+      // L160-161): no separate Coach column, HADIR/IURAN DES/ASESMEN added.
+      const headers = await page.getByRole('columnheader').allTextContents()
+      expect(headers).toEqual(['ANGGOTA · ORANG TUA', 'LEVEL · PROGRAM', 'HADIR', 'IURAN DES', 'ASESMEN', 'STATUS'])
       await noOverflow(page)
       await page.screenshot({ path: shot(`am-list-${w.name}`), fullPage: true })
 

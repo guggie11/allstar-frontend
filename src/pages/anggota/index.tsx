@@ -353,7 +353,9 @@ export function AnggotaPage() {
                 {canUpdate && <input type="checkbox" aria-label="Pilih semua di halaman ini" checked={allChecked} onChange={toggleAll} />}
                 <span role="columnheader">ANGGOTA · ORANG TUA</span>
                 <span role="columnheader">LEVEL · PROGRAM</span>
-                <span role="columnheader">COACH</span>
+                <span role="columnheader" className="am-col--right">HADIR</span>
+                <span role="columnheader">IURAN DES</span>
+                <span role="columnheader">ASESMEN</span>
                 <span role="columnheader">STATUS</span>
               </div>
               {listLoading &&
@@ -501,7 +503,15 @@ function MemberRow({
           {item.program?.name ?? '—'} · {item.coach?.name ?? '—'}
         </span>
       </span>
-      <span>{item.coach?.name ?? '—'}</span>
+      <span className="am-col--right am-col--muted" title="Belum tersedia" aria-label="Hadir: belum tersedia">
+        —
+      </span>
+      <span className="am-col--muted" title="Belum tersedia" aria-label="Iuran Desember: belum tersedia">
+        —
+      </span>
+      <span className="am-col--muted" title="Belum tersedia" aria-label="Asesmen ulang: belum tersedia">
+        —
+      </span>
       <span>
         <span className="am-pill" style={{ background: bg, color: fg }}>
           {STATUS_LABEL[item.status]}

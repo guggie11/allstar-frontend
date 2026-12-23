@@ -76,7 +76,7 @@
   .am-main { padding: 16px !important; }
   .am-mini { grid-template-columns: minmax(0, 1fr) !important; }
   .am-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .am-tbl { min-width: 620px; }
+  .am-tbl { min-width: 760px; }
 }
 
 .am-kpi__card {
@@ -303,9 +303,13 @@
 
 .am-table-wrap { overflow-x: auto; }
 .am-table { display: flex; flex-direction: column; }
+/* 7 columns per design (AnggotaManagement.dc.html L160-161): checkbox,
+   ANGGOTA · ORANG TUA, LEVEL · PROGRAM, HADIR (right-aligned), IURAN DES,
+   ASESMEN, STATUS -- no separate Coach column (coach lives in the
+   LEVEL · PROGRAM meta line). */
 .am-row-head, .am-row {
   display: grid;
-  grid-template-columns: 28px minmax(170px, 1.7fr) minmax(110px, 1fr) 84px 70px;
+  grid-template-columns: 28px minmax(170px, 1.7fr) minmax(110px, 1fr) 48px 84px 74px 70px;
   gap: 10px;
   align-items: center;
   padding: 9px 10px;
@@ -313,8 +317,10 @@
 /* Read-only users (no members.update): no checkbox column at all, not an
    empty 28px gap -- FE review B1. */
 .am-row-head--nocheck, .am-row--nocheck {
-  grid-template-columns: minmax(170px, 1.7fr) minmax(110px, 1fr) 84px 70px;
+  grid-template-columns: minmax(170px, 1.7fr) minmax(110px, 1fr) 48px 84px 74px 70px;
 }
+.am-col--right { text-align: right; }
+.am-col--muted { color: #a3a5a7; font-style: italic; }
 .am-row-head {
   font-family: 'Geist Mono', monospace;
   font-size: 10px;

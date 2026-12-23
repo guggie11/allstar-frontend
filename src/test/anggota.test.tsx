@@ -139,6 +139,22 @@ describe('AnggotaPage', () => {
     expect(screen.getByText('Anggota aktif')).toBeInTheDocument()
   })
 
+  it('table columns match the design exactly: no separate Coach column, HADIR/IURAN DES/ASESMEN added (design L160-161)', async () => {
+    login(['members.read', 'members.update'])
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
+    expect(headers).toEqual(['ANGGOTA · ORANG TUA', 'LEVEL · PROGRAM', 'HADIR', 'IURAN DES', 'ASESMEN', 'STATUS'])
+    expect(screen.queryByRole('columnheader', { name: 'COACH' })).toBeNull()
+    // Coach still shown, just folded into the LEVEL · PROGRAM meta line.
+    expect(screen.getByText(/Reguler Weekend · Coach Dani/)).toBeInTheDocument()
+    // The three not-built-yet columns render "—" with an accessible label,
+    // not a blank/dead cell.
+    expect(screen.getAllByLabelText('Hadir: belum tersedia').length).toBeGreaterThan(0)
+    expect(screen.getAllByLabelText('Iuran Desember: belum tersedia').length).toBeGreaterThan(0)
+    expect(screen.getAllByLabelText('Asesmen ulang: belum tersedia').length).toBeGreaterThan(0)
+  })
+
   it('opens the detail panel for the first row and shows the history tab', async () => {
     login(['members.read', 'members.update'])
     renderPage()
