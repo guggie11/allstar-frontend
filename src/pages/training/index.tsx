@@ -11,6 +11,7 @@ import {
   venues,
 } from '@/features/training/queries'
 import { apiMessage } from '@/pages/curriculum/model'
+import { isOverCapacity } from '@/features/members/model'
 import { MasterDataTabs } from '@/pages/master-data'
 import '@/pages/master-data/master-data.css'
 import { KIND_STRIPE, ladderOrder, scheduleFor, tierLook } from './model'
@@ -28,8 +29,10 @@ export function TrainingPage() {
 
   const ladder = ladderOrder(levelList, tierList)
   const totalSeats = ladder.reduce((n, l) => n + (l.capacity ?? 0), 0)
+  const totalMembers = ladder.reduce((n, l) => n + l.member_count, 0)
   const activePrograms = programList.filter((p) => p.is_active).length
   const activeDiscs = discList.filter((d) => d.is_active)
+  const nearFull = ladder.filter((l) => l.capacity && l.member_count >= l.capacity)
 
   const scrollToMaster = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -51,14 +54,14 @@ export function TrainingPage() {
       <section className="tp-kpis" aria-label="Ringkasan">
         <Kpi
           label="Total atlet"
-          value="—"
-          note={tierList.map((t) => `${t.name.toUpperCase()} —`).join(' · ') || NO_ATHLETES}
+          value={String(totalMembers)}
+          note={tierList.map((t) => `${t.name.toUpperCase()} ${ladder.filter((l) => l.tier_id === t.id).reduce((n, l) => n + l.member_count, 0)}`).join(' · ') || NO_ATHLETES}
         >
           <div className="tp-track" aria-hidden="true" />
         </Kpi>
-        <Kpi label="Kapasitas terisi" value="—" note={`${totalSeats} KURSI · ${NO_ATHLETES}`}>
+        <Kpi label="Kapasitas terisi" value={totalSeats ? `${Math.round((totalMembers / totalSeats) * 100)}%` : '—'} note={`${totalMembers} DARI ${totalSeats} KURSI`}>
           <div className="tp-track" aria-hidden="true">
-            <div className="tp-track__fill" style={{ width: '0%' }} />
+            <div className="tp-track__fill" style={{ width: totalSeats ? `${Math.min(100, Math.round((totalMembers / totalSeats) * 100))}%` : '0%' }} />
           </div>
         </Kpi>
         <Kpi label="Siap naik level" value="—" note="MENUNGGU DATA ABSENSI & PENILAIAN" />
@@ -67,7 +70,11 @@ export function TrainingPage() {
           value={`${activePrograms} / ${programList.length}`}
           note={`${activeDiscs.length} DISIPLIN AKTIF`}
         />
-        <Kpi label="Hampir penuh" value="—" note={NO_ATHLETES} />
+        <Kpi
+          label="Hampir penuh"
+          value={String(nearFull.length)}
+          note={nearFull.length ? nearFull.map((l) => l.name.toUpperCase()).join(', ') : 'SEMUA MASIH LONGGAR'}
+        />
       </section>
 
       <LadderSection
@@ -190,10 +197,15 @@ function LadderSection({ ladder, tiersById, discs, programsFor }: LadderProps) {
                   </span>
                   <span className="tp-step__name">{l.name}</span>
                   <span className="tp-bar" aria-hidden="true">
-                    <span style={{ width: '0%', background: look.bar }} />
+                    <span
+                      style={{
+                        width: l.capacity ? `${Math.min(100, Math.round((l.member_count / l.capacity) * 100))}%` : '0%',
+                        background: isOverCapacity(l.member_count, l.capacity) ? '#c0402a' : look.bar,
+                      }}
+                    />
                   </span>
                   <span className="tp-step__row">
-                    <span className="tp-step__count">—/{l.capacity ?? '—'}</span>
+                    <span className="tp-step__count">{l.member_count}/{l.capacity ?? '—'}</span>
                     <span className="tp-step__ready">{top ? 'Level puncak' : '—'}</span>
                   </span>
                 </button>
@@ -410,10 +422,18 @@ function LevelCard({ level, tier, discs, programs: rows }: CardProps) {
           <span className="tp-badge tp-badge--lg" style={{ background: look.soft, color: look.text }}>
             {(tier?.name ?? '').toUpperCase()}
           </span>
-          <span className="tp-level__name">{level.name}</span>
-          <span className="tp-level__coach">Coach: {level.head_coach?.name ?? 'belum ditentukan'}</span>
+          <span className="tp-level__name">
+            {level.name}
+            {level.alias && <span className="tp-level__alias"> ({level.alias})</span>}
+          </span>
+          <span className="tp-level__coach">
+            Coach: {level.coaches.length ? level.coaches.map((c) => c.name).join(', ') : 'belum ditentukan'}
+          </span>
         </div>
-        <span className="tp-level__count">—/{level.capacity ?? '—'}</span>
+        <span className="tp-level__count">{level.member_count}/{level.capacity ?? '—'}</span>
+      </div>
+      <div className="tp-level__sessions">
+        <span className="tp-mono-label">{level.sessions_per_month ? `${level.sessions_per_month} SESI/BULAN` : 'SESI/BULAN BELUM DIATUR'}</span>
       </div>
 
       <div className="tp-chips" role="group" aria-label={`Disiplin ${level.name}`}>

@@ -102,7 +102,10 @@ export const STAGE_PILL: Record<Stage, [string, string, string]> = {
  * tapi tidak ada field lain yang lebih andal tanpa backend menambah
  * `decision`/`level` ke item list (lihat laporan review LOW #4). */
 export function guessDecidedTerimaFromListStatus(status: string, decisionReason: string | null | undefined): boolean {
-  return status === 'accepted' || (status === 'trial' && !decisionReason)
+  // Kontrak Kelas+Anggota §1: status `accepted` tidak dipakai lagi untuk
+  // keputusan baru (langsung `active`); `accepted` tetap dikenali untuk
+  // baris lama yang belum (atau tidak perlu) dimigrasikan.
+  return status === 'accepted' || status === 'active' || (status === 'trial' && !decisionReason)
 }
 
 /** Pil daftar/detail untuk tahap 'selesai'. Ikuti `placement.decision` bila

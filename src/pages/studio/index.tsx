@@ -298,7 +298,7 @@ export function StudioPage() {
                   </span>
                   <span className="ps-level__name">{l.name}</span>
                   <span className="ps-level__info">
-                    {[l.head_coach?.name ?? 'Belum ada coach utama', l.capacity ? `kapasitas ${l.capacity}` : null].filter(Boolean).join(' · ')}
+                    {[l.coaches[0]?.name ?? 'Belum ada coach utama', l.capacity ? `kapasitas ${l.capacity}` : null].filter(Boolean).join(' · ')}
                   </span>
                   <span className="ps-mono ps-level__plan" style={{ color: p?.status === 'published' ? '#1f7d52' : '#6c6e70' }}>
                     {!p ? 'BELUM ADA RENCANA' : p.status === 'published' ? `TERBIT · ${p.sessions_filled} SESI` : `DRAFT · ${p.sessions_filled} SESI TERISI`}

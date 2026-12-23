@@ -1367,7 +1367,10 @@ function KeputusanStage({ detail, onFlash, onFlashErr }: { detail: RegistrationD
 function SelesaiStage({ detail, onFlash }: { detail: RegistrationDetail; onFlash: (s: string) => void }) {
   const decision = detail.decision
   const placement = detail.placement
-  const accepted = detail.status === 'accepted' || placement?.decision === 'terima'
+  // Kontrak Kelas+Anggota §1: Tahap B "Diterima" sekarang langsung mengisi
+  // status `active` (bukan `accepted` yang transien). `accepted` tetap
+  // diperiksa untuk data lama sebelum migrasi.
+  const accepted = detail.status === 'accepted' || detail.status === 'active' || placement?.decision === 'terima'
   const publishMutation = usePublishReport(detail.id)
   const calledMutation = useSetReportCalled(detail.id)
   const published = Boolean(placement?.report_published_at) || Boolean(decision) // Tahap-A reject: terkirim otomatis

@@ -1598,7 +1598,9 @@ function StatusStep({ me, kind, onAddKid }: { me: NonNullable<ReturnType<typeof 
                 </dl>
               </div>
             )}
-            {a.status === 'accepted' && a.report && (
+            {/* Kontrak Kelas+Anggota §1: Diterima Tahap B kini langsung
+                `active`; `accepted` tetap ditangani untuk data lama. */}
+            {(a.status === 'accepted' || a.status === 'active') && a.report && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-start' }}>
                 <dl style={{ flex: '1 1 280px', margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 14px', fontSize: 13 }}>
                   <dt style={{ color: '#6c6e70' }}>Level awal</dt><dd style={{ margin: 0, fontWeight: 600 }}>{a.report.level ?? '—'}</dd>

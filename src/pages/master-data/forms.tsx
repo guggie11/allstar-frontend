@@ -182,7 +182,9 @@ interface LevelProps {
     name: string
     tier_id: string
     capacity: number | null
-    head_coach_id: string | null
+    alias: string | null
+    sessions_per_month: number | null
+    coach_ids: string[]
     discipline_ids: string[]
     description: string | null
   }) => Promise<unknown>
@@ -191,15 +193,20 @@ interface LevelProps {
 
 export function ClassLevelModal({ edit, tierId, tiers, disciplines, coaches, onSave, onClose }: LevelProps) {
   const [name, setName] = useState(edit?.name ?? '')
+  const [alias, setAlias] = useState(edit?.alias ?? '')
   const [tier, setTier] = useState(edit?.tier_id ?? tierId ?? tiers[0]?.id ?? '')
   const [capacity, setCapacity] = useState(edit?.capacity ? String(edit.capacity) : '')
-  const [coach, setCoach] = useState(edit?.head_coach?.id ?? '')
+  const [sessions, setSessions] = useState(edit?.sessions_per_month ? String(edit.sessions_per_month) : '')
+  // Order matters: position 1 (index 0) is the lead coach (decision #2).
+  const [pickedCoaches, setPickedCoaches] = useState<string[]>(edit?.coaches.map((c) => c.id) ?? [])
   const [picked, setPicked] = useState<string[]>(edit?.discipline_ids ?? [])
   const [description, setDescription] = useState(edit?.description ?? '')
   const tierName = tiers.find((t) => t.id === tier)?.name
 
   const toggle = (id: string) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
+  const toggleCoach = (id: string) =>
+    setPickedCoaches((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
 
   return (
     <FormFrame
@@ -213,11 +220,17 @@ export function ClassLevelModal({ edit, tierId, tiers, disciplines, coaches, onS
         if (cap !== null && (!Number.isInteger(cap) || cap < 1)) {
           throw new Error('Kapasitas harus bilangan bulat minimal 1')
         }
+        const sess = sessions.trim() ? Number(sessions) : null
+        if (sess !== null && (!Number.isInteger(sess) || sess < 1 || sess > 31)) {
+          throw new Error('Sesi per bulan harus bilangan bulat 1–31')
+        }
         await onSave({
           name: required(name),
           tier_id: tier,
           capacity: cap,
-          head_coach_id: coach || null,
+          alias: orNull(alias),
+          sessions_per_month: sess,
+          coach_ids: pickedCoaches,
           discipline_ids: picked,
           description: orNull(description),
         })
@@ -226,6 +239,9 @@ export function ClassLevelModal({ edit, tierId, tiers, disciplines, coaches, onS
       <div className="md-grid">
         <Field id="md-name" label="Nama kelas">
           <input id="md-name" autoFocus style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field id="md-alias" label="Alias (opsional)" hint='Nama lain yang ditampilkan di samping nama, mis. "Elite 4".'>
+          <input id="md-alias" style={inputStyle} value={alias} onChange={(e) => setAlias(e.target.value)} />
         </Field>
         <Field id="md-tier" label="Tingkat kurikulum">
           <select id="md-tier" style={inputStyle} value={tier} onChange={(e) => setTier(e.target.value)}>
@@ -247,21 +263,42 @@ export function ClassLevelModal({ edit, tierId, tiers, disciplines, coaches, onS
             onChange={(e) => setCapacity(e.target.value)}
           />
         </Field>
-        <Field
-          id="md-coach"
-          label="Coach utama"
-          hint={coaches.length === 0 ? 'Belum ada pengguna berperan Pelatih / Head Coach.' : undefined}
-        >
-          <select id="md-coach" style={inputStyle} value={coach} onChange={(e) => setCoach(e.target.value)}>
-            <option value="">— belum ditentukan —</option>
-            {coaches.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+        <Field id="md-sessions" label="Sesi latihan / bulan (opsional)">
+          <input
+            id="md-sessions"
+            type="number"
+            min={1}
+            max={31}
+            inputMode="numeric"
+            style={inputStyle}
+            value={sessions}
+            onChange={(e) => setSessions(e.target.value)}
+          />
         </Field>
       </div>
+      <fieldset className="md-field md-chips">
+        <legend style={labelStyle}>
+          Coach (bisa lebih dari satu; urutan klik menentukan coach utama)
+        </legend>
+        {/* Checkbox chip list kept as-is (FE review L2, documented deviation):
+            design shows a multi-select dropdown for "Coach yang dipegang",
+            but with click-order-determines-lead-coach semantics (decision #2
+            above) a checkbox list communicates "pick + order" more directly
+            than a multi-select <select>, and avoids re-deriving the lead
+            coach from DOM selection order. Revisit if the design is updated
+            with an explicit ordered-multi-select pattern. */}
+        {coaches.length === 0 && <p className="md-field__hint">Belum ada pengguna berperan Pelatih / Head Coach.</p>}
+        {coaches.map((c) => {
+          const pos = pickedCoaches.indexOf(c.id)
+          return (
+            <label key={c.id} className={`md-chip${pos >= 0 ? ' md-chip--on' : ''}`}>
+              <input type="checkbox" checked={pos >= 0} onChange={() => toggleCoach(c.id)} />
+              {c.name}
+              {pos === 0 && ' (utama)'}
+            </label>
+          )
+        })}
+      </fieldset>
       <fieldset className="md-field md-chips">
         <legend style={labelStyle}>Disiplin</legend>
         {disciplines.map((d) => (

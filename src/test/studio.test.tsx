@@ -32,8 +32,8 @@ const discs: Discipline[] = [
   { ...base, id: 'speed', name: 'Inline Speed Skating', order_index: 1, color: null },
 ]
 const level = (id: string, name: string, tier: string, d: string[]): ClassLevel => ({
-  ...base, ...promo, id, name, order_index: 0, tier_id: tier, capacity: 8, head_coach: { id: 'u-dewi', name: 'Dewi' },
-  discipline_ids: d,
+  ...base, ...promo, id, name, order_index: 0, tier_id: tier, capacity: 8, alias: null, sessions_per_month: null,
+  coaches: [{ id: 'u-dewi', name: 'Dewi' }], discipline_ids: d, member_count: 0,
 })
 const levels = [level('c2', 'Canopus 2', 'men', ['slalom']), level('swift', 'Swift', 'pem', ['speed'])]
 const programs: Program[] = [
