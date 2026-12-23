@@ -931,7 +931,8 @@ function CoachDetail(p: CoachDetailProps) {
   const order = publicOrder(p.coaches)
   const rank = sel.is_public ? order.findIndex((c) => c.id === sel.id) + 1 : null
   const metaParts = [sel.phone ? formatPhoneDisplay(sel.phone) : null, sel.joined_year ? `BERGABUNG ${sel.joined_year}` : null, sel.experience?.toUpperCase()].filter(Boolean)
-  const meta = metaParts.join(' · ') + (sel.account_status === 'pending' && metaParts.length ? ' · undangan belum diterima' : '')
+  // Akun yang sudah dihapus tidak lagi "menunggu diterima": AKUN DIHAPUS saja yang tampil.
+  const meta = metaParts.join(' · ') + (sel.account_status === 'pending' && !sel.account_deleted && metaParts.length ? ' · undangan belum diterima' : '')
   const max = Math.max(4, ...p.load.hours)
   const asst = sel.position === 'assistant'
 

@@ -380,6 +380,8 @@ describe('CoachesPage', () => {
   })
 
   it('a coach with a soft-deleted account: badge, account card, and the landing switch disabled', async () => {
+    // 'hc' is also account_status 'pending' (set in beforeEach): once the account is
+    // deleted the pending-invite note/actions must disappear, only AKUN DIHAPUS remains.
     coaches = coaches.map((c) => (c.id === 'hc' ? { ...c, account_deleted: true } : c))
     login(MANAGE)
     renderPage()
@@ -387,10 +389,33 @@ describe('CoachesPage', () => {
     expect(within(row).getByText('AKUN DIHAPUS')).toBeInTheDocument()
     const card = screen.getByRole('article', { name: 'Rina Head' })
     expect(within(card).getByText('AKUN DIHAPUS')).toBeInTheDocument()
+    expect(within(card).queryByText(/undangan belum diterima/)).toBeNull()
     expect(within(card).getByText('Akun sudah dihapus')).toBeInTheDocument()
     expect(within(card).getByText('Akun login orang ini sudah dihapus di Pengguna & akses. Data di halaman ini tetap tersimpan.')).toBeInTheDocument()
     expect(within(card).queryByRole('link', { name: /Atur di Pengguna & akses/ })).toBeNull()
-    expect(within(card).getByRole('switch', { name: 'Tampilkan di landing page' })).toBeDisabled()
+    const toggle = within(card).getByRole('switch', { name: 'Tampilkan di landing page' })
+    expect(toggle).toBeDisabled()
+    expect(toggle).toHaveAttribute('title', 'Akun sudah dihapus')
+  })
+
+  it('maps a 409 COACH_ACCOUNT_DELETED from the public toggle to an Indonesian alert', async () => {
+    // Race: client still thinks the account is live, server has meanwhile
+    // deleted it and rejects turning the coach public again.
+    login(MANAGE)
+    server.use(
+      ...ROOTS.map((root) =>
+        http.patch(`${root}/training/coach-profiles/:id`, () =>
+          HttpResponse.json(
+            { error: { code: 'COACH_ACCOUNT_DELETED', message: 'Akun coach ini sudah dihapus, tidak bisa ditampilkan di halaman publik.', details: [], request_id: 'x' } },
+            { status: 409 },
+          )),
+      ),
+    )
+    renderPage()
+    await userEvent.click(await within(list()).findByRole('button', { name: /Budi Coach/ }))
+    const card = screen.getByRole('article', { name: 'Budi Coach' })
+    await userEvent.click(within(card).getByRole('switch', { name: 'Tampilkan di landing page' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Akun coach ini sudah dihapus, tidak bisa ditampilkan di halaman publik.')
   })
 
   it('a pegawai with a soft-deleted linked account: badge and account card, no link', async () => {
