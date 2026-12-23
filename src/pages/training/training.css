@@ -480,6 +480,16 @@
   color: #6c6e70;
 }
 
+.tp-level__alias {
+  font-size: 13px;
+  font-weight: 400;
+  color: #6c6e70;
+}
+
+.tp-level__sessions {
+  margin-top: -4px;
+}
+
 .tp-chips {
   display: flex;
   flex-wrap: wrap;

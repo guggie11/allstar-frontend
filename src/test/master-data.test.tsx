@@ -24,9 +24,9 @@ const disciplines: Discipline[] = [
   { ...base, id: 'd2', name: 'Classic Slalom', color: '#5b87a8', order_index: 1 },
 ]
 const levels: ClassLevel[] = [
-  { ...base, id: 'swift', name: 'Swift', tier_id: 'p', capacity: 20, head_coach: null, discipline_ids: ['d1'], used: 2 },
-  { ...base, id: 'c1', name: 'Canopus 1', tier_id: 'm', capacity: 8, head_coach: { id: 'u1', name: 'Coach Dina' }, discipline_ids: [], order_index: 1 },
-  { ...base, id: 'c2', name: 'Canopus 2', tier_id: 'm', capacity: 8, head_coach: null, discipline_ids: [], order_index: 2 },
+  { ...base, id: 'swift', name: 'Swift', tier_id: 'p', capacity: 20, alias: null, sessions_per_month: null, coaches: [], discipline_ids: ['d1'], used: 2, member_count: 0 },
+  { ...base, id: 'c1', name: 'Canopus 1', tier_id: 'm', capacity: 8, alias: null, sessions_per_month: null, coaches: [{ id: 'u1', name: 'Coach Dina' }], discipline_ids: [], order_index: 1, member_count: 0 },
+  { ...base, id: 'c2', name: 'Canopus 2', tier_id: 'm', capacity: 8, alias: null, sessions_per_month: null, coaches: [], discipline_ids: [], order_index: 2, member_count: 0 },
 ]
 const slot = (weekday: number, start: string, end: string, level: string | null) => ({
   id: `${weekday}${start}${level}`,
@@ -166,7 +166,7 @@ describe('MasterDataPage', () => {
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByLabelText('Nama kelas'), 'Canopus 4')
     await userEvent.type(within(dialog).getByLabelText('Kapasitas atlet'), '8')
-    await userEvent.selectOptions(within(dialog).getByLabelText('Coach utama'), 'u1')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /Coach Dina/ }))
     await userEvent.click(within(dialog).getByLabelText('Classic Slalom'))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tambah' }))
     await waitFor(() => expect(sent).toHaveLength(1))
@@ -174,7 +174,7 @@ describe('MasterDataPage', () => {
       method: 'POST',
       path: 'class-levels',
       body: {
-        name: 'Canopus 4', tier_id: 'm', capacity: 8, head_coach_id: 'u1',
+        name: 'Canopus 4', tier_id: 'm', capacity: 8, alias: null, sessions_per_month: null, coach_ids: ['u1'],
         discipline_ids: ['d2'], description: null,
       },
     })

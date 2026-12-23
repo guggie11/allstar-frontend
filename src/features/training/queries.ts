@@ -42,8 +42,17 @@ export interface Promotion {
 export interface ClassLevel extends Reference, Promotion {
   tier_id: string
   capacity: number | null
-  head_coach: Coach | null
+  /** Short/marketing name shown next to the formal name, e.g. "Elite 4". */
+  alias: string | null
+  /** Training sessions per month, 1–31; null = not set. */
+  sessions_per_month: number | null
+  /** Coaches assigned to this class (decision #2: replaces head_coach_id
+   *  with a join table so more than one coach can hold a level). Position 1
+   *  is the lead coach; order in this array follows `position`. */
+  coaches: Coach[]
   discipline_ids: string[]
+  /** Count of members with status `active` in this level (excludes cuti/nonaktif). */
+  member_count: number
 }
 
 export type ProgramKind = 'regular' | 'private' | 'seasonal' | 'event'
@@ -149,7 +158,10 @@ export interface ClassLevelInput {
   tier_id: string
   description?: string | null
   capacity?: number | null
-  head_coach_id?: string | null
+  alias?: string | null
+  sessions_per_month?: number | null
+  /** Replaces head_coach_id (decision #2): ordered list, position 1 = lead coach. */
+  coach_ids?: string[]
   discipline_ids?: string[]
   promo_attendance_pct?: number
   promo_material_pct?: number

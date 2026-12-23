@@ -265,6 +265,22 @@ export const router = createBrowserRouter([
     },
   },
   {
+    // Anggota (design v6 AnggotaManagement.dc.html). Management only.
+    path: '/anggota',
+    lazy: async () => {
+      const { AnggotaPage } = await import('../pages/anggota')
+      return {
+        Component: () => (
+          <WithLayout>
+            <PermissionRoute permission="members.read">
+              <AnggotaPage />
+            </PermissionRoute>
+          </WithLayout>
+        ),
+      }
+    },
+  },
+  {
     // Manajemen coach (design v3 board 10). Management only.
     path: '/coaches',
     lazy: async () => {
