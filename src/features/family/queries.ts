@@ -15,6 +15,7 @@ import type {
   HealthPayload,
   InjuryPayload,
   PhotoItem,
+  RaceFileOut,
   RaceHistoryOut,
   RaceOut,
   ReportResultPayload,
@@ -359,7 +360,7 @@ export function useUploadRaceFile(athleteId: string) {
     mutationFn: async ({ raceId, file }: { raceId: string; file: File }) => {
       const form = new FormData()
       form.append('file', file)
-      const res = await apiClient.post<ApiSuccess<RaceOut>>(`/family/athletes/${athleteId}/races/${raceId}/files`, form, {
+      const res = await apiClient.post<ApiSuccess<RaceFileOut>>(`/family/athletes/${athleteId}/races/${raceId}/files`, form, {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
       return res.data.data
