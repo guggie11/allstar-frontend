@@ -27,15 +27,29 @@ export function disciplineOfEvent(event: RaceEventKey): 'Speed' | 'Slalom' {
 }
 
 /**
- * "24,6" (koma desimal, sesuai kontrak "Waktu (detik)" §FE/Form) → 24.6.
- * Terima juga titik biasa. null bila tidak bisa diparse atau <=0 atau >=10
- * menit (600 detik) — sama persis batas server (time_ms < 10 menit).
+ * "24,6" (detik, koma desimal) ATAU "1:04,2" (menit:detik,desimal — owner
+ * decision: tampil m:ss,d begitu waktu >= 60 detik, mis. 500 m/1.000 m)
+ * → detik sebagai number (mis. 64.2). Terima juga titik biasa untuk kedua
+ * bentuk. null bila tidak bisa diparse, <=0, atau >=10 menit (600 detik) —
+ * sama persis batas server (time_ms < 10 menit, pesan RACE_TIME_REQUIRED
+ * "Isi waktu dalam detik, mis. 24,6.").
  */
 export function parseSecondsInput(raw: string): number | null {
-  const trimmed = raw.trim().replace(',', '.')
+  const trimmed = raw.trim()
   if (!trimmed) return null
-  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return null
-  const n = Number(trimmed)
+  // Bentuk m:ss,d — detik WAJIB 2 digit (00-59), desimal 1 digit, sesuai
+  // tampilan desain "1:04,2": "1:4,2" (detik 1 digit) sengaja ditolak.
+  const mmss = /^(\d{1,2}):([0-5]\d)[,.](\d)$/.exec(trimmed)
+  if (mmss) {
+    const minutes = Number(mmss[1])
+    const seconds = Number(mmss[2])
+    const decisecond = Number(mmss[3])
+    const total = minutes * 60 + seconds + decisecond / 10
+    return total > 0 && total < 600 ? total : null
+  }
+  const plain = trimmed.replace(',', '.')
+  if (!/^\d+(\.\d{1,2})?$/.test(plain)) return null
+  const n = Number(plain)
   if (!Number.isFinite(n) || n <= 0 || n >= 600) return null
   return n
 }
@@ -43,6 +57,24 @@ export function parseSecondsInput(raw: string): number | null {
 /** "24,6" dari detik (1-2 desimal sesuai input, tampil dgn koma). */
 export function formatSecondsComma(seconds: number, decimals = 1): string {
   return seconds.toFixed(decimals).replace('.', ',')
+}
+
+/**
+ * Formatter waktu tunggal untuk prefill form Ubah (owner decision): < 60
+ * detik → "24,6" (sama seperti formatSecondsComma 1 desimal); >= 60 detik
+ * → "1:04,2" (m:ss,d), dihitung dari time_ms bulat supaya tidak melenceng
+ * akibat pembulatan floating-point.
+ */
+export function formatTimeFromMs(timeMs: number): string {
+  const totalDeciseconds = Math.round(timeMs / 100)
+  if (totalDeciseconds < 600) {
+    return formatSecondsComma(totalDeciseconds / 10, 1)
+  }
+  const minutes = Math.floor(totalDeciseconds / 600)
+  const remainder = totalDeciseconds - minutes * 600
+  const wholeSeconds = Math.floor(remainder / 10)
+  const decisecond = remainder % 10
+  return `${minutes}:${String(wholeSeconds).padStart(2, '0')},${decisecond}`
 }
 
 /** Medali diprefill dari peringkat (kontrak §Owner decisions 3): rank 1/2/3 → emas/perak/perunggu, editable sesudahnya. */

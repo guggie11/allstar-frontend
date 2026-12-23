@@ -43,6 +43,7 @@ import {
   EVENT_OPTIONS,
   MEDAL_LABEL,
   formatSecondsComma,
+  formatTimeFromMs,
   isTimedEvent,
   medalColors,
   medalFromRank,
@@ -172,7 +173,7 @@ function ResultFieldsFields({
           className="pf-fld"
           value={state.resultValue}
           onChange={(e) => setState({ ...state, resultValue: e.target.value })}
-          placeholder={timed ? 'mis. 24,6' : 'mis. Skor 7,2'}
+          placeholder={timed ? (state.event === 'm500' || state.event === 'm1000' ? 'mis. 24,6 atau 1:04,2' : 'mis. 24,6') : 'mis. Skor 7,2'}
           aria-invalid={errors.result ? 'true' : undefined}
           aria-describedby={errors.result ? `${idPrefix}-result-err` : undefined}
         />
@@ -473,7 +474,7 @@ function EditResultForm({
   const initialMedal: MedalChoice = (result.medal ?? '') as MedalChoice
   const [fields, setFields] = useState<ResultFieldsState>({
     event: result.event,
-    resultValue: result.time_ms != null ? formatSecondsComma(result.time_ms / 1000, result.time_ms % 10 === 0 ? 1 : 2) : (result.result_label ?? ''),
+    resultValue: result.time_ms != null ? formatTimeFromMs(result.time_ms) : (result.result_label ?? ''),
     rank: result.rank != null ? String(result.rank) : '',
     fieldSize: result.field_size != null ? String(result.field_size) : '',
     medal: initialMedal,
