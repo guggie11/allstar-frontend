@@ -46,7 +46,7 @@ const SUMMARY = {
   active: 1, cuti: 1, nonaktif: 0, total: 2, new_this_month: 0,
   per_level: [
     { id: 'swift', name: 'Swift', alias: null, capacity: 20, member_count: 1 },
-    { id: 'c1', name: 'Canopus 1', alias: 'Elite 1', capacity: 8, member_count: 0 },
+    { id: 'c1', name: 'Canopus 1', alias: 'Elite 1', capacity: 8, member_count: 8 },
   ],
   per_program: [{ id: 'weekday', name: 'Reguler Weekday', member_count: 1 }],
   issues: [
@@ -164,6 +164,11 @@ for (const w of WIDTHS) {
       await expect(page.getByRole('heading', { name: 'Anggota' })).toBeVisible()
       await expect(page.getByRole('region', { name: 'Daftar anggota' }).getByText('Kirana Dewi')).toBeVisible()
       await expect(page.getByText('Anggota aktif', { exact: true })).toBeVisible()
+      // Ekspor Excel removed for Tahap 1 (owner round 2: dead button).
+      await expect(page.getByRole('button', { name: /Ekspor Excel/i })).toHaveCount(0)
+      // Canopus 1 is exactly full (8/8) — must NOT be painted red like
+      // over-capacity (owner round 2 + backend over_capacity now strict >).
+      await expect(page.getByText('8 / 8')).toHaveCSS('color', 'rgb(74, 76, 78)')
       await noOverflow(page)
       await page.screenshot({ path: shot(`am-list-${w.name}`), fullPage: true })
 

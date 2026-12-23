@@ -21,8 +21,8 @@ describe('fillLabel', () => {
 })
 
 describe('isOverCapacity', () => {
-  it('full is count >= capacity, not just equal (design: shown full)', () => {
-    expect(isOverCapacity(12, 12)).toBe(true)
+  it('strictly > capacity (owner decision round 2 + backend over_capacity): exactly full is not over', () => {
+    expect(isOverCapacity(12, 12)).toBe(false)
     expect(isOverCapacity(13, 12)).toBe(true)
     expect(isOverCapacity(11, 12)).toBe(false)
   })

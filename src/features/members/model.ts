@@ -29,7 +29,9 @@ export function fillLabel(count: number, capacity: number | null): string {
 }
 
 export function isOverCapacity(count: number, capacity: number | null): boolean {
-  return capacity !== null && count >= capacity
+  // Strictly over capacity (owner decision + backend over_capacity filter):
+  // exactly full (count === capacity) is NOT an issue anymore.
+  return capacity !== null && count > capacity
 }
 
 /**

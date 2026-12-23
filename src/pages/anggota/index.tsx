@@ -22,6 +22,7 @@ import {
   fillLabel,
   formatDate,
   initials,
+  isOverCapacity,
   rangeText,
   validateCoachInLevel,
   validateLevelMove,
@@ -139,11 +140,11 @@ export function AnggotaPage() {
           <span className="am-eyebrow">ANGGOTA · DATA ATLET &amp; ORANG TUA</span>
           <h1 className="am-h1">Anggota</h1>
         </div>
-        <div className="am-actions">
-          <button type="button" className="am-btn" onClick={() => setFlash('Ekspor disiapkan sebagai file Excel.')}>
-            Ekspor Excel
-          </button>
-        </div>
+        {/* "Ekspor Excel" removed for Tahap 1 (owner integration round 2):
+            it only flashed "Ekspor disiapkan..." and exported nothing — a
+            dead button is not allowed. Real export is a later-phase
+            deviation; "Tambah anggota lama" is a separate Tahap 1
+            deviation, not built yet either. */}
       </header>
 
       {flash && (
@@ -180,7 +181,9 @@ export function AnggotaPage() {
             const capacity = l.capacity
             const pct = capacity ? `${Math.min(100, Math.round((l.member_count / capacity) * 100))}%` : '0%'
             const on = levelF === l.id
-            const over = capacity !== null && l.member_count >= capacity
+            // Strictly over capacity, not exactly full (owner decision
+            // round 2 + backend over_capacity filter — both now use `>`).
+            const over = isOverCapacity(l.member_count, capacity)
             return (
               <button
                 key={l.id}

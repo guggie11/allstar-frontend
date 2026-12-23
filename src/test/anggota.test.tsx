@@ -61,7 +61,11 @@ const summary: MemberSummary = {
   nonaktif: 0,
   total: 2,
   new_this_month: 0,
-  per_level: [{ id: 'swift', name: 'Swift', alias: null, capacity: 20, member_count: 1 }],
+  per_level: [
+    { id: 'swift', name: 'Swift', alias: null, capacity: 20, member_count: 1 },
+    { id: 'full', name: 'Canopus 1', alias: null, capacity: 2, member_count: 2 },
+    { id: 'over', name: 'Canopus 2', alias: null, capacity: 2, member_count: 3 },
+  ],
   per_program: [{ id: 'we', name: 'Reguler Weekend', member_count: 1 }],
   issues: [
     { kind: 'no_level', label: 'Anggota tanpa level', count: 0 },
@@ -272,5 +276,22 @@ describe('AnggotaPage', () => {
     expect(await screen.findByText(/Level: Canopus 1 → Sirius \(hasil asesmen ulang\)/)).toBeInTheDocument()
     // Must not leak the raw uuid values anywhere.
     expect(screen.queryByText(/uuid-canopus-1|uuid-sirius/)).toBeNull()
+  })
+
+  it('"Ekspor Excel" is removed for Tahap 1 (owner round 2: it was a dead button)', async () => {
+    login(['members.read', 'members.update'])
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    expect(screen.queryByRole('button', { name: /Ekspor Excel/i })).toBeNull()
+  })
+
+  it('per-level fill colour: exactly full is normal, only strictly over capacity is red', async () => {
+    login(['members.read', 'members.update'])
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    const full = await screen.findByText('2 / 2') // Canopus 1: capacity 2, member_count 2
+    const over = await screen.findByText('3 / 2') // Canopus 2: capacity 2, member_count 3
+    expect(full).toHaveStyle({ color: '#4a4c4e' })
+    expect(over).toHaveStyle({ color: '#c0402a' })
   })
 })
