@@ -45,7 +45,7 @@ const STAFF = [
     work_hours: 'Sen–Sab · 07.00–12.00', status: 'active', joined_year: 2024, note: null, documents: [], account: null },
 ]
 
-async function mockBackend(page: Page) {
+async function mockBackend(page: Page, overrides: { coaches?: typeof COACHES } = {}) {
   await page.route('**/api/v1/auth/refresh', (route) => route.fulfill({ json: { data: { access_token: 'test-token' }, message: 'OK' } }))
   await page.route('**/api/v1/auth/me', (route) =>
     route.fulfill({ json: { data: { id: 'u1', name: 'Admin', email: 'admin@test.com', status: 'active', roles: [{ slug: 'super-admin', name: 'Super Admin' }], permissions: ['training.read', 'training.create', 'training.update', 'training.delete'] }, message: 'OK' } }),
@@ -55,7 +55,7 @@ async function mockBackend(page: Page) {
   await page.route('**/api/v1/notifications/unread-count', (route) => route.fulfill({ json: { data: { count: 0 }, message: 'OK' } }))
   await page.route('**/api/v1/notifications/**', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
 
-  await page.route('**/api/v1/training/coach-profiles', (route) => route.fulfill({ json: { data: COACHES, message: 'OK' } }))
+  await page.route('**/api/v1/training/coach-profiles', (route) => route.fulfill({ json: { data: overrides.coaches ?? COACHES, message: 'OK' } }))
   await page.route('**/api/v1/training/staff', (route) => route.fulfill({ json: { data: STAFF, message: 'OK' } }))
   await page.route('**/api/v1/training/class-levels', (route) => route.fulfill({ json: { data: LEVELS, message: 'OK' } }))
   await page.route('**/api/v1/training/programs', (route) => route.fulfill({ json: { data: PROGRAMS, message: 'OK' } }))
@@ -231,9 +231,28 @@ for (const w of WIDTHS) {
       await expect(card.getByText('Akun sudah dihapus')).toBeVisible()
       await expect(card.getByText('Akun login orang ini sudah dihapus di Pengguna & akses. Data di halaman ini tetap tersimpan.')).toBeVisible()
       await expect(card.getByRole('link', { name: /Atur di Pengguna & akses/ })).toHaveCount(0)
-      await expect(card.getByRole('switch', { name: 'Tampilkan di landing page' })).toBeDisabled()
+      const toggle = card.getByRole('switch', { name: 'Tampilkan di landing page' })
+      await expect(toggle).toBeDisabled()
+      await expect(toggle).toHaveAttribute('title', 'Akun sudah dihapus')
       await noOverflow(page)
       await cardScreenshot(page, 'cp-account-deleted-1440')
+    })
+
+    test(`akun dihapus + undangan masih pending: hanya AKUN DIHAPUS yang tampil (${w.name})`, async ({ page }) => {
+      // Rina Head sendiri: dibuat 'account_deleted=true' sambil 'account_status'
+      // masih 'pending' (akun dihapus sebelum undangan sempat diterima).
+      await mockBackend(page, {
+        coaches: COACHES.map((c) => (c.id === 'hc' ? { ...c, account_deleted: true, account_status: 'pending' } : c)),
+      })
+      await page.goto('/coaches')
+      const card = page.getByRole('article', { name: 'Rina Head' })
+      await expect(card).toBeVisible()
+      await expect(card.getByText('AKUN DIHAPUS')).toBeVisible()
+      await expect(card.getByText(/undangan belum diterima/)).toHaveCount(0)
+      const toggle = card.getByRole('switch', { name: 'Tampilkan di landing page' })
+      await expect(toggle).toBeDisabled()
+      await noOverflow(page)
+      await cardScreenshot(page, `cp-account-deleted-pending-${w.name}`)
     })
 
     test(`target sentuh >=44px (${w.name})`, async ({ page }) => {
