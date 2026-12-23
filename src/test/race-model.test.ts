@@ -207,4 +207,20 @@ describe('pbChartGeometry — kontrak §PB rule (nilai/urutan dari server, FE me
     expect(geo.dots[2].current).toBe(true)
     expect(geo.dots[0].current).toBe(false)
   })
+
+  it('aria-label pakai koma Indonesia ("26,1 detik"), BUKAN titik ("26.1 detik") — bug ditemukan di tes integrasi', () => {
+    const geo = pbChartGeometry([
+      { race_id: 'r1', date: '2025-08-10', ms: 26100 },
+      { race_id: 'r2', date: '2026-03-08', ms: 24800 },
+    ])
+    expect(geo.aria).toContain('26,1 detik')
+    expect(geo.aria).toContain('24,8 detik')
+    expect(geo.aria).not.toMatch(/\d\.\d detik/)
+  })
+
+  it('aria-label satu titik juga pakai koma', () => {
+    const geo = pbChartGeometry([{ race_id: 'r1', date: '2026-03-15', ms: 25900 }])
+    expect(geo.aria).toContain('25,9 detik')
+    expect(geo.aria).not.toMatch(/\d\.\d detik/)
+  })
 })

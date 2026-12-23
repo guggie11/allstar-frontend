@@ -157,6 +157,24 @@ beforeEach(() => {
       if (!body.name) {
         return HttpResponse.json({ error: { code: 'RACE_NAME_REQUIRED', message: 'Isi nama lomba dulu.', details: [], request_id: 'x' } }, { status: 422 })
       }
+      if (typeof body.name === 'string' && body.name.startsWith('__TOO_LONG__')) {
+        return HttpResponse.json(
+          { error: { code: 'RACE_NAME_TOO_LONG', message: 'Nama lomba terlalu panjang (maks. 150 huruf).', details: [], request_id: 'x' } },
+          { status: 422 },
+        )
+      }
+      if (typeof body.location === 'string' && body.location.startsWith('__TOO_LONG__')) {
+        return HttpResponse.json(
+          { error: { code: 'RACE_LOCATION_TOO_LONG', message: 'Lokasi terlalu panjang (maks. 150 huruf).', details: [], request_id: 'x' } },
+          { status: 422 },
+        )
+      }
+      if (typeof body.result_text === 'string' && body.result_text.startsWith('__TOO_LONG__')) {
+        return HttpResponse.json(
+          { error: { code: 'RACE_RESULT_TOO_LONG', message: 'Hasil lomba terlalu panjang (maks. 50 huruf).', details: [], request_id: 'x' } },
+          { status: 422 },
+        )
+      }
       const newRace = race({
         id: 'new1',
         name: String(body.name),
@@ -235,9 +253,9 @@ describe('Riwayat lomba — detail & PB BARU', () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Riwayat lomba' })
     expect(await screen.findAllByText('Kejuaraan Antarklub Seri 3')).not.toHaveLength(0)
-    expect(screen.getByText('PB BARU')).toBeInTheDocument()
-    expect(screen.getByText('24,8 dtk')).toBeInTheDocument()
-    expect(screen.getByText('1 dari 14')).toBeInTheDocument()
+    expect(screen.getAllByText('PB BARU').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('24,8 dtk').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('1 dari 14').length).toBeGreaterThan(0)
   })
 
   it('klik lomba lain mengganti detail', async () => {
@@ -246,6 +264,15 @@ describe('Riwayat lomba — detail & PB BARU', () => {
     await screen.findByRole('heading', { name: 'Riwayat lomba' })
     await user.click(screen.getByText('Fun Race Allstar'))
     expect(await screen.findByText('28,1 dtk')).toBeInTheDocument()
+  })
+
+  it('lokasi null: TIDAK menampilkan "Lokasi belum diisi" — render kosong (bug ditemukan di tes integrasi)', async () => {
+    racesById.medina.races[0].location = null
+    renderPage()
+    await screen.findByRole('heading', { name: 'Riwayat lomba' })
+    await screen.findAllByText('Kejuaraan Antarklub Seri 3')
+    expect(screen.queryByText('Lokasi belum diisi')).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Lokasi/)).not.toBeInTheDocument()
   })
 })
 
@@ -312,6 +339,69 @@ describe('Riwayat lomba — form Laporkan hasil lomba', () => {
     const eventSelect = screen.getByDisplayValue('Sprint 200 m') as HTMLSelectElement
     await user.selectOptions(eventSelect, 'classic_slalom')
     expect(screen.getByPlaceholderText('mis. Skor 7,2')).toBeInTheDocument()
+  })
+
+  it('maxLength: Nama lomba & Lokasi 150, Hasil (skor) slalom 50', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Riwayat lomba' })
+    await user.click(screen.getByRole('button', { name: '+ Laporkan hasil lomba' }))
+    expect(screen.getByPlaceholderText('mis. Kejuaraan antarklub')).toHaveAttribute('maxLength', '150')
+    expect(screen.getByPlaceholderText('mis. Bandung')).toHaveAttribute('maxLength', '150')
+    const eventSelect = screen.getByDisplayValue('Sprint 200 m') as HTMLSelectElement
+    await user.selectOptions(eventSelect, 'classic_slalom')
+    expect(screen.getByPlaceholderText('mis. Skor 7,2')).toHaveAttribute('maxLength', '50')
+  })
+
+  it('server 422 RACE_NAME_TOO_LONG dipetakan ke error field Nama lomba (bukan error umum)', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Riwayat lomba' })
+    await user.click(screen.getByRole('button', { name: '+ Laporkan hasil lomba' }))
+    await user.type(screen.getByPlaceholderText('mis. Kejuaraan antarklub'), '__TOO_LONG__')
+    const dateInput = screen.getByLabelText('Tanggal') as HTMLInputElement
+    await user.clear(dateInput)
+    await user.type(dateInput, '2026-06-01')
+    await user.type(screen.getByPlaceholderText('mis. 24,6'), '24,6')
+    await user.click(screen.getByRole('button', { name: 'Simpan hasil lomba' }))
+    const nameInput = await screen.findByPlaceholderText('mis. Kejuaraan antarklub')
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('Nama lomba terlalu panjang (maks. 150 huruf).')).toBeInTheDocument()
+  })
+
+  it('server 422 RACE_LOCATION_TOO_LONG dipetakan ke error field Lokasi', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Riwayat lomba' })
+    await user.click(screen.getByRole('button', { name: '+ Laporkan hasil lomba' }))
+    await user.type(screen.getByPlaceholderText('mis. Kejuaraan antarklub'), 'Lomba OK')
+    const dateInput = screen.getByLabelText('Tanggal') as HTMLInputElement
+    await user.clear(dateInput)
+    await user.type(dateInput, '2026-06-01')
+    await user.type(screen.getByPlaceholderText('mis. Bandung'), '__TOO_LONG__')
+    await user.type(screen.getByPlaceholderText('mis. 24,6'), '24,6')
+    await user.click(screen.getByRole('button', { name: 'Simpan hasil lomba' }))
+    const locationInput = await screen.findByPlaceholderText('mis. Bandung')
+    expect(locationInput).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('Lokasi terlalu panjang (maks. 150 huruf).')).toBeInTheDocument()
+  })
+
+  it('server 422 RACE_RESULT_TOO_LONG (nomor slalom) dipetakan ke error field Hasil (skor)', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Riwayat lomba' })
+    await user.click(screen.getByRole('button', { name: '+ Laporkan hasil lomba' }))
+    await user.type(screen.getByPlaceholderText('mis. Kejuaraan antarklub'), 'Lomba OK')
+    const dateInput = screen.getByLabelText('Tanggal') as HTMLInputElement
+    await user.clear(dateInput)
+    await user.type(dateInput, '2026-06-01')
+    const eventSelect = screen.getByDisplayValue('Sprint 200 m') as HTMLSelectElement
+    await user.selectOptions(eventSelect, 'classic_slalom')
+    await user.type(screen.getByPlaceholderText('mis. Skor 7,2'), '__TOO_LONG__')
+    await user.click(screen.getByRole('button', { name: 'Simpan hasil lomba' }))
+    const resultInput = await screen.findByPlaceholderText('mis. Skor 7,2')
+    expect(resultInput).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByText('Hasil lomba terlalu panjang (maks. 50 huruf).')).toBeInTheDocument()
   })
 })
 

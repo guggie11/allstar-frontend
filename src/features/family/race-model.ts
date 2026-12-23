@@ -179,7 +179,7 @@ export function pbChartGeometry(chart: PbChartPoint[]): PbChartGeometry {
       points: '',
       dots: [{ leftPct: 50, topPx: 70, label, month: monthShortOf(chart[0].date), current: true }],
       summary: null,
-      aria: `Grafik waktu Sprint 200 m: ${raceDateLong(chart[0].date)} ${label.replace(',', '.')} detik`,
+      aria: `Grafik waktu Sprint 200 m: ${raceDateLong(chart[0].date)} ${label} detik`,
     }
   }
   const plo = Math.min(...secs) - 0.6
@@ -200,7 +200,7 @@ export function pbChartGeometry(chart: PbChartPoint[]): PbChartGeometry {
     ? `↓ ${formatSecondsComma(diff, 1)} DTK SEJAK LOMBA PERTAMA`
     : `↑ ${formatSecondsComma(Math.abs(diff), 1)} DTK SEJAK LOMBA PERTAMA`
   const aria = `Grafik waktu Sprint 200 m: ${chart
-    .map((p, i) => `${raceDateLong(p.date)} ${formatSecondsComma(secs[i], 1).replace(',', '.')} detik`)
+    .map((p, i) => `${raceDateLong(p.date)} ${formatSecondsComma(secs[i], 1)} detik`)
     .join(', ')}`
   return { points, dots, summary, aria }
 }

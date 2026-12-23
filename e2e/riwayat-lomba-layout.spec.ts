@@ -145,8 +145,11 @@ for (const w of WIDTHS) {
       await mockBackend(page, raceHistoryWithData())
       await page.goto('/riwayat-lomba')
       await expect(page.getByRole('heading', { name: 'Riwayat lomba' })).toBeVisible()
-      await expect(page.getByText('PB BARU')).toBeVisible()
-      await expect(page.getByText('24,8 dtk')).toBeVisible()
+      // Tabel (>=560px kontainer) atau kartu (<560px) — keduanya ada di DOM,
+      // CSS container query menyembunyikan salah satunya; cek yang tampil saja.
+      const visibleResults = page.locator('.rl-results-table-view:visible, .rl-results-cards:visible')
+      await expect(visibleResults.getByText('PB BARU').first()).toBeVisible()
+      await expect(visibleResults.getByText('24,8 dtk').first()).toBeVisible()
       await expect(page.getByText('↓ 3,3 DTK SEJAK LOMBA PERTAMA')).toBeVisible()
       await expect(page.getByRole('img', { name: /Grafik waktu Sprint 200 m/ })).toBeVisible()
       await noOverflow(page)
@@ -206,6 +209,35 @@ for (const w of WIDTHS) {
       await page.goto('/riwayat-lomba')
       await expect(page.getByRole('heading', { name: 'Riwayat lomba' })).toBeVisible()
       await assertTouchTargets(page, ['.rl-chip', '.rl-race-card'])
+    })
+
+    test(`390: tabel hasil jadi kartu, tanpa scroll horizontal, tombol Ubah terlihat (${w.name})`, async ({ page }) => {
+      test.skip(w.width >= 560, 'hanya relevan di bawah breakpoint kartu (~560px)')
+      await mockBackend(page, raceHistoryWithData())
+      await page.goto('/riwayat-lomba')
+      await expect(page.getByRole('heading', { name: 'Riwayat lomba' })).toBeVisible()
+      await expect(page.locator('.rl-results-cards')).toBeVisible()
+      await expect(page.locator('.rl-results-table-view')).toBeHidden()
+      await noOverflow(page)
+      // Tombol Ubah (per hasil, di kartu) harus utuh di dalam viewport —
+      // bukan nyangkut di belakang scroll horizontal (bug ditemukan di tes integrasi).
+      const ubahButtons = page.locator('.rl-result-card-actions').getByRole('button', { name: 'Ubah' })
+      const count = await ubahButtons.count()
+      expect(count).toBeGreaterThan(0)
+      const viewportWidth = page.viewportSize()?.width ?? 390
+      for (let i = 0; i < count; i++) {
+        const box = await ubahButtons.nth(i).boundingBox()
+        expect(box).not.toBeNull()
+        if (box) {
+          expect(box.x).toBeGreaterThanOrEqual(0)
+          expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1)
+        }
+      }
+      // KPI: tidak ada garis pembatas nyasar di sisi kanan tiap baris saat
+      // menumpuk (bug ditemukan di tes integrasi) — grid 2 kolom, kolom
+      // kanan tidak boleh berborder-right.
+      const rightColBorder = await page.locator('.rl-stat:nth-child(2n)').first().evaluate((el) => getComputedStyle(el).borderRightWidth)
+      expect(rightColBorder).toBe('0px')
     })
   })
 }

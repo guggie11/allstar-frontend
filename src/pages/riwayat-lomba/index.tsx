@@ -174,6 +174,7 @@ function ResultFieldsFields({
           value={state.resultValue}
           onChange={(e) => setState({ ...state, resultValue: e.target.value })}
           placeholder={timed ? (state.event === 'm500' || state.event === 'm1000' ? 'mis. 24,6 atau 1:04,2' : 'mis. 24,6') : 'mis. Skor 7,2'}
+          maxLength={timed ? undefined : 50}
           aria-invalid={errors.result ? 'true' : undefined}
           aria-describedby={errors.result ? `${idPrefix}-result-err` : undefined}
         />
@@ -212,9 +213,10 @@ function ResultFieldsFields({
 }
 
 function raceFieldForCode(code: string | undefined): string | null {
-  if (code === 'RACE_NAME_REQUIRED') return 'name'
+  if (code === 'RACE_NAME_REQUIRED' || code === 'RACE_NAME_TOO_LONG') return 'name'
+  if (code === 'RACE_LOCATION_TOO_LONG') return 'location'
   if (code === 'RACE_DATE_INVALID') return 'date'
-  if (code === 'RACE_TIME_REQUIRED' || code === 'RACE_RESULT_REQUIRED') return 'result'
+  if (code === 'RACE_TIME_REQUIRED' || code === 'RACE_RESULT_REQUIRED' || code === 'RACE_RESULT_TOO_LONG') return 'result'
   if (code === 'RACE_RANK_INVALID') return 'rank'
   return null
 }
@@ -232,6 +234,7 @@ function CreateReportForm({ athleteId, onDone, onCancel }: { athleteId: string; 
   const uploadMutation = useUploadRaceFile(athleteId)
   const nameRef = useRef<HTMLInputElement>(null)
   const dateRef = useRef<HTMLInputElement>(null)
+  const locationRef = useRef<HTMLInputElement>(null)
   const resultRef = useRef<HTMLInputElement>(null)
   const rankRef = useRef<HTMLInputElement>(null)
 
@@ -317,6 +320,7 @@ function CreateReportForm({ athleteId, onDone, onCancel }: { athleteId: string; 
           setErrors({ [field]: apiMessage(err, fallback) })
           requestAnimationFrame(() => {
             if (field === 'name') nameRef.current?.focus()
+            else if (field === 'location') locationRef.current?.focus()
             else if (field === 'date') dateRef.current?.focus()
             else if (field === 'result') resultRef.current?.focus()
             else if (field === 'rank') rankRef.current?.focus()
@@ -344,6 +348,7 @@ function CreateReportForm({ athleteId, onDone, onCancel }: { athleteId: string; 
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="mis. Kejuaraan antarklub"
+            maxLength={150}
             aria-invalid={errors.name ? 'true' : undefined}
             aria-describedby={errors.name ? 'rl-name-err' : undefined}
           />
@@ -366,7 +371,17 @@ function CreateReportForm({ athleteId, onDone, onCancel }: { athleteId: string; 
         </label>
         <label>
           Lokasi (opsional)
-          <input className="pf-fld" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="mis. Bandung" />
+          <input
+            ref={locationRef}
+            className="pf-fld"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            placeholder="mis. Bandung"
+            maxLength={150}
+            aria-invalid={errors.location ? 'true' : undefined}
+            aria-describedby={errors.location ? 'rl-location-err' : undefined}
+          />
+          {errors.location && <span id="rl-location-err" role="alert" style={{ fontSize: 11, color: '#c0402a' }}>{errors.location}</span>}
         </label>
         <ResultFieldsFields
           state={fields}
@@ -411,23 +426,47 @@ function EditRaceForm({ athleteId, race, onDone, onCancel }: { athleteId: string
   const [name, setName] = useState(race.name)
   const [date, setDate] = useState(race.date)
   const [location, setLocation] = useState(race.location ?? '')
-  const [error, setError] = useState('')
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [formError, setFormError] = useState('')
   const mutation = useUpdateRace(athleteId)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const locationRef = useRef<HTMLInputElement>(null)
+  const dateRef = useRef<HTMLInputElement>(null)
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!name.trim()) {
-      setError('Isi nama lomba dulu.')
-      return
-    }
+    const errs: Record<string, string> = {}
+    if (!name.trim()) errs.name = 'Isi nama lomba dulu.'
     const dateErr = raceDateError(date)
-    if (dateErr) {
-      setError(dateErr)
+    if (dateErr) errs.date = dateErr
+    setErrors(errs)
+    setFormError('')
+    if (Object.keys(errs).length > 0) {
+      requestAnimationFrame(() => {
+        if (errs.name) nameRef.current?.focus()
+        else if (errs.date) dateRef.current?.focus()
+      })
       return
     }
     mutation.mutate(
       { raceId: race.id, payload: { name: name.trim(), date, location: trimOrNull(location) } },
-      { onSuccess: onDone, onError: (err) => setError(apiMessage(err, 'Gagal menyimpan. Coba lagi.')) },
+      {
+        onSuccess: onDone,
+        onError: (err) => {
+          const field = raceFieldForCode(apiCode(err))
+          const fallback = 'Gagal menyimpan. Coba lagi.'
+          if (field) {
+            setErrors({ [field]: apiMessage(err, fallback) })
+            requestAnimationFrame(() => {
+              if (field === 'name') nameRef.current?.focus()
+              else if (field === 'location') locationRef.current?.focus()
+              else if (field === 'date') dateRef.current?.focus()
+            })
+          } else {
+            setFormError(apiMessage(err, fallback))
+          }
+        },
+      },
     )
   }
 
@@ -436,18 +475,47 @@ function EditRaceForm({ athleteId, race, onDone, onCancel }: { athleteId: string
       <div className="rl-form-grid">
         <label>
           Nama lomba
-          <input className="pf-fld" value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            ref={nameRef}
+            className="pf-fld"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={150}
+            aria-invalid={errors.name ? 'true' : undefined}
+            aria-describedby={errors.name ? 'rl-edit-name-err' : undefined}
+          />
+          {errors.name && <span id="rl-edit-name-err" role="alert" style={{ fontSize: 11, color: '#c0402a' }}>{errors.name}</span>}
         </label>
         <label>
           Tanggal
-          <input type="date" className="pf-fld" value={date} max={todayISOWIB()} min={MIN_RACE_DATE} onChange={(e) => setDate(e.target.value)} />
+          <input
+            ref={dateRef}
+            type="date"
+            className="pf-fld"
+            value={date}
+            max={todayISOWIB()}
+            min={MIN_RACE_DATE}
+            onChange={(e) => setDate(e.target.value)}
+            aria-invalid={errors.date ? 'true' : undefined}
+            aria-describedby={errors.date ? 'rl-edit-date-err' : undefined}
+          />
+          {errors.date && <span id="rl-edit-date-err" role="alert" style={{ fontSize: 11, color: '#c0402a' }}>{errors.date}</span>}
         </label>
         <label>
           Lokasi (opsional)
-          <input className="pf-fld" value={location} onChange={(e) => setLocation(e.target.value)} />
+          <input
+            ref={locationRef}
+            className="pf-fld"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            maxLength={150}
+            aria-invalid={errors.location ? 'true' : undefined}
+            aria-describedby={errors.location ? 'rl-edit-location-err' : undefined}
+          />
+          {errors.location && <span id="rl-edit-location-err" role="alert" style={{ fontSize: 11, color: '#c0402a' }}>{errors.location}</span>}
         </label>
       </div>
-      {error && <span role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{error}</span>}
+      {formError && <span role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{formError}</span>}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
         <button type="button" className="pf-btn-ghost" onClick={onCancel}>Batal</button>
         <button type="submit" className="pf-btn-dark" disabled={mutation.isPending}>Simpan</button>
@@ -515,23 +583,46 @@ function EditResultForm({
     }
     mutation.mutate(
       { raceId, resultId: result.id, payload },
-      { onSuccess: onDone, onError: (err) => setFormError(apiMessage(err, 'Gagal menyimpan. Coba lagi.')) },
+      {
+        onSuccess: onDone,
+        onError: (err) => {
+          const field = raceFieldForCode(apiCode(err))
+          const fallback = 'Gagal menyimpan. Coba lagi.'
+          if (field === 'result' || field === 'rank') {
+            setErrors({ [field]: apiMessage(err, fallback) })
+            requestAnimationFrame(() => {
+              if (field === 'result') resultRef.current?.focus()
+              else rankRef.current?.focus()
+            })
+          } else {
+            setFormError(apiMessage(err, fallback))
+          }
+        },
+      },
     )
   }
 
   return (
+    <>
+      <form onSubmit={submit} className="rl-form" style={{ borderRadius: 0, border: 0, borderTop: '1px solid #eeeeee', padding: '12px 14px' }}>
+        <div className="rl-form-grid">
+          <ResultFieldsFields state={fields} setState={setFields} errors={errors} idPrefix={`er-${result.id}`} refs={{ result: resultRef, rank: rankRef }} />
+        </div>
+        {formError && <span role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{formError}</span>}
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" className="pf-btn-ghost" onClick={onCancel}>Batal</button>
+          <button type="submit" className="pf-btn-dark" disabled={mutation.isPending}>Simpan</button>
+        </div>
+      </form>
+    </>
+  )
+}
+
+function EditResultFormRow(props: Parameters<typeof EditResultForm>[0]) {
+  return (
     <tr>
       <td colSpan={5} style={{ padding: 0 }}>
-        <form onSubmit={submit} className="rl-form" style={{ borderRadius: 0, border: 0, borderTop: '1px solid #eeeeee', padding: '12px 14px' }}>
-          <div className="rl-form-grid">
-            <ResultFieldsFields state={fields} setState={setFields} errors={errors} idPrefix={`er-${result.id}`} refs={{ result: resultRef, rank: rankRef }} />
-          </div>
-          {formError && <span role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{formError}</span>}
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <button type="button" className="pf-btn-ghost" onClick={onCancel}>Batal</button>
-            <button type="submit" className="pf-btn-dark" disabled={mutation.isPending}>Simpan</button>
-          </div>
-        </form>
+        <EditResultForm {...props} />
       </td>
     </tr>
   )
@@ -718,21 +809,23 @@ function RiwayatLombaContent({ list, athleteId }: { list: FamilyAthleteListItem[
 
           <PbChart chart={history.pb_chart} />
 
-          <div className="rl-stats">
-            {raceStats.map((s) => (
-              <div key={s.label} className="rl-stat">
-                <span aria-hidden="true" style={{ flex: 'none', width: 36, height: 36, borderRadius: 10, background: s.iconBg, color: s.iconFg, display: 'grid', placeItems: 'center' }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={s.icon} /></svg>
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 12, color: '#6c6e70' }}>{s.label}</div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '4px 8px', marginTop: 2 }}>
-                    <span style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.02em' }}>{s.value}</span>
-                    {s.sub && <span className="pf-mono" style={{ fontSize: 11, color: '#1f7d52' }}>{s.sub}</span>}
+          <div className="rl-stats-wrap">
+            <div className="rl-stats">
+              {raceStats.map((s) => (
+                <div key={s.label} className="rl-stat">
+                  <span aria-hidden="true" style={{ flex: 'none', width: 36, height: 36, borderRadius: 10, background: s.iconBg, color: s.iconFg, display: 'grid', placeItems: 'center' }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={s.icon} /></svg>
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 12, color: '#6c6e70' }}>{s.label}</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '4px 8px', marginTop: 2 }}>
+                      <span style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.02em' }}>{s.value}</span>
+                      {s.sub && <span className="pf-mono" style={{ fontSize: 11, color: '#1f7d52' }}>{s.sub}</span>}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
 
           {reportOpen && (
@@ -822,7 +915,7 @@ function RiwayatLombaContent({ list, athleteId }: { list: FamilyAthleteListItem[
                       {raceDateParts(sel.date).day} {raceDateParts(sel.date).mon} {raceDateParts(sel.date).year} · {sel.discipline.toUpperCase()}
                     </span>
                     <h3 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: '-0.01em' }}>{sel.name}</h3>
-                    <span style={{ fontSize: 13, color: '#4a4c4e' }}>{sel.location ?? 'Lokasi belum diisi'}</span>
+                    {sel.location && <span style={{ fontSize: 13, color: '#4a4c4e' }}>{sel.location}</span>}
                   </div>
                   <div style={{ display: 'flex', gap: 6, alignSelf: 'flex-start' }}>
                     {!editingRace && !confirmDeleteRace && (
@@ -858,7 +951,7 @@ function RiwayatLombaContent({ list, athleteId }: { list: FamilyAthleteListItem[
 
                 {actionError && <span role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{actionError}</span>}
 
-                <div className="rl-detail-table-wrap" style={{ border: '1px solid #e2e3e3', borderRadius: 14, overflow: 'hidden' }}>
+                <div className="rl-detail-table-wrap rl-results-table-view" style={{ border: '1px solid #e2e3e3', borderRadius: 14, overflow: 'hidden' }}>
                   <table>
                     <thead>
                       <tr className="pf-mono" style={{ fontSize: 10, letterSpacing: '0.06em', color: '#6c6e70', background: '#f7f7f7' }}>
@@ -874,7 +967,7 @@ function RiwayatLombaContent({ list, athleteId }: { list: FamilyAthleteListItem[
                         const colors = medalColors(e.medal)
                         if (editingResultId === e.id) {
                           return (
-                            <EditResultForm
+                            <EditResultFormRow
                               key={e.id}
                               athleteId={athleteId}
                               raceId={sel.id}
@@ -892,10 +985,10 @@ function RiwayatLombaContent({ list, athleteId }: { list: FamilyAthleteListItem[
                                 <span className="pf-mono" style={{ fontSize: 9.5, padding: '2px 6px', borderRadius: 4, background: '#e8f5ee', color: '#1f7d52' }}>PB BARU</span>
                               )}
                             </td>
-                            <td className="pf-mono" style={{ textAlign: 'right' }}>{e.result_label}</td>
-                            <td className="pf-mono" style={{ textAlign: 'right' }}>{e.rank_label}</td>
+                            <td className="pf-mono rl-num" style={{ textAlign: 'right' }}>{e.result_label}</td>
+                            <td className="pf-mono rl-num" style={{ textAlign: 'right' }}>{e.rank_label}</td>
                             <td style={{ textAlign: 'right' }}>
-                              <span className="pf-mono" style={{ fontSize: 10, padding: '3px 7px', borderRadius: 5, background: colors.bg, color: colors.fg }}>{MEDAL_LABEL[e.medal ?? '']}</span>
+                              <span className="pf-mono rl-num" style={{ fontSize: 10, padding: '3px 7px', borderRadius: 5, background: colors.bg, color: colors.fg }}>{MEDAL_LABEL[e.medal ?? '']}</span>
                             </td>
                             <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                               {confirmDeleteResultId === e.id ? (
@@ -925,6 +1018,68 @@ function RiwayatLombaContent({ list, athleteId }: { list: FamilyAthleteListItem[
                       })}
                     </tbody>
                   </table>
+                </div>
+
+                {/* <560px (kontainer .rl-detail): kartu bertumpuk menggantikan tabel
+                    — kolom tidak lagi dipotong/discroll horizontal (lihat laporan bug),
+                    tombol Ubah/Hapus selalu terlihat penuh di dalam viewport. */}
+                <div className="rl-results-cards">
+                  {sel.results.map((e) => {
+                    const colors = medalColors(e.medal)
+                    if (editingResultId === e.id) {
+                      return (
+                        <div key={e.id} className="rl-result-card">
+                          <EditResultForm
+                            athleteId={athleteId}
+                            raceId={sel.id}
+                            result={e}
+                            onDone={() => setEditingResultId(null)}
+                            onCancel={() => setEditingResultId(null)}
+                          />
+                        </div>
+                      )
+                    }
+                    return (
+                      <div key={e.id} className="rl-result-card">
+                        <div>
+                          <span style={{ fontWeight: 500, fontSize: 14 }}>{e.event_label}</span>{' '}
+                          {e.is_pb_new && (
+                            <span className="pf-mono" style={{ fontSize: 9.5, padding: '2px 6px', borderRadius: 4, background: '#e8f5ee', color: '#1f7d52' }}>PB BARU</span>
+                          )}
+                        </div>
+                        <div className="rl-result-card-line pf-mono">
+                          <span>Hasil: {e.result_label}</span>
+                          <span>·</span>
+                          <span>Peringkat: {e.rank_label}</span>
+                          <span>·</span>
+                          <span style={{ padding: '3px 7px', borderRadius: 5, background: colors.bg, color: colors.fg }}>{MEDAL_LABEL[e.medal ?? '']}</span>
+                        </div>
+                        <div className="rl-result-card-actions">
+                          {confirmDeleteResultId === e.id ? (
+                            <>
+                              <button
+                                type="button"
+                                className="pf-btn-ghost"
+                                style={{ color: '#b53a22' }}
+                                onClick={() => deleteResultMutation.mutate({ raceId: sel.id, resultId: e.id }, {
+                                  onSettled: () => setConfirmDeleteResultId(null),
+                                  onError: (err) => setActionError(apiMessage(err, 'Gagal menghapus hasil.')),
+                                })}
+                              >
+                                Ya, hapus
+                              </button>
+                              <button type="button" className="pf-btn-ghost" onClick={() => setConfirmDeleteResultId(null)}>Batal</button>
+                            </>
+                          ) : (
+                            <>
+                              <button type="button" className="pf-btn-ghost" onClick={() => setEditingResultId(e.id)}>Ubah</button>
+                              <button type="button" className="pf-btn-ghost" style={{ color: '#b53a22' }} onClick={() => setConfirmDeleteResultId(e.id)}>Hapus</button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
