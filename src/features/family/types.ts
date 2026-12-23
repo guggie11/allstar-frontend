@@ -246,3 +246,89 @@ export interface FamilyMembersOut {
 export interface SendInvitationPayload {
   email: string
 }
+
+// Types for /api/v1/family/athletes/{id}/races (kontrak Riwayat lomba,
+// papan 3.6, desain v6). Mirrors allstar-backend schemas/family.py
+// field-for-field (final alignment TODO: lihat laporan).
+
+export type RaceEventKey = 'sprint_200' | 'm500' | 'm1000' | 'classic_slalom' | 'speed_slalom' | 'battle_slide'
+export type RaceDiscipline = 'Speed' | 'Slalom' | 'Campuran'
+export type Medal = 'emas' | 'perak' | 'perunggu' | null
+
+export interface RaceResultOut {
+  id: string
+  event: RaceEventKey
+  event_label: string
+  time_ms: number | null
+  result_label: string
+  rank: number | null
+  field_size: number | null
+  rank_label: string
+  medal: Medal
+  is_pb_new: boolean
+}
+
+export interface RaceFileOut {
+  id: string
+  content_type: string
+  is_pdf: boolean
+  label: string
+}
+
+export interface RaceOut {
+  id: string
+  name: string
+  date: string
+  location: string | null
+  discipline: RaceDiscipline
+  coach_note: string | null
+  best_label: string
+  results: RaceResultOut[]
+  files: RaceFileOut[]
+}
+
+export interface PbChartPoint {
+  race_id: string
+  date: string
+  ms: number
+}
+
+export interface RaceStats {
+  races: number
+  medals: { emas: number; perak: number; perunggu: number }
+  pb_200: { ms: number; sub_text: string | null } | null
+}
+
+export interface RaceHistoryOut {
+  stats: RaceStats
+  pb_chart: PbChartPoint[]
+  years: number[]
+  races: RaceOut[]
+}
+
+export interface ReportResultPayload {
+  name: string
+  date: string
+  location?: string | null
+  event: RaceEventKey
+  time_seconds?: number
+  result_text?: string
+  rank?: number | null
+  field_size?: number | null
+  medal?: Exclude<Medal, null>
+}
+
+export interface UpdateRacePayload {
+  name?: string
+  date?: string
+  location?: string | null
+}
+
+export interface UpdateResultPayload {
+  event?: RaceEventKey
+  time_seconds?: number
+  result_text?: string
+  rank?: number | null
+  field_size?: number | null
+  medal?: Exclude<Medal, null>
+}

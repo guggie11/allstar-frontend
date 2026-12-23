@@ -91,6 +91,21 @@ export const router = createBrowserRouter([
       }
     },
   },
+  // Riwayat lomba (orang tua), Tahap papan 3.6 (desain v6). Sama kerangka
+  // (sidebar atlet) dengan /profil-anak, bukan AppLayout admin.
+  {
+    path: '/riwayat-lomba',
+    lazy: async () => {
+      const { RiwayatLombaPage } = await import('../pages/riwayat-lomba')
+      return {
+        Component: () => (
+          <ProtectedRoute>
+            <RiwayatLombaPage />
+          </ProtectedRoute>
+        ),
+      }
+    },
+  },
   {
     path: '/forgot-password',
     lazy: async () => {

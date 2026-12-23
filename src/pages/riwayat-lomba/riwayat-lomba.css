@@ -1,0 +1,96 @@
+/* Halaman Riwayat lomba (orang tua), kontrak papan 3.6, desain v6
+   RiwayatLomba.dc.html. Kerangka (sidebar/kartu anak/tablist) memakai
+   kelas .pf- yang sama dengan Profil anak (profil-anak.css, diimpor di
+   index.tsx) — kelas di sini (.rl-) khusus bagian riwayat lomba. */
+
+.rl-chip-group { display: flex; gap: 2px; padding: 3px; background: #ffffff; border: 1px solid #e2e3e3; border-radius: 12px; flex-wrap: wrap; }
+.rl-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.rl-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 16px;
+  padding: 12px 8px;
+}
+.rl-stat {
+  flex: 1 1 150px;
+  padding: 0 16px;
+  border-right: 1px solid #e2e3e3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.rl-stat:last-child { border-right: 0; }
+
+.rl-pb-card { background: #ffffff; border: 1px solid #e2e3e3; border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.rl-pb-chart { position: relative; height: 170px; margin: 14px 6px 0; }
+.rl-pb-dot { position: absolute; transform: translate(-50%, -50%); width: 10px; height: 10px; border-radius: 50%; border: 2px solid #1b1c1e; box-sizing: border-box; }
+.rl-pb-label { position: absolute; transform: translate(-50%, -24px); font-size: 11px; white-space: nowrap; }
+.rl-pb-month { position: absolute; bottom: 0; transform: translateX(-50%); font-size: 10px; color: #6c6e70; white-space: nowrap; }
+
+.rl-race-list { flex: 2 1 340px; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rl-race-card {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  container-type: inline-size;
+}
+.rl-race-card:hover { border-color: #c9cacb !important; }
+@container (max-width: 260px) {
+  .rl-race-card { flex-wrap: wrap; }
+}
+
+.rl-detail {
+  flex: 3 1 460px;
+  min-width: 0;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  container-type: inline-size;
+}
+.rl-detail table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rl-detail th { text-align: left; font-weight: 400; padding: 9px 12px; }
+.rl-detail th[data-align='right'] { text-align: right; }
+.rl-detail td { padding: 10px 12px; border-top: 1px solid #eeeeee; }
+/* Container query: tabel hasil di kartu sempit — kolom peringkat/medali tetap terbaca, bukan dipotong (table scroll horizontal). */
+@container (max-width: 360px) {
+  .rl-detail-table-wrap { overflow-x: auto; }
+}
+
+.rl-form { background: #ffffff; border: 1px solid #d8452a; border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.rl-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; font-size: 12px; }
+.rl-form label { display: flex; flex-direction: column; gap: 5px; }
+
+@media (pointer: coarse) {
+  .rl-chip,
+  .rl-race-card,
+  .rl-file-chip {
+    min-height: 44px;
+  }
+}
+.rl-file-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #e2e3e3; font-size: 12px; }
