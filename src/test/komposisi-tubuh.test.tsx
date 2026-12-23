@@ -318,6 +318,13 @@ describe('Komposisi tubuh — render halaman', () => {
     expect(screen.getByText(/terakhir 131,9 cm/)).toBeInTheDocument()
   })
 
+  it('kartu Lemak Tubuh: kg lemak tanpa delta sendiri (hanya otot rangka yang punya sub-delta)', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Komposisi tubuh' })
+    // fixture: deltas.fat_kg = 'TETAP' dan deltas.skeletal = 'TETAP' → hanya satu yang tampil (otot rangka).
+    expect(screen.getAllByText('TETAP')).toHaveLength(1)
+  })
+
   it('baris "Pengukuran terakhir" tidak menyebut alat (BIA) dan tidak ada "· diukur" bila measured_by kosong', async () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Komposisi tubuh' })

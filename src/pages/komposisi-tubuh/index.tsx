@@ -576,8 +576,8 @@ function KomposisiTubuhContent({ list, athleteId }: { list: FamilyAthleteListIte
           value = latestPoint!.fat_pct != null ? fmtComma(latestPoint!.fat_pct, 1) : '—'
           delta = meta!.deltas.fat_pct ?? ''
           if (latestPoint!.fat_kg != null) {
+            // Desain: kg lemak tanpa delta sendiri (delta hanya untuk otot rangka).
             sub = `${fmtComma(latestPoint!.fat_kg, 1)} kg`
-            subDelta = meta!.deltas.fat_kg ?? ''
           }
         } else {
           value = latestPoint!.muscle_kg != null ? fmtComma(latestPoint!.muscle_kg, 1) : '—'
