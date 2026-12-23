@@ -1,4 +1,4 @@
-import type { MemberStatus } from './queries'
+import type { MemberIssue, MemberStatus } from './queries'
 
 /** Inisial 1-2 huruf, mis. "Kirana Dewi" → "KD". */
 export function initials(name: string): string {
@@ -67,26 +67,19 @@ export function validateCoachInLevel(coachId: string | null | undefined, levelCo
   return levelCoachIds.includes(coachId)
 }
 
-export interface IssueCounts {
-  no_level: number
-  no_program: number
-  over_capacity: number
-  cuti: number
+/** Backend already returns issues as a list with Indonesian labels
+ * (MemberSummaryOut.issues: list[MemberIssue], kontrak §Anggota — hanya item
+ * yang bisa dihitung sekarang, tanpa data iuran/absensi). FE just sums it. */
+export function totalIssues(issues: MemberIssue[]): number {
+  return issues.reduce((n, i) => n + i.count, 0)
 }
 
-/** Daftar "Perlu tindakan" dari ringkasan (kontrak §Anggota: hanya item yang
- * bisa dihitung sekarang — tanpa data iuran/absensi). */
-export function issueList(issues: IssueCounts): Array<{ key: string; label: string; count: number }> {
-  return [
-    { key: 'no_level', label: 'Belum punya level', count: issues.no_level },
-    { key: 'no_program', label: 'Belum punya program', count: issues.no_program },
-    { key: 'over_capacity', label: 'Level melebihi kapasitas', count: issues.over_capacity },
-    { key: 'cuti', label: 'Sedang cuti', count: issues.cuti },
-  ]
-}
-
-export function totalIssues(issues: IssueCounts): number {
-  return issues.no_level + issues.no_program + issues.over_capacity + issues.cuti
+/** Format an ISO datetime (backend UTCDateTime) as "3 Des 2026" for display. */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+export function formatDate(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return '—'
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
 
 /** "Menampilkan 1–12 dari 45 anggota" (desain §Anggota pagination). */

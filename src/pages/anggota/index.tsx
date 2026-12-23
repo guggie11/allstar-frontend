@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { usePermission } from '@/features/auth/usePermission'
 import {
   type MemberDetail,
@@ -17,8 +17,8 @@ import {
   STATUS_LABEL,
   STATUS_LOOK,
   fillLabel,
+  formatDate,
   initials,
-  issueList,
   rangeText,
   totalIssues,
   validateCoachInLevel,
@@ -32,6 +32,10 @@ const PROG_COLORS = ['#1b1c1e', '#d8452a', '#a3a5a7', '#2e9e6b', '#5b87a8']
 const avatarColor = (seed: string) =>
   AVATAR_COLORS[Math.abs([...seed].reduce((a, c) => a + c.charCodeAt(0), 0)) % AVATAR_COLORS.length]
 
+// Backend list filter `status` only knows active/cuti/nonaktif (contract
+// §Anggota). "Semua" sends no status; "Perlu tindakan" has no server-side
+// equivalent, so it is a best-effort client filter over the current page
+// only (deviation — reported).
 type Tab = 'semua' | 'active' | 'cuti' | 'nonaktif' | 'tindakan'
 const TABS: Array<[Tab, string]> = [
   ['semua', 'Semua'],
@@ -41,11 +45,13 @@ const TABS: Array<[Tab, string]> = [
   ['tindakan', 'Perlu tindakan'],
 ]
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 20
 
 /** Anggota (new page, kontrak §Anggota, design v6 AnggotaManagement.dc.html).
- *  Tahap 1: Hadir/Iuran/Pesan & riwayat pesan tidak dibangun — "Belum
- *  tersedia" dan tidak ada tombol mati (kontrak §5). */
+ *  Shapes verified against ka-backend (schemas/members.py,
+ *  api/v1/members/{router,service}.py). Tahap 1: Hadir/Iuran/Pesan &
+ *  riwayat pesan tidak dibangun — "Belum tersedia" dan tidak ada tombol
+ *  mati (kontrak §5). */
 export function AnggotaPage() {
   const canUpdate = usePermission('members.update')
   const [tab, setTab] = useState<Tab>('semua')
@@ -63,16 +69,37 @@ export function AnggotaPage() {
   const { data: coachList = [] } = useCoaches()
   const { data: summary } = useMemberSummary()
 
-  const statusParam: MemberStatus | 'tindakan' | 'semua' = tab
+  const serverStatus: MemberStatus | undefined =
+    tab === 'active' || tab === 'cuti' || tab === 'nonaktif' ? tab : undefined
   const { data: listResp, isLoading: listLoading, isError: listErr, refetch: refetchList } = useMembers({
-    status: statusParam,
+    status: serverStatus,
     level_id: levelF || undefined,
     program_id: progF || undefined,
-    q: search || undefined,
+    search: search || undefined,
     page,
     page_size: PAGE_SIZE,
   })
-  const rows = listResp?.items ?? []
+
+  const overCapacityLevelIds = useMemo(
+    () =>
+      new Set(
+        (summary?.per_level ?? [])
+          .filter((l) => l.capacity !== null && l.member_count >= l.capacity)
+          .map((l) => l.id),
+      ),
+    [summary],
+  )
+  const allRows = listResp?.items ?? []
+  const rows =
+    tab === 'tindakan'
+      ? allRows.filter(
+          (r) =>
+            !r.level ||
+            !r.program ||
+            r.status === 'cuti' ||
+            (r.level && overCapacityLevelIds.has(r.level.id)),
+        )
+      : allRows
   const total = listResp?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
@@ -99,8 +126,12 @@ export function AnggotaPage() {
   const doBulkMove = async () => {
     if (!bulkProgram || pickedIds.length === 0) return
     const progName = programList.find((p) => p.id === bulkProgram)?.name ?? ''
-    const res = await bulkMove.mutateAsync({ ids: pickedIds, program_id: bulkProgram })
-    setFlash(`${res.moved} anggota dipindah ke ${progName}.`)
+    const res = await bulkMove.mutateAsync({ athlete_ids: pickedIds, program_id: bulkProgram })
+    setFlash(
+      res.skipped.length
+        ? `${res.moved} anggota dipindah ke ${progName}; ${res.skipped.length} dilewati.`
+        : `${res.moved} anggota dipindah ke ${progName}.`,
+    )
     setPicked({})
   }
 
@@ -130,12 +161,8 @@ export function AnggotaPage() {
       <section aria-label="Ringkasan anggota" className="am-kpi">
         <Kpi label="Anggota aktif" value={summary?.active ?? '—'} sub={summary ? `dari ${summary.total}` : ''} onClick={() => reset({ tab: 'active' })} />
         <Kpi label="Cuti" value={summary?.cuti ?? '—'} sub="iuran dibekukan" fg="#96731a" onClick={() => reset({ tab: 'cuti' })} />
+        <Kpi label="Nonaktif" value={summary?.nonaktif ?? '—'} sub="tidak berlatih" fg="#4a4c4e" onClick={() => reset({ tab: 'nonaktif' })} />
         <Kpi label="Baru bulan ini" value={summary?.new_this_month ?? '—'} sub="dari pendaftaran" fg="#1f7d52" />
-        <Kpi
-          label="Asesmen ulang"
-          value={summary ? `${summary.assessment_done}/${summary.assessment_total}` : '—'}
-          sub="selesai"
-        />
         <Kpi
           label="Perlu tindakan"
           value={summary ? totalIssues(summary.issues) : '—'}
@@ -152,57 +179,48 @@ export function AnggotaPage() {
             <h2 className="am-mini__title">Per level · terisi / kuota</h2>
           </div>
           {!summary && <div className="am-skel" />}
-          {summary?.by_level.map((l) => {
+          {summary?.per_level.map((l) => {
             const capacity = l.capacity
-            const pct = (n: number) => (capacity ? `${Math.min(100, Math.round((n / capacity) * 100))}%` : '0%')
-            const on = levelF === l.level_id
-            const over = capacity !== null && l.active + l.cuti >= capacity
+            const pct = capacity ? `${Math.min(100, Math.round((l.member_count / capacity) * 100))}%` : '0%'
+            const on = levelF === l.id
+            const over = capacity !== null && l.member_count >= capacity
             return (
               <button
-                key={l.level_id}
+                key={l.id}
                 type="button"
                 className={`am-level-row${on ? ' am-level-row--on' : ''}`}
                 aria-pressed={on}
-                onClick={() => reset({ levelF: on ? '' : l.level_id })}
+                onClick={() => reset({ levelF: on ? '' : l.id })}
               >
-                <span className="am-level-row__name">{l.level_name}</span>
+                <span className="am-level-row__name">{l.alias ? `${l.name} (${l.alias})` : l.name}</span>
                 <span className="am-level-row__bar">
-                  <span style={{ width: pct(l.active), background: '#d8452a' }} />
-                  <span style={{ width: pct(l.cuti), background: '#a3a5a7' }} />
+                  <span style={{ width: pct, background: over ? '#c0402a' : '#d8452a' }} />
                 </span>
                 <span className="am-level-row__count" style={{ color: over ? '#c0402a' : '#4a4c4e' }}>
-                  {fillLabel(l.active + l.cuti, capacity)}
+                  {fillLabel(l.member_count, capacity)}
                 </span>
               </button>
             )
           })}
-          <span className="am-hint">Abu-abu = cuti. Klik level untuk menyaring tabel.</span>
+          <span className="am-hint">Hanya menghitung anggota aktif. Klik level untuk menyaring tabel.</span>
         </div>
 
         <div className="am-mini__card">
           <h2 className="am-mini__title">Program latihan</h2>
-          {summary && (
-            <DonutPrograms programs={summary.by_program} />
-          )}
+          {summary && <DonutPrograms programs={summary.per_program} />}
         </div>
 
         <div className="am-mini__card">
           <h2 className="am-mini__title" style={{ marginBottom: 4 }}>
             Perlu tindakan
           </h2>
-          {summary &&
-            issueList(summary.issues).map((i) => (
-              <button
-                key={i.key}
-                type="button"
-                className="am-issue"
-                onClick={() => reset({ tab: 'tindakan' })}
-              >
-                <span className="am-issue__dot" style={{ background: i.count ? '#c0402a' : '#a3a5a7' }} />
-                <span style={{ flex: 1 }}>{i.label}</span>
-                <span className="am-issue__count">{i.count}</span>
-              </button>
-            ))}
+          {summary?.issues.map((i) => (
+            <button key={i.kind} type="button" className="am-issue" onClick={() => reset({ tab: 'tindakan' })}>
+              <span className="am-issue__dot" style={{ background: i.count ? '#c0402a' : '#a3a5a7' }} />
+              <span style={{ flex: 1 }}>{i.label}</span>
+              <span className="am-issue__count">{i.count}</span>
+            </button>
+          ))}
         </div>
       </section>
 
@@ -248,7 +266,7 @@ export function AnggotaPage() {
                 aria-label="Cari anggota"
                 value={search}
                 onChange={(e) => reset({ search: e.target.value })}
-                placeholder="Nama, no. anggota, orang tua"
+                placeholder="Nama atau no. pendaftaran"
               />
             </label>
           </div>
@@ -361,15 +379,15 @@ function Kpi(props: { label: string; value: number | string; sub: string; fg?: s
   )
 }
 
-function DonutPrograms({ programs }: { programs: { program_id: string; program_name: string; active: number }[] }) {
-  const total = programs.reduce((n, p) => n + p.active, 0)
+function DonutPrograms({ programs }: { programs: { id: string; name: string; member_count: number }[] }) {
+  const total = programs.reduce((n, p) => n + p.member_count, 0)
   let acc = 0
   const stops = programs.map((p, i) => {
     const start = acc
-    acc += total ? (p.active / total) * 360 : 0
+    acc += total ? (p.member_count / total) * 360 : 0
     return `${PROG_COLORS[i % PROG_COLORS.length]} ${start}deg ${acc}deg`
   })
-  const ariaLabel = `Anggota aktif per program: ${programs.map((p) => `${p.program_name} ${p.active}`).join(', ')}`
+  const ariaLabel = `Anggota aktif per program: ${programs.map((p) => `${p.name} ${p.member_count}`).join(', ')}`
   return (
     <div className="am-donut-row">
       <div role="img" aria-label={ariaLabel} className="am-donut" style={{ background: total ? `conic-gradient(${stops.join(', ')})` : '#e2e3e3' }}>
@@ -380,11 +398,11 @@ function DonutPrograms({ programs }: { programs: { program_id: string; program_n
       </div>
       <div className="am-prog-legend">
         {programs.map((p, i) => (
-          <div key={p.program_id} className="am-prog-row">
+          <div key={p.id} className="am-prog-row">
             <span className="am-prog-dot" style={{ background: PROG_COLORS[i % PROG_COLORS.length] }} />
-            <span style={{ minWidth: 0 }}>{p.program_name}</span>
-            <span style={{ fontFamily: 'Geist Mono, monospace', fontWeight: 600 }}>{p.active}</span>
-            <span className="am-prog-meta">{total ? `${Math.round((p.active / total) * 100)}%` : '0%'}</span>
+            <span style={{ minWidth: 0 }}>{p.name}</span>
+            <span style={{ fontFamily: 'Geist Mono, monospace', fontWeight: 600 }}>{p.member_count}</span>
+            <span className="am-prog-meta">{total ? `${Math.round((p.member_count / total) * 100)}%` : '0%'}</span>
           </div>
         ))}
       </div>
@@ -428,9 +446,9 @@ function MemberRow({
           <span className="am-who__name">{item.name}</span>
           <span className="am-who__meta">
             <span style={{ fontFamily: 'Geist Mono, monospace', fontSize: 10 }}>
-              {item.member_no} · {item.age} TH
+              {item.reg_no ?? '—'} · {item.age} TH
             </span>{' '}
-            · {item.parent_name || 'Atlet dewasa'}
+            · {item.is_self ? 'Atlet dewasa' : (item.parent_name ?? '—')}
           </span>
         </span>
       </span>
@@ -478,6 +496,8 @@ function DetailPanel({
     )
   }
 
+  const owner = m.family_accounts.find((f) => f.is_owner)
+
   return (
     <aside aria-label="Detail anggota" className="am-detail">
       <div className="am-detail__head">
@@ -487,7 +507,7 @@ function DetailPanel({
         <div style={{ flex: 1, minWidth: 0 }}>
           <h2 className="am-detail__name">{m.name}</h2>
           <div className="am-detail__no">
-            {m.member_no} · {m.age} TAHUN
+            {m.reg_no ?? '—'} · {m.age} TAHUN
           </div>
         </div>
         <span className="am-pill" style={{ background: STATUS_LOOK[m.status][0], color: STATUS_LOOK[m.status][1] }}>
@@ -503,16 +523,31 @@ function DetailPanel({
         <dt>Coach</dt>
         <dd>{m.coach?.name ?? '—'}</dd>
         <dt>Berlatih sejak</dt>
-        <dd>{m.since ?? '—'}</dd>
-        <dt>{m.family.parent_name ? 'Orang tua' : 'Kontak'}</dt>
+        <dd>{formatDate(m.since)}</dd>
+        <dt>{m.is_self ? 'Kontak' : 'Orang tua'}</dt>
         <dd>
-          {(m.family.parent_name || m.name) +
-            (m.family.siblings.length ? ` · juga ${m.family.siblings.join(', ')}` : '')}
+          {m.is_self
+            ? (m.phone ?? '—')
+            : `${m.parent_name ?? owner?.name ?? '—'}${owner?.phone ? ` · ${owner.phone}` : ''}`}
         </dd>
         <dt>Akun keluarga</dt>
-        <dd>{m.family.accounts_note}</dd>
-        <dt>Nomor HP</dt>
-        <dd>{m.phone ?? '—'}</dd>
+        <dd>
+          {m.family_accounts.length
+            ? `${m.family_accounts.length} akun (${m.family_accounts.map((f) => f.relation ?? f.name).join(', ')})`
+            : '—'}
+        </dd>
+        {m.status === 'cuti' && m.cuti_note && (
+          <>
+            <dt>Alasan cuti</dt>
+            <dd>{m.cuti_note}</dd>
+          </>
+        )}
+        {m.status === 'nonaktif' && m.nonaktif_reason && (
+          <>
+            <dt>Alasan nonaktif</dt>
+            <dd>{m.nonaktif_reason}</dd>
+          </>
+        )}
         <dt>Hadir</dt>
         <dd className="am-note am-note--muted">Belum tersedia</dd>
         <dt>Iuran</dt>
@@ -551,13 +586,13 @@ function DetailPanel({
             RIWAYAT PERUBAHAN
           </span>
           <ol className="am-events">
-            {m.events.length === 0 && <li className="am-note">Belum ada riwayat.</li>}
-            {m.events.map((ev) => (
+            {m.history.length === 0 && <li className="am-note">Belum ada riwayat.</li>}
+            {m.history.map((ev) => (
               <li key={ev.id} className="am-event">
-                <span className="am-event__when">{ev.at}</span>
+                <span className="am-event__when">{formatDate(ev.at)}</span>
                 <span>
                   {eventLabel(ev)}
-                  <span className="am-event__who">{ev.by_user_name}</span>
+                  <span className="am-event__who">{ev.by_user_name ?? 'Sistem'}</span>
                 </span>
               </li>
             ))}
@@ -574,7 +609,7 @@ function DetailPanel({
   )
 }
 
-function eventLabel(ev: MemberDetail['events'][number]): string {
+function eventLabel(ev: MemberDetail['history'][number]): string {
   const base = `${ev.kind}: ${ev.from_value ?? '—'} → ${ev.to_value ?? '—'}`
   return ev.reason ? `${base} (${ev.reason})` : base
 }
@@ -603,7 +638,9 @@ function KelasPane({
 
   const currentLevel = levels.find((l) => l.id === level)
   // Sabotage check: coach pilihan harus salah satu coach level ini.
-  const levelCoachIds = currentLevel?.coaches?.map((c) => c.id) ?? coaches.map((c) => c.id)
+  const levelCoachIds =
+    currentLevel?.coaches?.map((c) => c.id) ?? member.coach_options.map((c) => c.id) ?? coaches.map((c) => c.id)
+  const coachOptions = currentLevel?.coaches ?? member.coach_options
   const levelChanged = level !== (member.level?.id ?? '')
   const changed = program !== (member.program?.id ?? '') || coach !== (member.coach?.id ?? '') || levelChanged
 
@@ -621,9 +658,9 @@ function KelasPane({
     try {
       await move.mutateAsync({
         id: member.id,
-        level_id: level || undefined,
-        program_id: program || undefined,
-        coach_id: coach || null,
+        level_id: level || null,
+        program_id: program || null,
+        coach_profile_id: coach || null,
         reason: levelChanged ? reason.trim() : undefined,
       })
       onFlash(`${member.name}: perubahan kelas/level tersimpan di riwayat.`)
@@ -648,7 +685,15 @@ function KelasPane({
       </label>
       <label className="am-lbl">
         Level
-        <select className="am-fld" value={level} disabled={!canUpdate} onChange={(e) => setLevel(e.target.value)}>
+        <select
+          className="am-fld"
+          value={level}
+          disabled={!canUpdate}
+          onChange={(e) => {
+            setLevel(e.target.value)
+            setCoach('')
+          }}
+        >
           <option value="">—</option>
           {levels.map((l) => (
             <option key={l.id} value={l.id}>
@@ -661,7 +706,7 @@ function KelasPane({
         Coach
         <select className="am-fld" value={coach} disabled={!canUpdate} onChange={(e) => setCoach(e.target.value)}>
           <option value="">— belum ditentukan —</option>
-          {(currentLevel?.coaches ?? coaches).map((c) => (
+          {coachOptions.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
@@ -748,7 +793,8 @@ function StatusPane({ member, canUpdate, onFlash }: { member: MemberDetail; canU
             <input className="am-fld" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="mis. cedera lutut" />
           </label>
           <p className="am-note">
-            Iuran tidak ditagih selama cuti. Tempat di kelas tetap disimpan dan anggota aktif lagi otomatis setelah cuti selesai.
+            Cuti tanpa batas waktu — tempat di kelas tetap disimpan dan iuran tidak ditagih sampai admin mengaktifkan
+            kembali secara manual.
           </p>
         </>
       )}

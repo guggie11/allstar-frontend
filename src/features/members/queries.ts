@@ -2,61 +2,43 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/shared/api/client'
 import type { ApiSuccess } from '@/shared/api/types'
 
-/** Anggota (Kelas + Anggota kontrak §Anggota). Tahap 1: no Hadir/Iuran/Pesan
- *  data yet — those fields are intentionally absent from this contract, the
- *  UI shows "Belum tersedia" instead of inventing numbers. */
+/** Anggota (Kelas + Anggota kontrak §Anggota). Shapes match the real backend
+ *  (src/app/schemas/members.py, src/app/api/v1/members/{router,service}.py,
+ *  worktree ka-backend commits a410708..4dbfa43) field by field. Tahap 1:
+ *  no Hadir/Iuran/Pesan data yet — the UI shows "Belum tersedia" instead of
+ *  inventing numbers. */
 
 export type MemberStatus = 'active' | 'cuti' | 'nonaktif'
+export type MemberSort = 'name' | '-name' | 'since' | '-since'
 
-export interface Ref {
+export interface MemberLevelRef {
+  id: string
+  name: string
+  alias: string | null
+}
+export interface MemberProgramRef {
+  id: string
+  name: string
+}
+export interface MemberCoachRef {
   id: string
   name: string
 }
 
 export interface MemberListItem {
   id: string
-  member_no: string
+  reg_no: string | null
   name: string
   age: number
+  sex: 'L' | 'P'
+  is_self: boolean
   parent_name: string | null
-  level: Ref | null
-  program: Ref | null
-  coach: Ref | null
-  status: MemberStatus
-  since: string | null
-}
-
-export interface MemberEvent {
-  id: string
-  /** e.g. "status", "level", "program", "coach". */
-  kind: string
-  from_value: string | null
-  to_value: string | null
-  reason: string | null
-  by_user_name: string
-  at: string
-}
-
-export interface MemberDetail extends MemberListItem {
   phone: string | null
-  /** Existing family-account data (read-only here; managed under Keluarga). */
-  family: {
-    parent_name: string | null
-    phone: string | null
-    siblings: string[]
-    accounts_note: string
-  }
-  events: MemberEvent[]
-}
-
-export interface MemberFilters {
-  status?: MemberStatus | 'tindakan' | 'semua'
-  level_id?: string
-  program_id?: string
-  coach_id?: string
-  q?: string
-  page?: number
-  page_size?: number
+  level: MemberLevelRef | null
+  program: MemberProgramRef | null
+  coach: MemberCoachRef | null
+  status: MemberStatus
+  since: string
 }
 
 export interface MemberListResponse {
@@ -66,49 +48,97 @@ export interface MemberListResponse {
   page_size: number
 }
 
+export interface MemberEvent {
+  id: string
+  kind: 'status' | 'level' | 'program' | 'coach'
+  from_value: string | null
+  to_value: string | null
+  reason: string | null
+  by_user_name: string | null
+  at: string
+}
+
+export interface FamilyAccount {
+  user_id: string
+  name: string
+  relation: string | null
+  phone: string
+  is_owner: boolean
+}
+
+export interface MemberDetail {
+  id: string
+  reg_no: string | null
+  name: string
+  birth_date: string
+  age: number
+  sex: 'L' | 'P'
+  is_self: boolean
+  status: MemberStatus
+  level: MemberLevelRef | null
+  program: MemberProgramRef | null
+  coach: MemberCoachRef | null
+  coach_options: MemberCoachRef[]
+  parent_name: string | null
+  phone: string | null
+  family_accounts: FamilyAccount[]
+  since: string
+  cuti_note: string | null
+  nonaktif_reason: string | null
+  history: MemberEvent[]
+}
+
+export interface MemberFilters {
+  status?: MemberStatus
+  level_id?: string
+  program_id?: string
+  coach_id?: string
+  search?: string
+  sort?: MemberSort
+  page?: number
+  page_size?: number
+}
+
 export interface MemberLevelSummary {
-  level_id: string
-  level_name: string
+  id: string
+  name: string
+  alias: string | null
   capacity: number | null
-  active: number
-  cuti: number
+  member_count: number
 }
-
 export interface MemberProgramSummary {
-  program_id: string
-  program_name: string
-  active: number
+  id: string
+  name: string
+  member_count: number
 }
-
+export interface MemberIssue {
+  kind: 'no_level' | 'no_program' | 'over_capacity' | 'cuti'
+  label: string
+  count: number
+}
 export interface MemberSummary {
-  total: number
   active: number
   cuti: number
   nonaktif: number
+  total: number
   new_this_month: number
-  assessment_done: number
-  assessment_total: number
-  by_level: MemberLevelSummary[]
-  by_program: MemberProgramSummary[]
-  issues: {
-    no_level: number
-    no_program: number
-    over_capacity: number
-    cuti: number
-  }
+  per_level: MemberLevelSummary[]
+  per_program: MemberProgramSummary[]
+  issues: MemberIssue[]
 }
 
 const KEY = ['members']
 
 function qs(filters: MemberFilters): Record<string, unknown> {
   const out: Record<string, unknown> = {}
-  if (filters.status && filters.status !== 'semua') out.status = filters.status
+  if (filters.status) out.status = filters.status
   if (filters.level_id) out.level_id = filters.level_id
   if (filters.program_id) out.program_id = filters.program_id
   if (filters.coach_id) out.coach_id = filters.coach_id
-  if (filters.q) out.q = filters.q
+  if (filters.search) out.search = filters.search
+  out.sort = filters.sort ?? 'name'
   out.page = filters.page ?? 1
-  out.page_size = filters.page_size ?? 12
+  out.page_size = filters.page_size ?? 20
   return out
 }
 
@@ -141,12 +171,14 @@ function useInvalidate() {
   return () => qc.invalidateQueries({ queryKey: KEY })
 }
 
+/** PATCH /members/:id/move body (schemas.members.MemberMoveIn). Omitted =
+ *  untouched; `level_id: null` clears the level (and the coach with it).
+ *  `reason` is required by the backend when level_id changes. */
 export interface MoveMemberBody {
   id: string
-  level_id?: string
-  program_id?: string
-  coach_id?: string | null
-  /** Required when level_id changes without a level test (kontrak §Anggota). */
+  level_id?: string | null
+  program_id?: string | null
+  coach_profile_id?: string | null
   reason?: string
 }
 
@@ -159,26 +191,36 @@ export function useMoveMember() {
   })
 }
 
+/** POST /members/bulk-move body (schemas.members.BulkMoveIn). */
 export interface BulkMoveBody {
-  ids: string[]
+  athlete_ids: string[]
   program_id: string
+}
+export interface BulkMoveSkip {
+  athlete_id: string
+  code: string
+  message: string
+}
+export interface BulkMoveResult {
+  moved: number
+  skipped: BulkMoveSkip[]
 }
 
 export function useBulkMoveProgram() {
   const invalidate = useInvalidate()
   return useMutation({
     mutationFn: async (body: BulkMoveBody) =>
-      (await apiClient.post<ApiSuccess<{ moved: number }>>('/members/bulk-move-program', body)).data.data,
+      (await apiClient.post<ApiSuccess<BulkMoveResult>>('/members/bulk-move', body)).data.data,
     onSuccess: invalidate,
   })
 }
 
+/** POST /members/:id/status body (schemas.members.MemberStatusIn). No time
+ *  limit on cuti (owner decision): no `cuti_months`, no end date in the UI. */
 export interface ChangeStatusBody {
   id: string
   status: MemberStatus
-  /** Required for cuti/nonaktif (kontrak §3: reason wajib). */
   reason?: string
-  cuti_months?: number
 }
 
 export function useChangeMemberStatus() {

@@ -38,18 +38,23 @@ const TIERS = [{ id: 't', name: 'Pemula', description: null, order_index: 0, is_
 const DISCS = [{ id: 'ss', name: 'Speed Slalom', description: null, order_index: 0, is_active: true, used: 0, color: null }]
 
 const MEMBERS = [
-  { id: 'm1', member_no: 'AS-26001', name: 'Kirana Dewi', age: 9, parent_name: 'Budi Dewi', level: { id: 'swift', name: 'Swift' }, program: { id: 'weekday', name: 'Reguler Weekday' }, coach: { id: 'cd', name: 'Coach Dani' }, status: 'active', since: 'Jul 2026' },
-  { id: 'm2', member_no: 'AS-26002', name: 'Laras Wening', age: 12, parent_name: 'Rina Wening', level: { id: 'c1', name: 'Canopus 1' }, program: null, coach: null, status: 'cuti', since: 'Mar 2026' },
+  { id: 'm1', reg_no: 'REG-2026-00001', name: 'Kirana Dewi', age: 9, sex: 'P', is_self: false, parent_name: 'Budi Dewi', phone: '0812-xxxx-1200', level: { id: 'swift', name: 'Swift', alias: null }, program: { id: 'weekday', name: 'Reguler Weekday' }, coach: { id: 'cd', name: 'Coach Dani' }, status: 'active', since: '2026-07-01T00:00:00Z' },
+  { id: 'm2', reg_no: 'REG-2026-00002', name: 'Laras Wening', age: 12, sex: 'P', is_self: false, parent_name: 'Rina Wening', phone: '0813-xxxx-1300', level: { id: 'c1', name: 'Canopus 1', alias: 'Elite 1' }, program: null, coach: null, status: 'cuti', since: '2026-03-01T00:00:00Z' },
 ]
 
 const SUMMARY = {
-  total: 2, active: 1, cuti: 1, nonaktif: 0, new_this_month: 0, assessment_done: 1, assessment_total: 2,
-  by_level: [
-    { level_id: 'swift', level_name: 'Swift', capacity: 20, active: 1, cuti: 0 },
-    { level_id: 'c1', level_name: 'Canopus 1', capacity: 8, active: 0, cuti: 1 },
+  active: 1, cuti: 1, nonaktif: 0, total: 2, new_this_month: 0,
+  per_level: [
+    { id: 'swift', name: 'Swift', alias: null, capacity: 20, member_count: 1 },
+    { id: 'c1', name: 'Canopus 1', alias: 'Elite 1', capacity: 8, member_count: 0 },
   ],
-  by_program: [{ program_id: 'weekday', program_name: 'Reguler Weekday', active: 1 }],
-  issues: { no_level: 0, no_program: 1, over_capacity: 0, cuti: 1 },
+  per_program: [{ id: 'weekday', name: 'Reguler Weekday', member_count: 1 }],
+  issues: [
+    { kind: 'no_level', label: 'Anggota tanpa level', count: 0 },
+    { kind: 'no_program', label: 'Anggota tanpa program', count: 1 },
+    { kind: 'over_capacity', label: 'Level melebihi kapasitas', count: 0 },
+    { kind: 'cuti', label: 'Sedang cuti', count: 1 },
+  ],
 }
 
 async function mockBackend(page: Page) {
@@ -71,7 +76,7 @@ async function mockBackend(page: Page) {
   await page.route('**/api/v1/curriculum/categories', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
 
   await page.route('**/api/v1/members/summary', (route) => route.fulfill({ json: { data: SUMMARY, message: 'OK' } }))
-  await page.route(/\/api\/v1\/members\?/, (route) => route.fulfill({ json: { data: { items: MEMBERS, total: MEMBERS.length, page: 1, page_size: 12 }, message: 'OK' } }))
+  await page.route(/\/api\/v1\/members\?/, (route) => route.fulfill({ json: { data: { items: MEMBERS, total: MEMBERS.length, page: 1, page_size: 20 }, message: 'OK' } }))
   await page.route(/\/api\/v1\/members\/(m1|m2)$/, (route) => {
     const id = route.request().url().split('/').pop()
     const m = MEMBERS.find((x) => x.id === id)!
@@ -79,9 +84,12 @@ async function mockBackend(page: Page) {
       json: {
         data: {
           ...m,
-          phone: '0812-xxxx-1200',
-          family: { parent_name: m.parent_name, phone: '0812-xxxx-1200', siblings: [], accounts_note: 'Ayah & ibu, 2 akun aktif' },
-          events: [{ id: 'e1', kind: 'status', from_value: null, to_value: 'active', reason: null, by_user_name: 'Admin · Rina', at: '3 Des' }],
+          birth_date: '2017-05-01',
+          coach_options: m.level ? [{ id: 'cd', name: 'Coach Dani' }] : [],
+          family_accounts: [{ user_id: 'u-parent', name: m.parent_name, relation: 'Ayah', phone: m.phone, is_owner: true }],
+          cuti_note: m.status === 'cuti' ? 'Cedera lutut' : null,
+          nonaktif_reason: null,
+          history: [{ id: 'e1', kind: 'status', from_value: null, to_value: 'active', reason: null, by_user_name: 'Admin · Rina', at: '2026-12-03T06:42:42Z' }],
         },
         message: 'OK',
       },
@@ -119,7 +127,7 @@ for (const w of WIDTHS) {
       await page.goto('/anggota')
       await expect(page.getByRole('heading', { name: 'Anggota' })).toBeVisible()
       await expect(page.getByRole('region', { name: 'Daftar anggota' }).getByText('Kirana Dewi')).toBeVisible()
-      await expect(page.getByText('Anggota aktif')).toBeVisible()
+      await expect(page.getByText('Anggota aktif', { exact: true })).toBeVisible()
       await noOverflow(page)
       await page.screenshot({ path: shot(`am-list-${w.name}`), fullPage: true })
 

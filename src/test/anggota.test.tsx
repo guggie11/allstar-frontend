@@ -13,15 +13,18 @@ const ROOTS = ['http://localhost:8000/api/v1', 'http://localhost/api/v1']
 
 const member = (over: Partial<MemberListItem> = {}): MemberListItem => ({
   id: 'm1',
-  member_no: 'AS-26001',
+  reg_no: 'REG-2026-00001',
   name: 'Kirana Dewi',
   age: 9,
+  sex: 'P',
+  is_self: false,
   parent_name: 'Budi Dewi',
-  level: { id: 'swift', name: 'Swift' },
+  phone: '0812-xxxx-1200',
+  level: { id: 'swift', name: 'Swift', alias: null },
   program: { id: 'we', name: 'Reguler Weekend' },
   coach: { id: 'c1', name: 'Coach Dani' },
   status: 'active',
-  since: 'Jul 2026',
+  since: '2026-07-01T00:00:00Z',
   ...over,
 })
 
@@ -31,23 +34,41 @@ const members: MemberListItem[] = [
 ]
 
 const detail = (m: MemberListItem): MemberDetail => ({
-  ...m,
-  phone: '0812-xxxx-1200',
-  family: { parent_name: m.parent_name, phone: '0812-xxxx-1200', siblings: [], accounts_note: 'Ayah & ibu, 2 akun aktif' },
-  events: [{ id: 'e1', kind: 'status', from_value: null, to_value: 'active', reason: null, by_user_name: 'Admin · Rina', at: '3 Des' }],
+  id: m.id,
+  reg_no: m.reg_no,
+  name: m.name,
+  birth_date: '2017-05-01',
+  age: m.age,
+  sex: m.sex,
+  is_self: m.is_self,
+  status: m.status,
+  level: m.level,
+  program: m.program,
+  coach: m.coach,
+  coach_options: m.level ? [{ id: 'c1', name: 'Coach Dani' }] : [],
+  parent_name: m.parent_name,
+  phone: m.phone,
+  family_accounts: [{ user_id: 'u-parent', name: m.parent_name ?? 'Orang tua', relation: 'Ayah', phone: '0812-xxxx-1200', is_owner: true }],
+  since: m.since,
+  cuti_note: m.status === 'cuti' ? 'Cedera lutut' : null,
+  nonaktif_reason: null,
+  history: [{ id: 'e1', kind: 'status', from_value: null, to_value: 'active', reason: null, by_user_name: 'Admin · Rina', at: '2026-12-03T06:42:42Z' }],
 })
 
 const summary: MemberSummary = {
-  total: 2,
   active: 1,
   cuti: 1,
   nonaktif: 0,
+  total: 2,
   new_this_month: 0,
-  assessment_done: 1,
-  assessment_total: 2,
-  by_level: [{ level_id: 'swift', level_name: 'Swift', capacity: 20, active: 1, cuti: 1 }],
-  by_program: [{ program_id: 'we', program_name: 'Reguler Weekend', active: 1 }],
-  issues: { no_level: 0, no_program: 0, over_capacity: 0, cuti: 1 },
+  per_level: [{ id: 'swift', name: 'Swift', alias: null, capacity: 20, member_count: 1 }],
+  per_program: [{ id: 'we', name: 'Reguler Weekend', member_count: 1 }],
+  issues: [
+    { kind: 'no_level', label: 'Anggota tanpa level', count: 0 },
+    { kind: 'no_program', label: 'Anggota tanpa program', count: 0 },
+    { kind: 'over_capacity', label: 'Level melebihi kapasitas', count: 0 },
+    { kind: 'cuti', label: 'Sedang cuti', count: 1 },
+  ],
 }
 
 function login(permissions: string[]) {
@@ -76,7 +97,7 @@ beforeEach(() => {
       http.get(`${root}/training/coaches`, () => HttpResponse.json({ data: [], message: 'ok' })),
       http.get(`${root}/members/summary`, () => HttpResponse.json({ data: summary, message: 'ok' })),
       http.get(`${root}/members`, () =>
-        HttpResponse.json({ data: { items: members, total: members.length, page: 1, page_size: 12 }, message: 'ok' }),
+        HttpResponse.json({ data: { items: members, total: members.length, page: 1, page_size: 20 }, message: 'ok' }),
       ),
       http.get(`${root}/members/:id`, ({ params }) => {
         const m = members.find((x) => x.id === params.id) ?? members[0]
@@ -119,5 +140,14 @@ describe('AnggotaPage', () => {
     await screen.findByText('Kirana Dewi')
     await userEvent.click(await screen.findByRole('tab', { name: 'Status' }))
     expect(screen.queryByRole('button', { name: /Ajukan cuti|Nonaktifkan anggota|Aktifkan kembali/ })).toBeNull()
+  })
+
+  it('cuti note no longer mentions a time limit (owner decision: no cuti_months)', async () => {
+    login(['members.read', 'members.update'])
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Status' }))
+    expect(screen.getByText(/cuti tanpa batas waktu/i)).toBeInTheDocument()
+    expect(screen.queryByText(/otomatis setelah cuti selesai/i)).toBeNull()
   })
 })

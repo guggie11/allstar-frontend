@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   fillLabel,
+  formatDate,
   initials,
   isOverCapacity,
-  issueList,
   rangeText,
   totalIssues,
   validateCoachInLevel,
@@ -72,14 +72,27 @@ describe('validateCoachInLevel — sabotage: coach list limited to the level', (
   })
 })
 
-describe('issueList / totalIssues', () => {
-  const issues = { no_level: 2, no_program: 1, over_capacity: 3, cuti: 4 }
-  it('lists only the items computable in Tahap 1 (no payment/attendance)', () => {
-    const list = issueList(issues)
-    expect(list.map((i) => i.key)).toEqual(['no_level', 'no_program', 'over_capacity', 'cuti'])
-  })
+describe('totalIssues — backend already returns issues as a labelled list', () => {
+  const issues = [
+    { kind: 'no_level' as const, label: 'Anggota tanpa level', count: 2 },
+    { kind: 'no_program' as const, label: 'Anggota tanpa program', count: 1 },
+    { kind: 'over_capacity' as const, label: 'Level melebihi kapasitas', count: 3 },
+    { kind: 'cuti' as const, label: 'Sedang cuti', count: 4 },
+  ]
   it('sums all issue counts', () => {
     expect(totalIssues(issues)).toBe(10)
+  })
+  it('zero issues', () => {
+    expect(totalIssues([])).toBe(0)
+  })
+})
+
+describe('formatDate', () => {
+  it('formats an ISO UTC datetime as "3 Des 2026"', () => {
+    expect(formatDate('2026-12-03T06:42:42Z')).toBe('3 Des 2026')
+  })
+  it('falls back to a dash for an unparsable value', () => {
+    expect(formatDate('')).toBe('—')
   })
 })
 
