@@ -9,13 +9,23 @@
  *    "Booking Sesi Latihan" disembunyikan; item "Pendaftaran" ditambahkan.
  * 3. Tidak ada unggah file (Tahap 3), tidak ada undangan ayah/ibu (Tahap 2).
  */
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import axios from 'axios'
-import { useAuthStore } from '@/features/auth/store'
 import { usePatchRelation } from '@/features/registration/queries'
 import { fieldForErrorCode, focusFirstError, isEmail } from '@/features/registration/validation'
-import { useAuthedBlobUrl, openAuthedFileInNewTab } from '@/features/family/blob'
+import { openAuthedFileInNewTab } from '@/features/family/blob'
+import {
+  AuthedImage,
+  ErrorState,
+  Icon,
+  KidAvatarCircle,
+  KidPicker,
+  Sidebar,
+  Skel,
+  useAthleteDrawer,
+  useFocusOnChange,
+} from '@/features/family/shell'
 import {
   useAddContact,
   useCancelInvitation,
@@ -94,212 +104,6 @@ function apiCode(err: unknown): string | undefined {
     return body?.error?.code
   }
   return undefined
-}
-
-/** Di bawah lebar ini (tablet/ponsel) sidebar jadi laci, seperti AppLayout. */
-const DRAWER_QUERY = '(max-width: 1023px)'
-
-function useIsDrawer(): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      const mq = window.matchMedia(DRAWER_QUERY)
-      mq.addEventListener('change', cb)
-      return () => mq.removeEventListener('change', cb)
-    },
-    () => window.matchMedia(DRAWER_QUERY).matches,
-    () => false,
-  )
-}
-
-/** Pindahkan fokus ke elemen ini begitu `value` berubah dari kosong ke berisi. */
-function useFocusOnChange<T extends HTMLElement>(value: string) {
-  const ref = useRef<T>(null)
-  useEffect(() => {
-    if (value) ref.current?.focus()
-  }, [value])
-  return ref
-}
-
-const ICONS: Record<string, string> = {
-  home: 'M3 11l9-7 9 7v9h-6v-6H9v6H3z',
-  cal: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
-  chart: 'M4 20V11M10 20V5M16 20v-6M2 20h20',
-  book: 'M4 5h7v15H4zM13 5h7v15h-7z',
-  trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5v2a3 3 0 0 0 3 3M16 6h3v2a3 3 0 0 1-3 3M12 13v4M8 20h8',
-  card: 'M3 6h18v13H3zM3 10h18',
-  msg: 'M4 5h16v11H9l-5 4z',
-  user: 'M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6',
-  scale: 'M4 4h16v16H4zM8 10a4 4 0 0 1 8 0M12 10l2.5-2.5',
-  school: 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5',
-  heart: 'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z',
-  skate: 'M4 14h12l3-3V6M4 14v2h15v-2M6 19a1.5 1.5 0 1 0 0 .1M11 19a1.5 1.5 0 1 0 0 .1M16 19a1.5 1.5 0 1 0 0 .1',
-  folder: 'M3 7h6l2 2h10v10H3z',
-  photo: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15 9a1.5 1.5 0 1 0 0 .1',
-  contacts: 'M6 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M2 20c.8-3.5 3.5-5 7-5s6.2 1.5 7 5M15 6a3 3 0 1 1 3 5M18 15c2 .6 3.4 2.2 4 5',
-  mail: 'M4 6h16v12H4zM4 6l8 7 8-7',
-}
-
-function Icon({ name, size = 16, stroke = '#1b1c1e', width = 1.8 }: { name: string; size?: number; stroke?: string; width?: number }) {
-  return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round">
-      <path d={ICONS[name]} />
-    </svg>
-  )
-}
-
-/**
- * Gambar privat (dokumen/foto) via blob terautentikasi, dengan kerangka
- * (skeleton) selagi memuat dan role=alert + "Coba lagi" bila gagal —
- * dipakai di viewer, grid galeri, dan "Lihat" dokumen bergambar.
- */
-function AuthedImage({
-  path,
-  alt,
-  style,
-}: {
-  path: string
-  alt: string
-  style?: React.CSSProperties
-}) {
-  const { url, loading, error, retry } = useAuthedBlobUrl(path)
-  if (loading) {
-    return <div className="pf-skel" style={style} aria-hidden="true" />
-  }
-  if (error) {
-    return (
-      <div
-        role="alert"
-        style={{
-          ...style,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 6,
-          background: '#f4f4f4',
-          fontSize: 11,
-          color: '#6c6e70',
-          textAlign: 'center',
-          padding: 6,
-          boxSizing: 'border-box',
-        }}
-      >
-        <span>{error}</span>
-        <button type="button" className="pf-btn-ghost" style={{ minHeight: 26, padding: '0 8px', fontSize: 11 }} onClick={retry}>
-          Coba lagi
-        </button>
-      </div>
-    )
-  }
-  if (!url) return null
-  return <img src={url} alt={alt} style={style} />
-}
-
-/**
- * Avatar bulat anak: foto sampul (cover) bila ada, inisial sebagai
- * cadangan instan selagi blob dimuat (menghindari lompatan tata letak) —
- * dipakai di kartu anak (HeaderCard) dan chip pemilih anak (D5).
- */
-function KidAvatarCircle({
-  size,
-  fontSize,
-  color,
-  initials,
-  path,
-  testId,
-}: {
-  size: number
-  fontSize: number
-  color: string
-  initials: string
-  path: string | null
-  testId?: string
-}) {
-  const { url } = useAuthedBlobUrl(path)
-  const base: React.CSSProperties = { width: size, height: size, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center' }
-  if (path && url) {
-    return <img src={url} alt="" data-testid={testId} style={{ ...base, objectFit: 'cover' }} />
-  }
-  return (
-    <span data-testid={testId} style={{ ...base, background: color, color: '#ffffff', fontSize, fontWeight: 600 }}>
-      {initials}
-    </span>
-  )
-}
-
-// Item navigasi sidebar yang belum dibangun di fase ini: nonaktif + "SEGERA".
-const NAV_ITEMS: Array<{ label: string; icon: string; href: string | null }> = [
-  { label: 'Beranda', icon: 'home', href: null },
-  { label: 'Pendaftaran', icon: 'folder', href: '/daftar' },
-  { label: 'Jadwal latihan', icon: 'cal', href: null },
-  { label: 'Progres', icon: 'chart', href: null },
-  { label: 'Komposisi tubuh', icon: 'scale', href: null },
-  { label: 'Riwayat lomba', icon: 'trophy', href: null },
-  { label: 'Kelas saya', icon: 'book', href: null },
-  { label: 'Pembayaran', icon: 'card', href: null },
-  { label: 'Pesan', icon: 'msg', href: null },
-  { label: 'Profil', icon: 'user', href: '/profil-anak' },
-]
-
-function Sidebar({ athletes }: { athletes: Array<{ is_self: boolean }> }) {
-  const user = useAuthStore((s) => s.user)
-  const allSelf = athletes.length > 0 && athletes.every((a) => a.is_self)
-  const subtitle = allSelf ? 'ATLET' : `ORANG TUA · ${athletes.length} ANAK`
-  return (
-    <aside className="pf-sb">
-      <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '4px 8px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <span style={{ fontSize: 14, fontWeight: 600, letterSpacing: '0.14em' }}>ALLSTAR</span>
-          <span className="pf-mono" style={{ fontSize: 10, color: '#6c6e70' }}>AKADEMI ATLET</span>
-        </div>
-      </a>
-      <nav className="pf-sb-nav" aria-label="Menu atlet">
-        {NAV_ITEMS.map((item) => {
-          const current = item.label === 'Profil'
-          if (!item.href) {
-            return (
-              <span key={item.label} className="pf-nav-disabled">
-                <Icon name={item.icon} size={19} stroke="#a3a5a7" width={1.6} />
-                <span style={{ flex: 1 }}>{item.label}</span>
-                <span className="pf-mono" style={{ fontSize: 10, color: '#a3a5a7' }}>SEGERA</span>
-              </span>
-            )
-          }
-          return (
-            <a
-              key={item.label}
-              href={item.href}
-              aria-current={current ? 'page' : undefined}
-              style={{
-                background: current ? '#ffffff' : 'transparent',
-                boxShadow: current ? '0 1px 2px rgba(27,28,30,0.06)' : 'none',
-                fontWeight: current ? 600 : 400,
-                color: current ? '#1b1c1e' : '#4a4c4e',
-              }}
-            >
-              <Icon name={item.icon} size={19} stroke="currentColor" width={1.6} />
-              <span style={{ flex: 1 }}>{item.label}</span>
-            </a>
-          )
-        })}
-      </nav>
-      <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ background: '#f4f4f4', border: '1px solid #e2e3e3', borderRadius: 16, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span className="pf-mono" style={{ fontSize: 10, letterSpacing: '0.08em', color: '#6c6e70' }}>AKUN ORANG TUA</span>
-          <span style={{ fontSize: 12, lineHeight: 1.5, color: '#4a4c4e' }}>Satu akun untuk semua anak. Pilih anak di atas halaman untuk melihat dan mengubah profilnya.</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px' }}>
-          <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#1b1c1e', color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 600, flex: 'none' }}>
-            {initialsOf(user?.name ?? '')}
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 500 }}>{user?.name}</div>
-            <div className="pf-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{subtitle}</div>
-          </div>
-        </div>
-      </div>
-    </aside>
-  )
 }
 
 const TABS: Array<{ key: string; label: string }> = [
@@ -1599,11 +1403,6 @@ function HeaderCard({ detail, color }: { detail: FamilyAthleteDetail; color: str
   )
 }
 
-/** Blok abu-abu generik untuk status memuat — ukuran tetap supaya tidak ada "layout jump" saat data asli datang. */
-function Skel({ width, height = 14, radius = 6 }: { width: number | string; height?: number; radius?: number }) {
-  return <div className="pf-skel" style={{ width, height, borderRadius: radius }} aria-hidden="true" />
-}
-
 /** Kerangka kartu anak (HeaderCard) + tablist + satu kartu bagian, dipakai saat `detailQuery` masih memuat. */
 function ContentSkeleton() {
   return (
@@ -1642,23 +1441,6 @@ function ContentSkeleton() {
   )
 }
 
-/** Status gagal generik (pesan server + tombol "Coba lagi" yang memuat ulang). */
-function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div
-      role="alert"
-      className="pf-card"
-      style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, maxWidth: 420 }}
-    >
-      <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Gagal memuat</h2>
-      <p style={{ margin: 0, fontSize: 14, color: '#6c6e70' }}>{message}</p>
-      <button type="button" className="pf-btn-dark" onClick={onRetry}>
-        Coba lagi
-      </button>
-    </div>
-  )
-}
-
 /** Kerangka halaman penuh (sidebar + header + kartu), dipakai sebelum daftar anak diketahui. */
 function PageSkeleton() {
   return (
@@ -1690,68 +1472,8 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
   const detailQuery = useFamilyAthlete(athleteId)
   const tabParam = params.get('tab')
   const [tab, setTab] = useState(tabParam === 'keluarga' ? 'keluarga' : 'umum')
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const isDrawer = useIsDrawer()
+  const { isDrawer, drawerOpen, setDrawerOpen, drawerPanelRef, drawerToggleRef } = useAthleteDrawer()
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
-  const drawerPanelRef = useRef<HTMLDivElement | null>(null)
-  const drawerToggleRef = useRef<HTMLButtonElement | null>(null)
-  const drawerWasOpenRef = useRef(false)
-
-  function drawerFocusables(panel: HTMLElement): HTMLElement[] {
-    return Array.from(
-      panel.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      ),
-    )
-  }
-
-  // Laci (≤1023px), seperti dialog modal APG: pindahkan fokus ke elemen
-  // terfokus pertama saat dibuka, jebak Tab/Shift+Tab di dalam panel,
-  // Escape menutup, kunci gulir latar belakang selama terbuka.
-  useEffect(() => {
-    if (!isDrawer || !drawerOpen) return
-    const panel = drawerPanelRef.current
-    if (!panel) return
-    const items = drawerFocusables(panel)
-    items[0]?.focus()
-
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        setDrawerOpen(false)
-        return
-      }
-      if (e.key !== 'Tab' || !panel) return
-      const items = drawerFocusables(panel)
-      if (items.length === 0) return
-      const first = items[0]
-      const last = items[items.length - 1]
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault()
-        last.focus()
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault()
-        first.focus()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = previousOverflow
-    }
-  }, [isDrawer, drawerOpen])
-
-  // Fokus kembali ke tombol "☰ Menu" begitu laci ditutup (lewat Escape,
-  // klik backdrop, atau cara lain) — bukan hilang ke <body>.
-  useEffect(() => {
-    if (drawerWasOpenRef.current && !drawerOpen) {
-      drawerToggleRef.current?.focus()
-    }
-    drawerWasOpenRef.current = drawerOpen
-  }, [drawerOpen])
 
   // Jaga tab aktif selalu terlihat SEPENUHNYA di dalam strip (gulir
   // horizontal saja — tidak pernah menggulir halaman secara vertikal), baik
@@ -1807,7 +1529,7 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
       // kerangka, bukan status gagal, supaya tidak berkedip sesaat.
       return (
         <div className="pf-shell">
-          {!isDrawer && <Sidebar athletes={list} />}
+          {!isDrawer && <Sidebar athletes={list} active="Profil" />}
           <main className="pf-main">
             <ContentSkeleton />
           </main>
@@ -1816,7 +1538,7 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
     }
     return (
       <div className="pf-shell">
-        {!isDrawer && <Sidebar athletes={list} />}
+        {!isDrawer && <Sidebar athletes={list} active="Profil" />}
         <main className="pf-main">
           <ErrorState
             message={apiMessage(detailQuery.error, 'Gagal memuat profil anak.')}
@@ -1830,7 +1552,7 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
   if (detailQuery.isLoading || !detailQuery.data) {
     return (
       <div className="pf-shell">
-        {!isDrawer && <Sidebar athletes={list} />}
+        {!isDrawer && <Sidebar athletes={list} active="Profil" />}
         <main className="pf-main">
           <ContentSkeleton />
         </main>
@@ -1874,11 +1596,11 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
         <div className="pf-drawer" data-open={drawerOpen || undefined} hidden={!drawerOpen}>
           <div className="pf-drawer__backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
           <div className="pf-drawer__panel" ref={drawerPanelRef} role="dialog" aria-modal="true" aria-label="Menu navigasi">
-            <Sidebar athletes={list} />
+            <Sidebar athletes={list} active="Profil" />
           </div>
         </div>
       ) : (
-        <Sidebar athletes={list} />
+        <Sidebar athletes={list} active="Profil" />
       )}
       <main className="pf-main">
         {isDrawer && (
@@ -1896,32 +1618,7 @@ function ProfilAnakContent({ list, athleteId }: { list: Array<{ id: string; firs
               {detail.is_self ? 'Perubahan data kesehatan langsung terlihat oleh coach kelas.' : 'Dikelola oleh orang tua/wali. Perubahan data kesehatan langsung terlihat oleh coach kelas.'}
             </span>
           </div>
-          {list.length > 1 && (
-            <div role="group" aria-label="Pilih anak" style={{ display: 'flex', gap: 4, padding: 4, background: '#ffffff', border: '1px solid #e2e3e3', borderRadius: 16 }}>
-              {list.map((k) => {
-                const on = k.id === athleteId
-                return (
-                  <button
-                    key={k.id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => selectAthlete(k.id)}
-                    style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '0 14px 0 6px', borderRadius: 12, border: 0, background: on ? '#1b1c1e' : 'transparent', color: on ? '#ffffff' : '#1b1c1e', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, fontWeight: 600 }}
-                  >
-                    <KidAvatarCircle
-                      size={28}
-                      fontSize={11}
-                      color={kidColor(k.id)}
-                      initials={k.initials}
-                      path={k.cover_photo_id ? `/family/athletes/${k.id}/photos/${k.cover_photo_id}/file?size=thumb` : null}
-                      testId={`kid-avatar-chip-${k.id}`}
-                    />
-                    {k.first_name}
-                  </button>
-                )
-              })}
-            </div>
-          )}
+          <KidPicker list={list} activeId={athleteId} onSelect={selectAthlete} />
         </header>
 
         <HeaderCard detail={detail} color={kidColor(athleteId)} />

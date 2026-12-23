@@ -15,9 +15,15 @@ import type {
   HealthPayload,
   InjuryPayload,
   PhotoItem,
+  RaceFileOut,
+  RaceHistoryOut,
+  RaceOut,
+  ReportResultPayload,
   SchoolPayload,
   SectionKey,
   SendInvitationPayload,
+  UpdateRacePayload,
+  UpdateResultPayload,
 } from './types'
 
 function invalidateMembers(queryClient: ReturnType<typeof useQueryClient>) {
@@ -268,5 +274,108 @@ export function useDeletePhoto(athleteId: string) {
       await apiClient.delete(`/family/athletes/${athleteId}/photos/${photoId}`)
     },
     onSuccess: () => invalidatePhotos(queryClient, athleteId),
+  })
+}
+
+// --- Riwayat lomba (papan 3.6) -------------------------------------------
+
+function invalidateRaces(queryClient: ReturnType<typeof useQueryClient>, athleteId: string) {
+  void queryClient.invalidateQueries({ queryKey: ['family', 'races', athleteId] })
+}
+
+// GET /family/athletes/{id}/races
+export function useRaceHistory(athleteId: string) {
+  return useQuery({
+    queryKey: ['family', 'races', athleteId],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiSuccess<RaceHistoryOut>>(`/family/athletes/${athleteId}/races`)
+      return res.data.data
+    },
+    enabled: !!athleteId,
+  })
+}
+
+// POST /family/athletes/{id}/races/results — buat race (find-or-create by nama+tanggal) + tambah hasil, 201 RaceOut
+export function useReportRaceResult(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (payload: ReportResultPayload) => {
+      const res = await apiClient.post<ApiSuccess<RaceOut>>(`/family/athletes/${athleteId}/races/results`, payload)
+      return res.data.data
+    },
+    onSuccess: () => invalidateRaces(queryClient, athleteId),
+  })
+}
+
+// PATCH /family/athletes/{id}/races/{raceId}
+export function useUpdateRace(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ raceId, payload }: { raceId: string; payload: UpdateRacePayload }) => {
+      const res = await apiClient.patch<ApiSuccess<RaceOut>>(`/family/athletes/${athleteId}/races/${raceId}`, payload)
+      return res.data.data
+    },
+    onSuccess: () => invalidateRaces(queryClient, athleteId),
+  })
+}
+
+// DELETE /family/athletes/{id}/races/{raceId}
+export function useDeleteRace(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (raceId: string) => {
+      await apiClient.delete(`/family/athletes/${athleteId}/races/${raceId}`)
+    },
+    onSuccess: () => invalidateRaces(queryClient, athleteId),
+  })
+}
+
+// PATCH /family/athletes/{id}/races/{raceId}/results/{resultId}
+export function useUpdateRaceResult(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ raceId, resultId, payload }: { raceId: string; resultId: string; payload: UpdateResultPayload }) => {
+      const res = await apiClient.patch<ApiSuccess<RaceOut>>(`/family/athletes/${athleteId}/races/${raceId}/results/${resultId}`, payload)
+      return res.data.data
+    },
+    onSuccess: () => invalidateRaces(queryClient, athleteId),
+  })
+}
+
+// DELETE /family/athletes/{id}/races/{raceId}/results/{resultId} — hapus hasil terakhir menghapus race juga (server)
+export function useDeleteRaceResult(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ raceId, resultId }: { raceId: string; resultId: string }) => {
+      await apiClient.delete(`/family/athletes/${athleteId}/races/${raceId}/results/${resultId}`)
+    },
+    onSuccess: () => invalidateRaces(queryClient, athleteId),
+  })
+}
+
+// POST /family/athletes/{id}/races/{raceId}/files multipart `file` — satu per request, berurutan (pola sama Galeri)
+export function useUploadRaceFile(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ raceId, file }: { raceId: string; file: File }) => {
+      const form = new FormData()
+      form.append('file', file)
+      const res = await apiClient.post<ApiSuccess<RaceFileOut>>(`/family/athletes/${athleteId}/races/${raceId}/files`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      return res.data.data
+    },
+    onSuccess: () => invalidateRaces(queryClient, athleteId),
+  })
+}
+
+// DELETE /family/athletes/{id}/races/{raceId}/files/{fileId}
+export function useDeleteRaceFile(athleteId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ raceId, fileId }: { raceId: string; fileId: string }) => {
+      await apiClient.delete(`/family/athletes/${athleteId}/races/${raceId}/files/${fileId}`)
+    },
+    onSuccess: () => invalidateRaces(queryClient, athleteId),
   })
 }

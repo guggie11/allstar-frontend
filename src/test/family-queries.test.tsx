@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { apiClient } from '@/shared/api/client'
-import { useUpdateDocument, useUploadPhoto } from '@/features/family/queries'
+import { useUpdateDocument, useUploadPhoto, useUploadRaceFile } from '@/features/family/queries'
 
 // Pengingat (lihat laporan): pola unggah multipart di app ini mengirim
 // header 'Content-Type': 'multipart/form-data' secara eksplisit per
@@ -68,6 +68,25 @@ describe('useUploadPhoto', () => {
     expect(spy).toHaveBeenCalledTimes(1)
     const [url, body, config] = spy.mock.calls[0]
     expect(url).toBe('/family/athletes/medina/photos')
+    expect(body).toBeInstanceOf(FormData)
+    expect((body as FormData).get('file')).toBe(file)
+    expect((config as { headers?: Record<string, string> })?.headers?.['Content-Type']).toBe('multipart/form-data')
+  })
+})
+
+describe('useUploadRaceFile — Riwayat lomba (papan 3.6)', () => {
+  it('mengirim body FormData berisi file asli (bukan JSON) + header multipart ke /races/{raceId}/files', async () => {
+    const spy = vi.spyOn(apiClient, 'post').mockResolvedValue({
+      data: { data: { id: 'r1', name: 'Lomba', date: '2026-01-01', location: null, discipline: 'Speed', coach_note: null, best_label: '—', results: [], files: [] }, message: 'OK' },
+    } as never)
+    const { result } = renderHook(() => useUploadRaceFile('medina'), { wrapper })
+    const file = new File(['x'], 'sertifikat.jpg', { type: 'image/jpeg' })
+    result.current.mutate({ raceId: 'r1', file })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    expect(spy).toHaveBeenCalledTimes(1)
+    const [url, body, config] = spy.mock.calls[0]
+    expect(url).toBe('/family/athletes/medina/races/r1/files')
     expect(body).toBeInstanceOf(FormData)
     expect((body as FormData).get('file')).toBe(file)
     expect((config as { headers?: Record<string, string> })?.headers?.['Content-Type']).toBe('multipart/form-data')
