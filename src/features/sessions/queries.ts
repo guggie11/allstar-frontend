@@ -1,0 +1,273 @@
+/**
+ * Sesi latihan (4.4) + Dashboard coach (4.1) — API layer.
+ *
+ * Shapes mirror the real backend (sl-backend worktree, src/app/schemas/session.py
+ * + src/app/api/v1/sessions/{router,service}.py), checked against the worktree
+ * before this file's final revision. Every write endpoint already returns the
+ * full, fresh `SessionDetail`, so mutations just replace the cached detail —
+ * no separate invalidate+refetch round trip.
+ */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { apiClient } from '@/shared/api/client'
+import type { ApiSuccess } from '@/shared/api/types'
+
+export type SessionStatus = 'terjadwal' | 'berlangsung' | 'terkirim' | 'diliburkan'
+export type AttendanceStatus = 'belum' | 'hadir' | 'telat' | 'izin' | 'alpa'
+export type CheckinStatus = 'hadir' | 'telat'
+
+export interface SessionWeekItem {
+  id: string
+  date: string
+  start_time: string
+  end_time: string
+  status: SessionStatus
+  /** Never null server-side: a slot with no class level comes back as "Semua level". */
+  class_level_name: string
+  program_name: string
+  venue_name: string | null
+  is_mine: boolean
+  has_materials: boolean
+}
+
+export interface SessionMaterial {
+  material_id: string
+  name: string
+  minutes: number
+  position: number
+}
+
+export interface SessionCoach {
+  coach_profile_id: string
+  name: string
+  masuk_at: string | null
+  pulang_at: string | null
+}
+
+export interface AthleteScore {
+  material_id: string
+  score: number | null
+  prev_score: number | null
+}
+
+export interface SessionAthlete {
+  athlete_id: string
+  name: string
+  status: AttendanceStatus
+  checked_in_at: string | null
+  checked_in_by_name: string | null
+  izin_reason: string | null
+  scores: AthleteScore[]
+  scores_complete: boolean
+}
+
+export interface SessionDetail {
+  id: string
+  date: string
+  start_time: string
+  end_time: string
+  status: SessionStatus
+  class_level_id: string | null
+  class_level_name: string
+  program_id: string
+  program_name: string
+  venue_name: string | null
+  has_materials: boolean
+  materials: SessionMaterial[]
+  coaches: SessionCoach[]
+  athletes: SessionAthlete[]
+  note: string | null
+  incident: boolean
+  incident_note: string | null
+  sent_at: string | null
+  sent_by_name: string | null
+  editable_until: string | null
+  is_locked: boolean
+  can_send: boolean
+  missing: string[]
+  cancel_reason: string | null
+  /** This actor is one of the session's assigned coaches (edit rights). */
+  is_assigned: boolean
+  /** This actor holds sessions.manage (view-all + Diliburkan), regardless of assignment. */
+  can_manage: boolean
+  summary: Record<AttendanceStatus, number>
+}
+
+export interface DashboardKpi {
+  active_athletes: number
+  attendance_pct_week: number | null
+  sessions_sent: number
+  sessions_total: number
+}
+export interface DashboardClass {
+  class_level_id: string
+  name: string
+  member_count: number
+  attendance_pct_week: number | null
+}
+export interface DashboardScheduleItem {
+  session_id: string
+  date: string
+  start_time: string
+  end_time: string
+  class_level_name: string
+  program_name: string
+  venue_name: string | null
+  status: SessionStatus
+  is_today: boolean
+}
+export interface DashboardAttentionItem {
+  athlete_id: string
+  name: string
+  reason: 'alpa_3x' | 'health_letter'
+  detail: string
+}
+export interface DashboardSummary {
+  kpi: DashboardKpi
+  classes: DashboardClass[]
+  schedule: DashboardScheduleItem[]
+  attention: DashboardAttentionItem[]
+  today_session_id: string | null
+  uji_level: { available: boolean; message: string }
+}
+
+const ROOT = ['sessions']
+
+export function useWeekSessions(weekMonday: string, mine = true) {
+  return useQuery({
+    queryKey: [...ROOT, 'week', weekMonday, mine],
+    queryFn: async () =>
+      (
+        await apiClient.get<ApiSuccess<{ week_start: string; items: SessionWeekItem[] }>>('/sessions', {
+          params: { week: weekMonday, mine },
+        })
+      ).data.data.items,
+  })
+}
+
+export function useSessionDetail(id: string | null) {
+  return useQuery({
+    queryKey: [...ROOT, 'detail', id],
+    enabled: !!id,
+    queryFn: async () => (await apiClient.get<ApiSuccess<SessionDetail>>(`/sessions/${id}`)).data.data,
+    // Attendance changes as parents check in — refresh fairly often while the
+    // page stays open rather than requiring a manual reload.
+    refetchInterval: 20_000,
+  })
+}
+
+export function useDashboardSummary() {
+  return useQuery({
+    queryKey: ['sessions', 'dashboard'],
+    queryFn: async () => (await apiClient.get<ApiSuccess<DashboardSummary>>('/sessions/dashboard')).data.data,
+  })
+}
+
+function useApplyDetail(sessionId: string) {
+  const qc = useQueryClient()
+  return (detail: SessionDetail) => {
+    qc.setQueryData([...ROOT, 'detail', sessionId], detail)
+    void qc.invalidateQueries({ queryKey: [...ROOT, 'week'] })
+    void qc.invalidateQueries({ queryKey: ['sessions', 'dashboard'] })
+  }
+}
+
+export function useCheckIn(sessionId: string) {
+  const apply = useApplyDetail(sessionId)
+  return useMutation({
+    mutationFn: async (body: { athlete_id: string; status: CheckinStatus }) =>
+      (await apiClient.post<ApiSuccess<SessionDetail>>(`/sessions/${sessionId}/athletes/${body.athlete_id}/checkin`, { status: body.status }))
+        .data.data,
+    onSuccess: apply,
+  })
+}
+
+export function useUndoCheckIn(sessionId: string) {
+  const apply = useApplyDetail(sessionId)
+  return useMutation({
+    mutationFn: async (athleteId: string) =>
+      (await apiClient.post<ApiSuccess<SessionDetail>>(`/sessions/${sessionId}/athletes/${athleteId}/checkin/undo`)).data.data,
+    onSuccess: apply,
+  })
+}
+
+export function useIzin(sessionId: string) {
+  const apply = useApplyDetail(sessionId)
+  return useMutation({
+    mutationFn: async (body: { athlete_id: string; reason: string }) =>
+      (
+        await apiClient.post<ApiSuccess<SessionDetail>>(`/sessions/${sessionId}/athletes/${body.athlete_id}/izin`, {
+          reason: body.reason || null,
+        })
+      ).data.data,
+    onSuccess: apply,
+  })
+}
+
+export function useScoreUpsert(sessionId: string) {
+  const apply = useApplyDetail(sessionId)
+  return useMutation({
+    mutationFn: async (body: { athlete_id: string; material_id: string; score: number }) =>
+      (
+        await apiClient.post<ApiSuccess<SessionDetail>>(`/sessions/${sessionId}/athletes/${body.athlete_id}/scores`, {
+          scores: [{ material_id: body.material_id, score: body.score }],
+        })
+      ).data.data,
+    onSuccess: apply,
+  })
+}
+
+export function useCoachMasuk(sessionId: string) {
+  const apply = useApplyDetail(sessionId)
+  return useMutation({
+    mutationFn: async () => (await apiClient.post<ApiSuccess<SessionDetail>>(`/sessions/${sessionId}/coach/checkin`)).data.data,
+    onSuccess: apply,
+  })
+}
+
+export function useCoachPulang(sessionId: string) {
+  const apply = useApplyDetail(sessionId)
+  return useMutation({
+    mutationFn: async () => (await apiClient.post<ApiSuccess<SessionDetail>>(`/sessions/${sessionId}/coach/checkout`)).data.data,
+    onSuccess: apply,
+  })
+}
+
+export function useCoachUndo(sessionId: string) {
+  const apply = useApplyDetail(sessionId)
+  return useMutation({
+    mutationFn: async () => (await apiClient.post<ApiSuccess<SessionDetail>>(`/sessions/${sessionId}/coach/undo`)).data.data,
+    onSuccess: apply,
+  })
+}
+
+export function useSaveNote(sessionId: string) {
+  const apply = useApplyDetail(sessionId)
+  return useMutation({
+    mutationFn: async (body: { note: string; incident: boolean; incident_note: string }) =>
+      (
+        await apiClient.patch<ApiSuccess<SessionDetail>>(`/sessions/${sessionId}/note`, {
+          note: body.note || null,
+          incident: body.incident,
+          incident_note: body.incident_note || null,
+        })
+      ).data.data,
+    onSuccess: apply,
+  })
+}
+
+export function useSendReport(sessionId: string) {
+  const apply = useApplyDetail(sessionId)
+  return useMutation({
+    mutationFn: async () => (await apiClient.post<ApiSuccess<SessionDetail>>(`/sessions/${sessionId}/send`)).data.data,
+    onSuccess: apply,
+  })
+}
+
+export function useDiliburkan(sessionId: string) {
+  const apply = useApplyDetail(sessionId)
+  return useMutation({
+    mutationFn: async (reason: string) =>
+      (await apiClient.post<ApiSuccess<SessionDetail>>(`/sessions/${sessionId}/diliburkan`, { reason })).data.data,
+    onSuccess: apply,
+  })
+}
