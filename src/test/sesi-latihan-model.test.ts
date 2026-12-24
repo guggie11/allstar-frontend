@@ -7,10 +7,14 @@ import {
   gradingProgress,
   hm,
   isEditable,
+  isLockedAfterSend,
+  isPreWindow,
   isPresent,
   mondayOf,
   sendReadinessText,
+  sessionTitle,
   shiftWeek,
+  tallyFromAthletes,
   tallyFromSummary,
   toStrip,
 } from '@/pages/sesi-latihan/model'
@@ -59,6 +63,7 @@ function detail(overrides: Partial<SessionDetail> = {}): SessionDetail {
     can_manage: false,
     my_coach_checked_in: false,
     summary: { belum: 0, hadir: 0, telat: 0, izin: 0, alpa: 0 },
+    opens_at: '2026-12-19T02:00:00Z',
     ...overrides,
   }
 }
@@ -148,11 +153,75 @@ describe('isEditable — sabotage: locked / unassigned / diliburkan cannot edit'
   })
 })
 
+describe('isPreWindow vs isLockedAfterSend — review item 4: two different "locked" states, same is_locked flag', () => {
+  it('pre-window preview: terjadwal + is_locked true + opens_at in the future', () => {
+    const now = new Date('2026-12-19T01:00:00Z') // 08:00 WIB — before the session's opens_at (02:00Z/09:00 WIB)
+    const d = detail({ status: 'terjadwal', is_locked: true, opens_at: '2026-12-19T02:00:00Z', missing: ['Check-in dibuka pukul 09:00 WIB.'] })
+    expect(isPreWindow(d, now)).toBe(true)
+    expect(isLockedAfterSend(d)).toBe(false)
+  })
+
+  it('locked after send: terkirim + is_locked true, well after the session (and its opens_at) already happened', () => {
+    const now = new Date('2026-12-19T13:00:00Z') // after the session ended and the report was sent
+    const d = detail({ status: 'terkirim', is_locked: true, opens_at: '2026-12-19T02:00:00Z', sent_at: '2026-12-19T12:30:00Z' })
+    expect(isPreWindow(d, now)).toBe(false)
+    expect(isLockedAfterSend(d)).toBe(true)
+  })
+
+  it('sabotage: never both at once — the two "locked" reasons are mutually exclusive by status', () => {
+    const now = new Date('2026-12-19T13:00:00Z')
+    const preWindow = detail({ status: 'terjadwal', is_locked: true, opens_at: '2099-01-01T02:00:00Z' })
+    const afterSend = detail({ status: 'terkirim', is_locked: true, opens_at: '2026-12-19T02:00:00Z' })
+    expect(isPreWindow(preWindow, now) && isLockedAfterSend(preWindow)).toBe(false)
+    expect(isPreWindow(afterSend, now) && isLockedAfterSend(afterSend)).toBe(false)
+  })
+
+  it('once the window opens (now >= opens_at), isPreWindow flips to false even if status briefly lags', () => {
+    const justOpened = new Date('2026-12-19T02:00:01Z')
+    expect(isPreWindow(detail({ opens_at: '2026-12-19T02:00:00Z' }), justOpened)).toBe(false)
+  })
+})
+
+describe('sessionTitle — review item 5: program + level, so same-day duplicates are distinguishable', () => {
+  it('includes the level for a leveled class', () => {
+    expect(sessionTitle({ program_name: 'Reguler Weekend', class_level_name: 'Canopus 2' })).toBe('Reguler Weekend · Canopus 2')
+  })
+  it('includes "Semua level" for an all-level session the same way', () => {
+    expect(sessionTitle({ program_name: 'Latihan bersama', class_level_name: 'Semua level' })).toBe('Latihan bersama · Semua level')
+  })
+  it('sabotage: two same-day sessions with the same program name now render distinct titles', () => {
+    const a = sessionTitle({ program_name: 'Reguler Weekend', class_level_name: 'Canopus 2' })
+    const b = sessionTitle({ program_name: 'Reguler Weekend', class_level_name: 'Swift' })
+    expect(a).not.toBe(b)
+  })
+})
+
 describe('tallyFromSummary', () => {
   it('reads counts straight from the server summary; unset label depends on editable/future', () => {
     const t = tallyFromSummary({ belum: 2, hadir: 1, telat: 1, izin: 1, alpa: 0 }, true)
     expect(t).toMatchObject({ hadir: 1, telat: 1, izin: 1, belumOrAlpa: 2, label: 'BELUM' })
     expect(tallyFromSummary({ belum: 0, hadir: 1, telat: 0, izin: 0, alpa: 2 }, false).label).toBe('ALPA')
+  })
+})
+
+describe('tallyFromAthletes — review item 3: Ringkasan must match the rendered roster, not the server summary', () => {
+  it('counts statuses straight from the athletes array', () => {
+    const roster = [
+      athlete({ athlete_id: 'a1', status: 'hadir' }),
+      athlete({ athlete_id: 'a2', status: 'telat' }),
+      athlete({ athlete_id: 'a3', status: 'izin' }),
+      athlete({ athlete_id: 'a4', status: 'belum' }),
+      athlete({ athlete_id: 'a5', status: 'alpa' }),
+    ]
+    expect(tallyFromAthletes(roster, true)).toMatchObject({ hadir: 1, telat: 1, izin: 1, belumOrAlpa: 2, label: 'BELUM' })
+  })
+
+  it('sabotage: reflects an optimistic row the server summary has not caught up to yet', () => {
+    // Simulates the moment right after onMutate flips a1 to 'hadir' but
+    // before onSettled's server detail/invalidate lands — the server's
+    // `summary` dict would still say belum:1 here.
+    const roster = [athlete({ athlete_id: 'a1', status: 'hadir' })]
+    expect(tallyFromAthletes(roster, true)).toMatchObject({ hadir: 1, belumOrAlpa: 0 })
   })
 })
 

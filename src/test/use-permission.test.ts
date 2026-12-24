@@ -93,4 +93,19 @@ describe('postAuthDestination', () => {
   it('sends no user (fails closed) to /daftar', () => {
     expect(postAuthDestination(null)).toBe('/daftar')
   })
+
+  it('review item 6: sends a coach account to /coach (Beranda), not /dashboard', () => {
+    const user = { ...base, permissions: ['sessions.read', 'sessions.update', 'dashboard.read'], roles: [{ slug: 'coach', name: 'Pelatih' }] }
+    expect(postAuthDestination(user)).toBe('/coach')
+  })
+
+  it('review item 6: sends a head-coach account to /coach too', () => {
+    const user = { ...base, permissions: ['sessions.read', 'sessions.manage', 'dashboard.read'], roles: [{ slug: 'head-coach', name: 'Head Coach' }] }
+    expect(postAuthDestination(user)).toBe('/coach')
+  })
+
+  it('sabotage: super admin stays on /dashboard even if it also carries a coach role', () => {
+    const user = { ...base, permissions: [], roles: [{ slug: 'super-admin', name: 'Super Admin' }, { slug: 'coach', name: 'Pelatih' }] }
+    expect(postAuthDestination(user)).toBe('/dashboard')
+  })
 })

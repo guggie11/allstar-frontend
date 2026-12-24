@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   useCheckIn,
@@ -15,6 +15,7 @@ import {
   type SessionAthlete,
 } from '@/features/sessions/queries'
 import { apiMessage } from '@/pages/curriculum/model'
+import { dateTimeInTimeZone, hmInTimeZone } from '@/shared/lib/timezone'
 import {
   ATTENDANCE_PILL,
   STATUS_PILL,
@@ -24,12 +25,14 @@ import {
   hm,
   initials,
   isEditable,
+  isLockedAfterSend,
+  isPreWindow,
   isPresent,
   mondayOf,
   sendReadinessText,
   sessionTitle,
   shiftWeek,
-  tallyFromSummary,
+  tallyFromAthletes,
   toStrip,
 } from './model'
 import './sesi-latihan.css'
@@ -57,6 +60,17 @@ export function SesiLatihanPage() {
   // in flight. Checked *and* set synchronously before the async call starts,
   // so a second tap in the same frame (before React re-renders the disabled
   // button) is still a no-op — not just visually, but functionally.
+  //
+  // review item 2: a plain `useState<Set>` read-then-write is NOT atomic
+  // across two clicks that land inside the same render/commit cycle (two
+  // fireEvent.click calls inside one act() both read the pre-update `state`
+  // from the closure, so both pass the `.has()` check before either's
+  // `setState` is applied — 2 requests, not 1). A ref is mutated in place
+  // synchronously, so the second click's `.has()` check sees the first
+  // click's `.add()` immediately; state is kept alongside purely to trigger
+  // a re-render for the disabled/aria-busy UI.
+  const pendingRowsRef = useRef<Set<string>>(new Set())
+  const pendingScoresRef = useRef<Set<string>>(new Set())
   const [pendingRows, setPendingRows] = useState<Set<string>>(new Set())
   const [pendingScores, setPendingScores] = useState<Set<string>>(new Set())
 
@@ -79,13 +93,17 @@ export function SesiLatihanPage() {
   const diliburkan = useDiliburkan(curId ?? '')
 
   const editable = detail ? isEditable(detail) : false
-  const future = detail?.status === 'terjadwal'
+  // review item 4: `future` means "before check-in opens", computed from
+  // opens_at vs now — not from status alone (both this and the post-send
+  // 24h lock set is_locked: true, so status is what actually tells them apart).
+  const future = detail ? isPreWindow(detail) : false
   const locked = !!detail?.is_locked
+  const lockedAfterSend = detail ? isLockedAfterSend(detail) : false
 
   const materials = (detail?.materials ?? []).slice().sort((a, b) => a.position - b.position)
   const matSel = materials.find((m) => m.material_id === selMaterial) ?? materials[0] ?? null
   const presentRows = (detail?.athletes ?? []).filter((a) => isPresent(a.status))
-  const tally = detail ? tallyFromSummary(detail.summary, editable || !!future) : null
+  const tally = detail ? tallyFromAthletes(detail.athletes, editable || !!future) : null
   const progress = detail ? gradingProgress(detail.materials, detail.athletes) : []
   const readiness = detail ? sendReadinessText(detail) : null
 
@@ -98,15 +116,23 @@ export function SesiLatihanPage() {
   }
 
   function withRowGuard(athleteId: string, run: () => Promise<void>) {
-    if (pendingRows.has(athleteId)) return // B2: a request for this athlete is already in flight — ignore the extra tap.
-    setPendingRows((s) => new Set(s).add(athleteId))
-    void run().finally(() => setPendingRows((s) => { const n = new Set(s); n.delete(athleteId); return n }))
+    if (pendingRowsRef.current.has(athleteId)) return // B2: a request for this athlete is already in flight — ignore the extra tap.
+    pendingRowsRef.current.add(athleteId)
+    setPendingRows(new Set(pendingRowsRef.current))
+    void run().finally(() => {
+      pendingRowsRef.current.delete(athleteId)
+      setPendingRows(new Set(pendingRowsRef.current))
+    })
   }
   function withScoreGuard(athleteId: string, materialId: string, run: () => Promise<void>) {
     const key = scoreKey(athleteId, materialId)
-    if (pendingScores.has(key)) return // B2: same athlete+material already saving — ignore.
-    setPendingScores((s) => new Set(s).add(key))
-    void run().finally(() => setPendingScores((s) => { const n = new Set(s); n.delete(key); return n }))
+    if (pendingScoresRef.current.has(key)) return // B2: same athlete+material already saving — ignore.
+    pendingScoresRef.current.add(key)
+    setPendingScores(new Set(pendingScoresRef.current))
+    void run().finally(() => {
+      pendingScoresRef.current.delete(key)
+      setPendingScores(new Set(pendingScoresRef.current))
+    })
   }
 
   function doCheckIn(athleteId: string, status: 'hadir' | 'telat') {
@@ -267,15 +293,15 @@ export function SesiLatihanPage() {
             )}
             {detail.status === 'terkirim' && !locked && detail.editable_until && (
               <div className="sl-banner sl-banner--ok">
-                Terkirim · bisa diubah sampai {new Date(detail.editable_until).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
+                Terkirim · bisa diubah sampai {dateTimeInTimeZone(detail.editable_until)} WIB
               </div>
             )}
-            {locked && detail.status !== 'diliburkan' && (
+            {lockedAfterSend && (
               <div className="sl-banner sl-banner--muted">Sesi sudah dikunci (lebih dari 24 jam setelah laporan dikirim). Tampilan hanya baca.</div>
             )}
-            {future && (
+            {future && !lockedAfterSend && (
               <div className="sl-banner sl-banner--muted">
-                Check-in atlet dibuka 60 menit sebelum sesi dimulai. Rencana materi di bawah bisa dipelajari dulu.
+                {detail.missing[0] ?? 'Check-in atlet dibuka 60 menit sebelum sesi dimulai.'} Rencana materi di bawah bisa dipelajari dulu.
               </div>
             )}
             {!detail.is_assigned && !future && (
@@ -525,7 +551,7 @@ export function SesiLatihanPage() {
 
 function CoachMasukCard({ detail, onMasuk, onPulang }: { detail: NonNullable<ReturnType<typeof useSessionDetail>['data']>; onMasuk: () => void; onPulang: () => void }) {
   const mine = detail.coaches.find((c) => c.is_me)
-  const future = detail.status === 'terjadwal'
+  const future = isPreWindow(detail)
   const canAct = !!mine && detail.is_assigned && !future && detail.status !== 'terkirim' && detail.status !== 'diliburkan'
   const pill = mine?.pulang_at ? { label: 'LENGKAP', bg: '#e8f4ed', fg: '#1f7d52' } : mine?.masuk_at ? { label: 'SUDAH MASUK', bg: '#e6eff6', fg: '#2f5f85' } : { label: 'BELUM', bg: '#e9eaea', fg: '#4a4c4e' }
   return (
@@ -537,8 +563,8 @@ function CoachMasukCard({ detail, onMasuk, onPulang }: { detail: NonNullable<Ret
       {mine ? (
         <>
           <div className="sl-coach__times">
-            <div className="sl-coach__time"><div className="sl-cap">MASUK</div><div className="sl-mono sl-coach__t">{mine.masuk_at ? hm(mine.masuk_at.slice(11)) : '—'}</div></div>
-            <div className="sl-coach__time"><div className="sl-cap">PULANG</div><div className="sl-mono sl-coach__t">{mine.pulang_at ? hm(mine.pulang_at.slice(11)) : '—'}</div></div>
+            <div className="sl-coach__time"><div className="sl-cap">MASUK</div><div className="sl-mono sl-coach__t">{hmInTimeZone(mine.masuk_at)}</div></div>
+            <div className="sl-coach__time"><div className="sl-cap">PULANG</div><div className="sl-mono sl-coach__t">{hmInTimeZone(mine.pulang_at)}</div></div>
           </div>
           {canAct && !mine.pulang_at && (
             <button type="button" className="sl-coach__btn" onClick={() => (mine.masuk_at ? onPulang() : onMasuk())}>
@@ -555,8 +581,8 @@ function CoachMasukCard({ detail, onMasuk, onPulang }: { detail: NonNullable<Ret
               <li key={c.coach_profile_id} className="sl-coach__listrow">
                 <span>{c.name}</span>
                 <span className="sl-mono">
-                  {c.masuk_at ? `masuk ${hm(c.masuk_at.slice(11))}` : 'belum masuk'}
-                  {c.pulang_at ? ` · pulang ${hm(c.pulang_at.slice(11))}` : ''}
+                  {c.masuk_at ? `masuk ${hmInTimeZone(c.masuk_at)}` : 'belum masuk'}
+                  {c.pulang_at ? ` · pulang ${hmInTimeZone(c.pulang_at)}` : ''}
                 </span>
               </li>
             ))}
@@ -600,7 +626,7 @@ function RosterRowView({
       {step === 'absen' ? (
         <div className="sl-row__att" aria-busy={rowPending || undefined}>
           <span className="sl-mono sl-pill" style={{ background: pill.bg, color: pill.fg }}>
-            {pill.label}{row.checked_in_at ? ` ${hm(row.checked_in_at.slice(11))}` : ''}
+            {pill.label}{row.checked_in_at ? ` ${hmInTimeZone(row.checked_in_at)}` : ''}
           </span>
           {editable && !present && row.status === 'belum' && (
             <div className="sl-row__actions">

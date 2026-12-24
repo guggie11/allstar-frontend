@@ -15,9 +15,9 @@ const WIDTHS: Array<{ name: string; width: number; height: number; hasTouch: boo
 ]
 
 const STRIP = [
-  { id: 'sen14', date: '2026-12-14', start_time: '16:00:00', end_time: '18:00:00', venue_name: 'Lucky Square Lt. 5', program_name: 'Reguler Weekday', class_level_name: 'Swift', status: 'terkirim', is_mine: true, has_materials: true },
-  { id: 'sab19', date: '2026-12-19', start_time: '10:00:00', end_time: '12:00:00', venue_name: 'Lucky Square Lt. 5', program_name: 'Reguler Weekend', class_level_name: 'Swift', status: 'berlangsung', is_mine: true, has_materials: true },
-  { id: 'min20', date: '2026-12-20', start_time: '10:00:00', end_time: '12:00:00', venue_name: 'Lucky Square Lt. 5', program_name: 'Reguler Weekend', class_level_name: 'Swift', status: 'terjadwal', is_mine: true, has_materials: true },
+  { id: 'sen14', date: '2026-12-14', start_time: '16:00:00', end_time: '18:00:00', venue_name: 'Lucky Square Lt. 5', program_name: 'Reguler Weekday', class_level_name: 'Swift', status: 'terkirim', is_mine: true, has_materials: true, opens_at: '2026-12-14T08:00:00Z' },
+  { id: 'sab19', date: '2026-12-19', start_time: '10:00:00', end_time: '12:00:00', venue_name: 'Lucky Square Lt. 5', program_name: 'Reguler Weekend', class_level_name: 'Swift', status: 'berlangsung', is_mine: true, has_materials: true, opens_at: '2026-12-19T02:00:00Z' },
+  { id: 'min20', date: '2026-12-20', start_time: '10:00:00', end_time: '12:00:00', venue_name: 'Lucky Square Lt. 5', program_name: 'Reguler Weekend', class_level_name: 'Swift', status: 'terjadwal', is_mine: true, has_materials: true, opens_at: '2026-12-20T02:00:00Z' },
 ]
 
 function detail(overrides: Record<string, unknown> = {}) {
@@ -47,6 +47,7 @@ function detail(overrides: Record<string, unknown> = {}) {
     can_manage: true,
     summary: { belum: 1, hadir: 1, telat: 0, izin: 1, alpa: 0 },
     my_coach_checked_in: false,
+    opens_at: '2026-12-19T02:00:00Z', // 60 min before the 10:00 WIB start — already in the past for any real "now" these fixtures run under
     materials: [
       { material_id: 'warmup', name: 'Pemanasan dinamis', minutes: 10, position: 0 },
       { material_id: 'tstop', name: 'T-stop', minutes: 10, position: 1 },
@@ -167,6 +168,26 @@ for (const w of WIDTHS) {
       await page.goto('/sesi-latihan?sesi=sab19')
       await expect(page.getByText(/Sesi sudah dikunci/)).toBeVisible()
       await expect(page.getByRole('button', { name: 'Kirim laporan sesi' })).toHaveCount(0)
+      await noOverflow(page)
+    })
+
+    test(`sabotage (B3/4): check-in belum dibuka tampil beda dari terkunci >24 jam, bukan pesan yang sama (${w.name})`, async ({ page }) => {
+      // Backend: before opens_at, status stays 'terjadwal' and is_locked is
+      // ALSO true (same flag the >24h lock uses) — the FE must not collapse
+      // these into the same "Sesi sudah dikunci" banner.
+      await mockBackend(page, {
+        status: 'terjadwal',
+        is_locked: true,
+        can_send: false,
+        editable_until: null,
+        sent_at: null,
+        opens_at: '2099-01-01T02:00:00Z', // far future: guaranteed still pre-window whenever this runs
+        missing: ['Check-in dibuka pukul 09:00 WIB.'],
+      })
+      await page.goto('/sesi-latihan?sesi=sab19')
+      await expect(page.getByText('Check-in dibuka pukul 09:00 WIB.')).toBeVisible()
+      await expect(page.getByText(/Sesi sudah dikunci/)).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Check-in manual' })).toHaveCount(0)
       await noOverflow(page)
     })
 
@@ -302,7 +323,10 @@ test.describe('B2 — rapid-tap safety (one in-flight request per athlete)', () 
     const row = page.locator('.sl-row', { hasText: 'Raka Pratama' })
     await row.getByRole('button', { name: 'Check-in manual' }).click()
     const hadirBtn = page.getByRole('button', { name: 'Hadir' })
-    await Promise.all([hadirBtn.click(), hadirBtn.click()]) // two fast taps, same frame-ish
+    // A native double-click: Playwright checks actionability once, then
+    // fires both down/up pairs back-to-back — the closest a real tap-tap
+    // gets to landing before React applies the disabled attribute.
+    await hadirBtn.dblclick()
 
     await expect(row.getByText(/^HADIR/)).toBeVisible()
     expect(hits).toBe(1)

@@ -27,6 +27,8 @@ export interface SessionWeekItem {
   venue_name: string | null
   is_mine: boolean
   has_materials: boolean
+  /** Check-in opens 60 min before start, club time (WIB) — review item 4. */
+  opens_at: string
 }
 
 export interface SessionMaterial {
@@ -92,6 +94,16 @@ export interface SessionDetail {
   can_manage: boolean
   my_coach_checked_in: boolean
   summary: Record<AttendanceStatus, number>
+  /**
+   * Check-in opens 60 min before start, club time (review item 4). Before
+   * this instant, `is_locked` is true and `status` stays 'terjadwal' (a
+   * read-only live preview) — NOT the same "locked" as the post-send 24h
+   * window (`status === 'terkirim' && is_locked`). Use this (or `missing`,
+   * which carries the exact opening time) to tell the two apart; don't
+   * infer "pre-window" from `status === 'terjadwal'` alone, since that's
+   * also briefly true for a few other states.
+   */
+  opens_at: string
 }
 
 export interface DashboardKpi {

@@ -75,9 +75,14 @@ export function isPresent(status: AttendanceStatus): boolean {
   return status === 'hadir' || status === 'telat'
 }
 
-/** "Reguler Weekend" for the program, "Swift" (or "Semua level") for the level. */
-export function sessionTitle(s: Pick<SessionWeekItem, 'program_name'>): string {
-  return s.program_name
+/**
+ * "Reguler Weekend · Canopus 2" for a leveled class, "Latihan bersama ·
+ * Semua level" for an all-level one (review item 5: two same-day sessions
+ * with the same program name were indistinguishable in the week strip
+ * without the level).
+ */
+export function sessionTitle(s: Pick<SessionWeekItem, 'program_name' | 'class_level_name'>): string {
+  return `${s.program_name} · ${s.class_level_name}`
 }
 
 /**
@@ -89,6 +94,24 @@ export function isEditable(session: Pick<SessionDetail, 'status' | 'is_locked' |
   if (session.status === 'diliburkan') return false
   if (session.is_locked) return false
   return session.is_assigned
+}
+
+/**
+ * review item 4: before check-in opens (60 min before start, club time),
+ * the backend returns a read-only live preview with `is_locked: true` and
+ * `status` still 'terjadwal' — the SAME shape of signal the post-send 24h
+ * lock uses (`status: 'terkirim', is_locked: true`). Compare `opens_at`
+ * (an absolute instant) against the clock directly instead of trusting
+ * `status === 'terjadwal'` alone, so a stale cached detail or an edge-case
+ * status doesn't mis-render as "not yet open" (or vice versa).
+ */
+export function isPreWindow(session: Pick<SessionDetail, 'opens_at'>, now: Date = new Date()): boolean {
+  return now.getTime() < new Date(session.opens_at).getTime()
+}
+
+/** The *other* kind of "locked": a sent report past its 24h edit window. */
+export function isLockedAfterSend(session: Pick<SessionDetail, 'status' | 'is_locked'>): boolean {
+  return session.status === 'terkirim' && session.is_locked
 }
 
 export function initials(name: string): string {
@@ -110,6 +133,27 @@ export function tallyFromSummary(summary: SessionDetail['summary'], editableOrFu
     belumOrAlpa: (summary.belum ?? 0) + (summary.alpa ?? 0),
     label: editableOrFuture ? 'BELUM' : 'ALPA',
   }
+}
+
+/**
+ * Same tally, computed from `detail.athletes` instead of the server's
+ * `summary` dict (review item 3). `summary` only reflects the last fetch,
+ * so right after an optimistic check-in/undo/izin it's briefly one count
+ * behind the rows actually shown — this reads the same array the rows
+ * render from, so "Ringkasan" always matches what's on screen.
+ */
+export function tallyFromAthletes(athletes: SessionAthlete[], editableOrFuture: boolean): Tally {
+  let hadir = 0
+  let telat = 0
+  let izin = 0
+  let belumOrAlpa = 0
+  for (const a of athletes) {
+    if (a.status === 'hadir') hadir += 1
+    else if (a.status === 'telat') telat += 1
+    else if (a.status === 'izin') izin += 1
+    else belumOrAlpa += 1 // 'belum' or 'alpa'
+  }
+  return { hadir, telat, izin, belumOrAlpa, label: editableOrFuture ? 'BELUM' : 'ALPA' }
 }
 
 export interface MaterialProgress {
