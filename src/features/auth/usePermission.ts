@@ -39,8 +39,18 @@ export function usePermission(slug: string): boolean {
  * Shared by the login form and the OAuth callback (src/pages/login,
  * src/pages/oauth-callback) so the rule can't drift between the two entry
  * points into the app.
+ *
+ * Coach-type accounts (coach / head-coach, review item 6) land on their own
+ * Beranda (/coach — papan 4.1) instead of the admin dashboard, even though
+ * they hold `dashboard.read` too (head-coach also runs Kelola pelatihan).
+ * Super admin keeps going to /dashboard regardless of any coach role it
+ * might also carry.
  */
 export function postAuthDestination(user: unknown): string {
+  const carrier = user as PermissionCarrier | null
+  const isSuperAdmin = !!carrier?.roles?.some((r) => r.slug === 'super-admin' || r.name === 'Super Admin')
+  const isCoachType = !isSuperAdmin && !!carrier?.roles?.some((r) => r.slug === 'coach' || r.slug === 'head-coach')
+  if (isCoachType) return '/coach'
   return evaluatePermission(user, 'dashboard.read') ? '/dashboard' : '/daftar'
 }
 

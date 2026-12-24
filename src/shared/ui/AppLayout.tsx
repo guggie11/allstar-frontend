@@ -48,6 +48,8 @@ function getPageTitle(pathname: string, search: string): string {
     '/coaches': 'Coach & pegawai',
     '/master-data': 'Master data',
     '/pendaftaran': 'Proses pendaftaran',
+    '/coach': 'Beranda',
+    '/sesi-latihan': 'Sesi latihan',
   }
   for (const [path, title] of Object.entries(map)) {
     if (pathname.startsWith(path)) return title

@@ -265,6 +265,38 @@ export const router = createBrowserRouter([
     },
   },
   {
+    // Dashboard coach (design v6 papan 4.1). Coach / head-coach only.
+    path: '/coach',
+    lazy: async () => {
+      const { CoachDashboardPage } = await import('../pages/coach-dashboard')
+      return {
+        Component: () => (
+          <WithLayout>
+            <PermissionRoute permission="sessions.read">
+              <CoachDashboardPage />
+            </PermissionRoute>
+          </WithLayout>
+        ),
+      }
+    },
+  },
+  {
+    // Sesi latihan (design v6 papan 4.4). Coach / head-coach only.
+    path: '/sesi-latihan',
+    lazy: async () => {
+      const { SesiLatihanPage } = await import('../pages/sesi-latihan')
+      return {
+        Component: () => (
+          <WithLayout>
+            <PermissionRoute permission="sessions.read">
+              <SesiLatihanPage />
+            </PermissionRoute>
+          </WithLayout>
+        ),
+      }
+    },
+  },
+  {
     // Anggota (design v6 AnggotaManagement.dc.html). Management only.
     path: '/anggota',
     lazy: async () => {
