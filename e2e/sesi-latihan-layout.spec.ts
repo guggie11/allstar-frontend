@@ -248,7 +248,9 @@ for (const w of WIDTHS) {
       await expect(page.getByRole('link', { name: 'Atur penilaian' })).toHaveCount(0)
       // Sabotage (regresi): sesi hari ini juga harus muncul di kolom hari yang benar
       // di "Jadwal minggu ini", bukan cuma di kartu hero lewat today_session_id.
-      const todayNum = new Date().getDate()
+      // WIB, like the mock (TODAY_ISO): new Date().getDate() is the runner's day,
+      // which differs from WIB between 00:00 and 07:00 WIB on a UTC runner.
+      const todayNum = Number(TODAY_ISO.slice(8, 10))
       const todayCol = page.locator('.cd-day', { has: page.locator('.cd-mono.cd-day__num', { hasText: new RegExp(`^${todayNum}$`) }) })
       await expect(todayCol.getByText('Latihan bersama')).toBeVisible()
       // Sabotage (regresi): judul chip harus bisa wrap, bukan terpotong di
