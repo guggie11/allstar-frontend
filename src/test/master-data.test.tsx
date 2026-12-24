@@ -38,6 +38,15 @@ const programs: Program[] = [
     ...base, id: 'pv', name: 'Privat', kind: 'private', order_index: 1, level_ids: [], slots: [],
     schedule: { ...emptySchedule, by_appointment: true, text: 'Sesuai janji' }, schedule_text: 'Sesuai janji',
   },
+  {
+    ...base, id: 'we', name: 'Reguler Weekend', kind: 'regular', order_index: 2, level_ids: ['swift', 'c1'], slots: [],
+    schedule: {
+      days: [5, 6], start_time: '10:00:00', end_time: '14:00:00', venue_id: 'v1', together: false, by_appointment: false,
+      overrides: [{ class_level_id: 'swift', start_time: '10:00:00', end_time: '12:00:00' }],
+      text: 'Sab & Min · 10:00–14:00 · Lucky Square Lt. 5',
+    },
+    schedule_text: 'Sab & Min · 10:00–14:00 · Lucky Square Lt. 5',
+  },
 ]
 
 let sent: { method: string; path: string; body: unknown }[] = []
@@ -97,9 +106,9 @@ describe('MasterDataPage — tabs', () => {
     login(ALL)
     renderPage()
     const group = await screen.findByRole('group', { name: 'Data master' })
-    await waitFor(() => expect(within(group).getByText('3')).toBeInTheDocument())
+    await waitFor(() => expect(within(group).getAllByRole('button').map((t) => t.textContent)).toEqual(['Level3', 'Program3', 'Kategori2', 'Tempat1', 'Kurikulum0']))
     const tabs = within(group).getAllByRole('button')
-    expect(tabs.map((t) => t.textContent)).toEqual(['Level3', 'Program2', 'Kategori2', 'Tempat1', 'Kurikulum0'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['Level3', 'Program3', 'Kategori2', 'Tempat1', 'Kurikulum0'])
     expect(tabs[0]).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('heading', { name: 'Kelola master data' })).toBeInTheDocument()
   })
@@ -142,15 +151,37 @@ describe('MasterDataPage — Tempat (design card list, inline edit)', () => {
     await userEvent.click(within(panel).getByRole('button', { name: 'Nonaktifkan' }))
     await waitFor(() => expect(sent).toEqual([{ method: 'PATCH', path: 'venues/v1', body: { is_active: false } }]))
   })
+
+  it('shows the backend\'s real 409 message (not "Request failed with status code 409") in role=alert (review B3)', async () => {
+    login(ALL)
+    // A fresh venue with used=0 so "Ya, hapus" is offered (not just Nonaktifkan).
+    server.use(
+      ...ROOTS.flatMap((root) => [
+        http.get(`${root}/training/venues`, () =>
+          HttpResponse.json({ data: [{ ...base, id: 'v1', name: 'Lucky Square Lt. 5', address: 'Bandung', used: 0 }], message: 'ok' }),
+        ),
+        http.delete(`${root}/training/venues/v1`, () =>
+          HttpResponse.json({ error: { code: 'CONFLICT', message: "'Lucky Square Lt. 5' masih dipakai 3 data. Nonaktifkan saja agar riwayat tetap utuh.", details: [], request_id: 'r1' } }, { status: 409 }),
+        ),
+      ]),
+    )
+    renderPage('tempat')
+    const panel = await screen.findByRole('region', { name: 'Tempat' })
+    await userEvent.click(await within(panel).findByRole('button', { name: 'Hapus Lucky Square Lt. 5' }))
+    await userEvent.click(within(panel).getByRole('button', { name: 'Ya, hapus' }))
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      "'Lucky Square Lt. 5' masih dipakai 3 data. Nonaktifkan saja agar riwayat tetap utuh.",
+    )
+  })
 })
 
 describe('MasterDataPage — Kategori (design card list, inline edit)', () => {
-  it('a used category offers Nonaktifkan instead of delete, and names what uses it', async () => {
+  it('a used category offers Nonaktifkan instead of delete, using the backend\'s own usage count', async () => {
     login(ALL)
     renderPage('disiplin')
     const panel = await screen.findByRole('region', { name: 'Kategori' })
     await userEvent.click(await within(panel).findByRole('button', { name: 'Hapus Beginner' }))
-    expect(within(panel).getByRole('alert')).toHaveTextContent('Beginner masih dipakai Swift. Lepas dari level tersebut, atau nonaktifkan saja.')
+    expect(within(panel).getByRole('alert')).toHaveTextContent('Beginner masih dipakai 1 level/materi kurikulum. Lepas dari sana dulu, atau nonaktifkan saja.')
     expect(within(panel).queryByRole('button', { name: 'Ya, hapus' })).toBeNull()
   })
 
@@ -190,7 +221,7 @@ describe('MasterDataPage — Level (design card list, inline edit)', () => {
     await screen.findByText('Swift')
     await userEvent.click(screen.getByRole('button', { name: /Kelola tingkat/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Hapus tingkat Menengah' }))
-    expect(screen.getByRole('alert')).toHaveTextContent(/masih punya 2 level kelas/)
+    expect(screen.getByRole('alert')).toHaveTextContent('Menengah masih dipakai 2 level/materi kurikulum. Lepas dari sana dulu, atau nonaktifkan saja.')
     await userEvent.click(screen.getByRole('button', { name: 'Nonaktifkan' }))
     await waitFor(() => expect(sent).toEqual([{ method: 'PATCH', path: 'tiers/m', body: { is_active: false } }]))
   })
@@ -311,18 +342,69 @@ describe('MasterDataPage — Program (design card list, inline edit, kontrak §1
     expect(sent).toHaveLength(0)
   })
 
-  it('sabotage: a program still taken by a level can only be switched off, inline, naming the level', async () => {
+  it('sabotage: a program still in use (backend `used`) can only be switched off, inline, with the backend-mirrored text', async () => {
     login(ALL)
     server.use(
       ...ROOTS.map((root) => http.get(`${root}/training/programs`, () =>
-        HttpResponse.json({ data: programs.map((p) => (p.id === 'wd' ? { ...p, level_ids: ['swift'] } : p)), message: 'ok' }),
+        HttpResponse.json({ data: programs.map((p) => (p.id === 'wd' ? { ...p, used: 5 } : p)), message: 'ok' }),
       )),
     )
     renderPage('program')
     const panel = await screen.findByRole('region', { name: 'Program' })
     const card = (await within(panel).findByText('Reguler Weekday')).closest('.mdc-card') as HTMLElement
     await userEvent.click(within(card).getByRole('button', { name: 'Hapus Reguler Weekday' }))
-    expect(within(card).getByRole('alert')).toHaveTextContent('Reguler Weekday masih dipakai Swift. Lepas centangnya di matriks, atau nonaktifkan saja.')
+    expect(within(card).getByRole('alert')).toHaveTextContent("Program 'Reguler Weekday' masih dipakai 5 atlet dan/atau riwayat sesi. Nonaktifkan saja.")
     expect(within(card).queryByRole('button', { name: 'Ya, hapus' })).toBeNull()
+  })
+
+  it('round-trip: opening Reguler Weekend shows its real schedule, and saving unchanged sends it back unmodified (review B4)', async () => {
+    login(ALL)
+    renderPage('program')
+    const panel = await screen.findByRole('region', { name: 'Program' })
+    const card = (await within(panel).findByText('Reguler Weekend')).closest('.mdc-card') as HTMLElement
+    await userEvent.click(within(card).getByRole('button', { name: 'Ubah Reguler Weekend' }))
+    const form = (await within(panel).findByLabelText('Nama program')).closest('form') as HTMLElement
+    // Hydrated exactly as the backend sent it: Sab+Min, 10:00-14:00, venue, not "together".
+    expect(within(form).getByRole('button', { name: '✓ Sab' })).toBeInTheDocument()
+    expect(within(form).getByRole('button', { name: '✓ Min' })).toBeInTheDocument()
+    expect(within(form).getByLabelText('Jam mulai')).toHaveValue('10:00')
+    expect(within(form).getByLabelText('Jam berakhir')).toHaveValue('14:00')
+    expect(within(form).getByRole('button', { name: '✓ Lucky Square Lt. 5' })).toBeInTheDocument()
+    expect(within(form).getByRole('switch', { name: 'Satu sesi bersama semua level' })).toHaveAttribute('aria-checked', 'false')
+    // The override section opens automatically since the program already has
+    // one (s.overrides.length > 0) — no extra click needed.
+    const override = within(form).getByRole('group', { name: /Jam khusus Swift/ })
+    expect(within(override).getByLabelText(/Jam mulai khusus/)).toHaveValue('10:00')
+    expect(within(override).getByLabelText(/Jam berakhir khusus/)).toHaveValue('12:00')
+    // Save with no changes — the schedule sent back must equal the original.
+    await userEvent.click(within(form).getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).toMatchObject({
+      schedule: {
+        days: [5, 6], start_time: '10:00:00', end_time: '14:00:00', venue_id: 'v1',
+        together: false, by_appointment: false,
+        overrides: [{ class_level_id: 'swift', start_time: '10:00:00', end_time: '12:00:00' }],
+      },
+    })
+  })
+})
+
+describe('MasterDataPage — read-only (training.read only, review M5)', () => {
+  it('no Tambah/Ubah/Hapus, switches disabled, across all four tabs', async () => {
+    login(['training.read'])
+    renderPage()
+    const group = await screen.findByRole('group', { name: 'Data master' })
+    for (const tab of ['Level', 'Program', 'Kategori', 'Tempat']) {
+      await userEvent.click(within(group).getByRole('button', { name: new RegExp(`^${tab}`) }))
+      const panel = await screen.findByRole('region', { name: tab })
+      // Settle on real content before asserting absence of controls.
+      await waitFor(() => expect(within(panel).getAllByRole('switch').length).toBeGreaterThan(0))
+      expect(within(panel).queryByRole('button', { name: /Tambah/ })).toBeNull()
+      expect(within(panel).queryAllByRole('button', { name: /^Ubah / })).toHaveLength(0)
+      expect(within(panel).queryAllByRole('button', { name: /^Hapus / })).toHaveLength(0)
+      for (const sw of within(panel).getAllByRole('switch')) {
+        expect(sw).toBeDisabled()
+      }
+    }
   })
 })

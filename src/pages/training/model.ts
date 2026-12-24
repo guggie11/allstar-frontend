@@ -71,9 +71,16 @@ export function weeklySlots(
   levelList: Pick<ClassLevel, 'id' | 'name'>[],
   venueList: Pick<Venue, 'id' | 'name'>[],
   filter: { venueId: string | null; programId: string | null },
+  /** The class ladder (ladderOrder output) — same-time chips of different
+      levels must tie-break by ladder position (review B1), not by whatever
+      order the backend's slots array happens to list them in. */
+  ladder: Pick<ClassLevel, 'id'>[] = levelList,
 ): WeekChip[][] {
   const levelName = new Map(levelList.map((l) => [l.id, l.name]))
   const venueName = new Map(venueList.map((v) => [v.id, v.name]))
+  const levelRank = new Map(ladder.map((l, i) => [l.id, i]))
+  /** "Semua level" (class_level_id null) sorts before any named level. */
+  const rank = (id: string | null) => (id === null ? -1 : (levelRank.get(id) ?? Number.MAX_SAFE_INTEGER))
   const days: WeekChip[][] = [[], [], [], [], [], [], []]
   for (const p of programList) {
     if (!p.is_active) continue
@@ -93,7 +100,7 @@ export function weeklySlots(
     }
   }
   for (const list of days) {
-    list.sort((a, b) => a.time.localeCompare(b.time) || a.programName.localeCompare(b.programName))
+    list.sort((a, b) => a.time.localeCompare(b.time) || rank(a.levelId) - rank(b.levelId) || a.programName.localeCompare(b.programName))
   }
   return days
 }

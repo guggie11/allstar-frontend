@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
+import { apiMessage } from '@/pages/curriculum/model'
 
 /** role=switch active/inactive toggle, design v7 board 5.3 style (reuses .md-switch CSS). */
 export function ActiveSwitch({
@@ -94,7 +95,7 @@ export function InlineConfirm({
       await action()
       onCancel()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gagal. Coba lagi.')
+      setError(apiMessage(e, 'Gagal. Coba lagi.'))
     } finally {
       setBusy(false)
     }

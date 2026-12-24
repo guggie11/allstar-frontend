@@ -182,7 +182,6 @@ export function TempatCardTab() {
 
 export function KategoriCardTab() {
   const { data: items = [] } = disciplines.useList()
-  const { data: levelList = [] } = classLevels.useList()
   const p = usePerms()
   const api = { create: disciplines.useCreate(), update: disciplines.useUpdate(), remove: disciplines.useRemove() }
   const { run, banner } = useInlineError()
@@ -192,7 +191,6 @@ export function KategoriCardTab() {
 
   const startEdit = (d: Discipline) => setForm({ id: d.id, name: d.name, color: d.color ?? '#5b87a8' })
   const startAdd = () => setForm({ id: null, name: '', color: '#5b87a8' })
-  const usedBy = (d: Discipline) => levelList.filter((l) => l.discipline_ids.includes(d.id)).map((l) => l.name)
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
@@ -247,13 +245,12 @@ export function KategoriCardTab() {
             </FormCard>
           )
         }
-        const used = usedBy(d)
         if (confirming === d.id) {
           return (
             <div key={d.id} className="mdc-card">
               <InlineConfirm
                 okText={`Hapus kategori ${d.name}?`}
-                blockText={used.length ? `${d.name} masih dipakai ${used.join(', ')}. Lepas dari level tersebut, atau nonaktifkan saja.` : null}
+                blockText={d.used ? `${d.name} masih dipakai ${d.used} level/materi kurikulum. Lepas dari sana dulu, atau nonaktifkan saja.` : null}
                 onConfirm={() => api.remove.mutateAsync(d.id)}
                 onDeactivate={() => api.update.mutateAsync({ id: d.id, is_active: false })}
                 onCancel={() => setConfirming(null)}
@@ -267,7 +264,7 @@ export function KategoriCardTab() {
               <span className="mdc-dot" style={{ background: d.color ?? '#6c6e70' }} aria-hidden="true" />
               <div className="mdc-row__main">
                 <span className="mdc-row__name mdc-row__name--sm">{d.name}</span>
-                <span className="mdc-sub">{used.length ? `Dipakai: ${used.join(', ')}` : 'Belum dipakai'}</span>
+                <span className="mdc-sub">{d.used ? `Dipakai: ${d.used} level/materi kurikulum` : 'Belum dipakai'}</span>
               </div>
               <div className="mdc-row__actions">
                 <ActiveSwitch
@@ -506,12 +503,11 @@ export function LevelCardTab() {
                 )
               }
               if (tierConfirm === t.id) {
-                const using = levelList.filter((l) => l.tier_id === t.id).length
                 return (
                   <InlineConfirm
                     key={t.id}
                     okText={`Hapus tingkat ${t.name}?`}
-                    blockText={using ? `${t.name} masih punya ${using} level kelas. Pindahkan atau hapus dulu, atau nonaktifkan tingkat ini.` : null}
+                    blockText={t.used ? `${t.name} masih dipakai ${t.used} level/materi kurikulum. Lepas dari sana dulu, atau nonaktifkan saja.` : null}
                     onConfirm={() => tierApi.remove.mutateAsync(t.id)}
                     onDeactivate={() => tierApi.update.mutateAsync({ id: t.id, is_active: false })}
                     onCancel={() => setTierConfirm(null)}
@@ -848,12 +844,11 @@ export function ProgramCardTab() {
         if (editing) return <span key={pr.id}>{programForm(true)}</span>
         const [tagBg, tagFg] = TAG_LOOK[pr.kind] ?? TAG_LOOK.regular
         if (confirming === pr.id) {
-          const names = levelList.filter((l) => pr.level_ids.includes(l.id)).map((l) => l.name)
           return (
             <div key={pr.id} className="mdc-card">
               <InlineConfirm
                 okText={`Hapus program ${pr.name}?`}
-                blockText={names.length ? `${pr.name} masih dipakai ${names.join(', ')}. Lepas centangnya di matriks, atau nonaktifkan saja.` : null}
+                blockText={pr.used ? `Program '${pr.name}' masih dipakai ${pr.used} atlet dan/atau riwayat sesi. Nonaktifkan saja.` : null}
                 onConfirm={() => api.remove.mutateAsync(pr.id)}
                 onDeactivate={() => api.update.mutateAsync({ id: pr.id, is_active: false })}
                 onCancel={() => setConfirming(null)}

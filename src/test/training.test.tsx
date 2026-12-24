@@ -276,6 +276,18 @@ describe('TrainingPage', () => {
     await screen.findByText('Syarat naik dari Swift ke Canopus 1')
     expect(screen.queryByRole('button', { name: 'Ubah syarat' })).toBeNull()
     expect(screen.getByRole('button', { name: '✓ Beginner' })).toBeDisabled()
+    // The embedded "Kelola master data" (kontrak §2, review M5) is the same
+    // component as /master-data — spot-check its Level tab is read-only too.
+    const group = await screen.findByRole('group', { name: 'Data master' })
+    const panel = await screen.findByRole('region', { name: 'Level' })
+    expect(within(group).getByRole('button', { name: /^Level/ })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(within(panel).getAllByRole('switch').length).toBeGreaterThan(0))
+    expect(within(panel).queryByRole('button', { name: /Tambah/ })).toBeNull()
+    expect(within(panel).queryAllByRole('button', { name: /^Ubah / })).toHaveLength(0)
+    expect(within(panel).queryAllByRole('button', { name: /^Hapus / })).toHaveLength(0)
+    for (const sw of within(panel).getAllByRole('switch')) {
+      expect(sw).toBeDisabled()
+    }
   })
 
   it('has the master data section the header button jumps to', async () => {

@@ -103,6 +103,7 @@ export function TrainingPage() {
       <WeeklyCalendar
         programList={programList}
         levelList={levelList}
+        ladder={ladder}
         venueList={venueList}
         onPickLevel={setPickedLevel}
       />
@@ -495,14 +496,16 @@ function LevelCard({ level, tier, discs, programs: rows }: CardProps) {
 interface WeeklyProps {
   programList: Program[]
   levelList: Pick<ClassLevel, 'id' | 'name'>[]
+  /** The class ladder in order — tie-breaks same-time chips (review B1). */
+  ladder: Pick<ClassLevel, 'id'>[]
   venueList: Venue[]
   onPickLevel: (id: string | null) => void
 }
 
-function WeeklyCalendar({ programList, levelList, venueList, onPickLevel }: WeeklyProps) {
+function WeeklyCalendar({ programList, levelList, ladder, venueList, onPickLevel }: WeeklyProps) {
   const [venueId, setVenueId] = useState<string | null>(null)
   const [programId, setProgramId] = useState<string | null>(null)
-  const days = weeklySlots(programList, levelList, venueList, { venueId, programId })
+  const days = weeklySlots(programList, levelList, venueList, { venueId, programId }, ladder)
   const venueColor = new Map(venueList.map((v, i) => [v.id, VENUE_COLORS[i % VENUE_COLORS.length]]))
   const hasAny = days.some((d) => d.length > 0)
 
