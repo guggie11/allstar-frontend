@@ -15,6 +15,7 @@ import {
   type SessionAthlete,
 } from '@/features/sessions/queries'
 import { apiMessage } from '@/pages/curriculum/model'
+import { usePermission } from '@/features/auth/usePermission'
 import { dateTimeInTimeZone, hmInTimeZone } from '@/shared/lib/timezone'
 import {
   ATTENDANCE_PILL,
@@ -75,7 +76,10 @@ export function SesiLatihanPage() {
   const [pendingScores, setPendingScores] = useState<Set<string>>(new Set())
 
   const selId = params.get('sesi')
-  const weekQuery = useWeekSessions(week, true)
+  // Head Coach / admin (sessions.manage) see every session of the week (to follow up or mark one diliburkan);
+  // a coach only sees the sessions they are assigned to.
+  const canManage = usePermission('sessions.manage')
+  const weekQuery = useWeekSessions(week, !canManage)
   const strip = useMemo(() => toStrip(weekQuery.data ?? []), [weekQuery.data])
 
   const curId = selId ?? strip.find((s) => s.status === 'berlangsung')?.id ?? strip[0]?.id ?? null
