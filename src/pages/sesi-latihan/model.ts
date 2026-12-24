@@ -105,7 +105,9 @@ export function isEditable(session: Pick<SessionDetail, 'status' | 'is_locked' |
  * `status === 'terjadwal'` alone, so a stale cached detail or an edge-case
  * status doesn't mis-render as "not yet open" (or vice versa).
  */
-export function isPreWindow(session: Pick<SessionDetail, 'opens_at'>, now: Date = new Date()): boolean {
+export function isPreWindow(session: Pick<SessionDetail, 'opens_at' | 'status'>, now: Date = new Date()): boolean {
+  // A cancelled (diliburkan) session never "opens", whatever its original schedule says.
+  if (session.status === 'diliburkan') return false
   return now.getTime() < new Date(session.opens_at).getTime()
 }
 

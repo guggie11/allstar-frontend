@@ -176,6 +176,13 @@ describe('isPreWindow vs isLockedAfterSend — review item 4: two different "loc
     expect(isPreWindow(afterSend, now) && isLockedAfterSend(afterSend)).toBe(false)
   })
 
+  it('a session cancelled before its window is not "pre-window" (no "Check-in dibuka" banner next to "diliburkan")', () => {
+    const now = new Date('2026-12-19T01:00:00Z')
+    const d = detail({ status: 'diliburkan', is_locked: true, opens_at: '2026-12-19T02:00:00Z', cancel_reason: 'Hujan deras' })
+    expect(isPreWindow(d, now)).toBe(false)
+    expect(isLockedAfterSend(d)).toBe(false)
+  })
+
   it('once the window opens (now >= opens_at), isPreWindow flips to false even if status briefly lags', () => {
     const justOpened = new Date('2026-12-19T02:00:01Z')
     expect(isPreWindow(detail({ opens_at: '2026-12-19T02:00:00Z' }), justOpened)).toBe(false)
