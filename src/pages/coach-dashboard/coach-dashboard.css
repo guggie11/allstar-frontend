@@ -48,13 +48,13 @@
 .cd-progress { height: 6px; border-radius: 999px; background: #e9eaea; }
 .cd-progress__fill { height: 6px; border-radius: 999px; background: #7ba7c7; }
 
-.cd-week__grid { min-width: 520px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; overflow-x: auto; }
-.cd-day { background: #ffffff; border: 1px solid #e2e3e3; border-radius: 14px; padding: 10px 8px; display: flex; flex-direction: column; gap: 6px; min-height: 120px; align-self: stretch; }
+.cd-week__grid { min-width: 700px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; overflow-x: auto; }
+.cd-day { background: #ffffff; border: 1px solid #e2e3e3; border-radius: 14px; padding: 10px 8px; display: flex; flex-direction: column; gap: 6px; min-height: 120px; min-width: 0; align-self: stretch; }
 .cd-day__name { font-size: 12px; color: #6c6e70; }
 .cd-day__num { font-size: 18px; font-weight: 500; }
-.cd-day__sess { border-radius: 10px; padding: 6px 8px; background: #1b1c1e; color: #fff; }
-.cd-day__sess-title { font-size: 11px; line-height: 14px; font-weight: 600; }
-.cd-day__sess-time { font-size: 9.5px; line-height: 13px; opacity: 0.85; }
+.cd-day__sess { border-radius: 10px; padding: 6px 8px; background: #1b1c1e; color: #fff; min-width: 0; box-sizing: border-box; }
+.cd-day__sess-title { font-size: 11px; line-height: 14px; font-weight: 600; white-space: normal; overflow-wrap: break-word; }
+.cd-day__sess-time { font-size: 9.5px; line-height: 13px; opacity: 0.85; white-space: normal; }
 
 .cd-alerts, .cd-levelup { background: #f4f4f4; border: 1px solid #e2e3e3; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
 .cd-alert { background: #ffffff; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }

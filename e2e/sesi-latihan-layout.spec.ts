@@ -224,6 +224,15 @@ for (const w of WIDTHS) {
       const todayNum = new Date().getDate()
       const todayCol = page.locator('.cd-day', { has: page.locator('.cd-mono.cd-day__num', { hasText: new RegExp(`^${todayNum}$`) }) })
       await expect(todayCol.getByText('Latihan bersama')).toBeVisible()
+      // Sabotage (regresi): judul chip harus bisa wrap, bukan terpotong di
+      // tepi kolom ("Latihan bersama" -> "bersama" kepotong di 1440).
+      const chipOverflow = await page.locator('.cd-day__sess-title').evaluateAll((els) =>
+        els.map((el) => ({ scrollWidth: el.scrollWidth, clientWidth: el.clientWidth })),
+      )
+      expect(chipOverflow.length).toBeGreaterThan(0)
+      for (const { scrollWidth, clientWidth } of chipOverflow) {
+        expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
+      }
       await noOverflow(page)
       await page.screenshot({ path: shot(`cd-page-${w.name}`), fullPage: true })
     })

@@ -106,7 +106,7 @@ export function CoachDashboardPage() {
                 <div className="cd-day__name">{dayName(d.date)}</div>
                 <div className="cd-mono cd-day__num">{dateNum(d.date)}</div>
                 {d.sessions.map((s, i) => (
-                  <div key={i} className="cd-day__sess">
+                  <div key={i} className="cd-day__sess" title={`${s.title} · ${s.time}`}>
                     <div className="cd-day__sess-title">{s.title}</div>
                     <div className="cd-mono cd-day__sess-time">{s.time}</div>
                   </div>
