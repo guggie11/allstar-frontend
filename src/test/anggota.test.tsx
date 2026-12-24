@@ -197,7 +197,7 @@ describe('AnggotaPage', () => {
     members[0].attendance_pct = 95
     renderPage()
     await screen.findByText('Kirana Dewi')
-    const dt = await screen.findByText('Hadir')
+    const dt = await screen.findByText('Kehadiran')
     expect(dt.nextElementSibling).toHaveTextContent('—')
   })
 

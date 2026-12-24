@@ -625,7 +625,7 @@ function DetailPanel({
             <dd>{m.nonaktif_reason}</dd>
           </>
         )}
-        <dt>Hadir</dt>
+        <dt>Kehadiran</dt>
         <dd className={m.status !== 'nonaktif' && m.attendance_pct != null && m.attendance_pct < 80 ? 'am-note am-note--low' : 'am-note'}>
           {m.status === 'nonaktif' || m.attendance_pct == null ? '—' : `${m.attendance_pct}% (3 bulan)`}
         </dd>
