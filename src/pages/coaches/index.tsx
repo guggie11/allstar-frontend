@@ -280,11 +280,17 @@ export function CoachesPage() {
       }
       await run(async () => {
         if (form.id) {
-          await updateStaff.mutateAsync({ id: form.id, ...body })
+          const saved = await updateStaff.mutateAsync({ id: form.id, ...body })
+          if (saved.invite_sent !== undefined) {
+            setInvite({ name: saved.name, sent: saved.invite_sent, link: saved.invite_link ?? null })
+          }
         } else {
           const made = await createStaff.mutateAsync(body)
           setPicked(made.id)
           setFilter('all')
+          if (made.invite_sent !== undefined) {
+            setInvite({ name: made.name, sent: made.invite_sent, link: made.invite_link ?? null })
+          }
         }
         setForm(null)
       })
@@ -844,7 +850,8 @@ function PersonForm({
       ) : (
         <>
           <span className="cm-muted">
-            Pegawai tidak dibuatkan akun aplikasi. Kontrak dan gaji diatur nanti di Honor &amp; gaji.
+            Isi email bila pegawai perlu masuk aplikasi. Jika belum punya akun, akun dibuat dan undangan dikirim ke
+            email ini. Kontrak dan gaji diatur nanti di Honor &amp; gaji.
           </span>
           <label className="cm-lb">
             Email akun (opsional)
