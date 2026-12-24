@@ -21,11 +21,13 @@
  *    lookup undangan butuh token. Ditangani sebagai layar tersendiri
  *    (GagalGoogle), bukan alert di atas form.
  *
- * DEVIASI (lihat laporan): "Masuk untuk menerima" TIDAK mendapat tombol
- * Google (desain 2.3 juga tidak menggambarkannya di langkah ini). Orang tua
- * kedua yang akunnya hanya Google (tanpa kata sandi) tidak bisa memakai
- * form "Masuk" ini — perlu "Buat akun untuk menerima" dengan tombol Google
- * di atas, bukan jalur ini.
+ * DEVIASI dari board 2.3 (owner fix): "Masuk untuk menerima" JUGA mendapat
+ * tombol Google + divider "atau masuk dengan kata sandi" (desain 2.3 hanya
+ * menggambarkannya di "Buat akun"). Owner: orang tua kedua yang akunnya
+ * sudah ada tapi hanya-Google (tanpa kata sandi) butuh jalur ini juga —
+ * backend accept_google (family_service.accept_google, kind=family) sudah
+ * menangani akun existing dengan aturan sama seperti accept_login minus
+ * password. Tombol sama persis (kind=family, token yang sama).
  */
 import { useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -359,6 +361,21 @@ export function TerimaUndanganPage() {
             {mode === 'login' && (
               <form onSubmit={submitLogin} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Masuk untuk menerima</h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.href = inviteGoogleUrl('family', token!)
+                  }}
+                  style={{ minHeight: 48, borderRadius: 12, border: '1.5px solid #dcdddd', background: '#ffffff', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}
+                >
+                  <GoogleMark />
+                  Lanjut dengan Google
+                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: '#6c6e70' }}>
+                  <span style={{ flex: 1, height: 1, background: '#e2e3e3' }} />
+                  atau masuk dengan kata sandi
+                  <span style={{ flex: 1, height: 1, background: '#e2e3e3' }} />
+                </div>
                 <label className="ti-lbl">
                   Email
                   <input className="ti-fld" value={inv.email} readOnly />

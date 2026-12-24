@@ -68,13 +68,14 @@ for (const w of WIDTHS) {
       await assertCardBottomTight(page)
     })
 
-    test(`"Masuk untuk menerima" TIDAK punya tombol Google, tanpa overflow (${w.name})`, async ({ page }) => {
+    test(`"Masuk untuk menerima" JUGA punya tombol Google (owner fix), tanpa overflow (${w.name})`, async ({ page }) => {
       await mockLookup(page, LOOKUP_VALID)
       await page.goto('/terima-undangan?token=abc')
       await expect(page.getByRole('heading', { name: 'Buat akun untuk menerima' })).toBeVisible()
       await page.getByRole('button', { name: /Sudah punya akun Allstar/ }).click()
       await expect(page.getByRole('heading', { name: 'Masuk untuk menerima' })).toBeVisible()
-      await expect(page.getByRole('button', { name: /Lanjut dengan Google/ })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: /Lanjut dengan Google/ })).toBeVisible()
+      await expect(page.getByText('atau masuk dengan kata sandi')).toBeVisible()
       await noOverflow(page)
       await assertCardBottomTight(page)
     })

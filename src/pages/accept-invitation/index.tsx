@@ -202,7 +202,7 @@ export function AcceptInvitationPage() {
     <div className="ai">
       <main className="ai-card">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span className="ai-mono" style={{ fontSize: 9.5, padding: '3px 7px', borderRadius: 5, background: '#1b1c1e', color: '#ffffff', alignSelf: 'flex-start' }}>UNDANGAN PEGAWAI</span>
+          <span className="ai-mono" style={{ fontSize: 9.5, padding: '3px 7px', borderRadius: 5, background: '#1b1c1e', color: '#ffffff', alignSelf: 'flex-start' }}>UNDANGAN AKUN</span>
           <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Anda diundang ke Klub ALLSTAR Inline Skate</h2>
           <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: '#6c6e70' }}>
             Pengurus klub sudah membuatkan akun untuk Anda. Lanjutkan dengan Google, atau buat kata sandi untuk mengaktifkannya.

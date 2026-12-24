@@ -29,6 +29,12 @@ for (const w of WIDTHS) {
       await noOverflow(page)
     })
 
+    test(`owner fix: badge netral "UNDANGAN AKUN" (halaman dipakai coach maupun pegawai) (${w.name})`, async ({ page }) => {
+      await page.goto('/accept-invitation?token=abc')
+      await expect(page.getByText('UNDANGAN AKUN')).toBeVisible()
+      await expect(page.getByText('UNDANGAN PEGAWAI')).toHaveCount(0)
+    })
+
     test(`target sentuh ≥44px untuk tombol Google (${w.name})`, async ({ page }) => {
       test.skip(!w.hasTouch, 'hanya relevan di pointer:coarse')
       await page.goto('/accept-invitation?token=abc')

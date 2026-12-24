@@ -201,13 +201,41 @@ describe('Terima undangan — masuk (form login)', () => {
     expect(await screen.findByRole('heading', { name: 'Masuk untuk menerima' })).toBeInTheDocument()
   })
 
-  it('deviasi: "Masuk untuk menerima" TIDAK punya tombol Google (desain 2.3 juga tidak)', async () => {
+  it('owner fix: "Masuk untuk menerima" JUGA punya tombol Google + pemisah "atau masuk dengan kata sandi"', async () => {
     const user = userEvent.setup()
     renderAt('/terima-undangan?token=abc')
     await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
     await user.click(screen.getByRole('button', { name: /Sudah punya akun Allstar/ }))
     await screen.findByRole('heading', { name: 'Masuk untuk menerima' })
-    expect(screen.queryByRole('button', { name: /Lanjut dengan Google/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Lanjut dengan Google/ })).toBeInTheDocument()
+    expect(screen.getByText('atau masuk dengan kata sandi')).toBeInTheDocument()
+  })
+
+  it('klik "Lanjut dengan Google" di langkah Masuk membawa kind=family + token yang sama', async () => {
+    const user = userEvent.setup()
+    const real = window.location
+    const stub = {
+      href: real.href,
+      origin: real.origin,
+      protocol: real.protocol,
+      host: real.host,
+      hostname: real.hostname,
+      port: real.port,
+      pathname: real.pathname,
+      search: real.search,
+      hash: real.hash,
+      assign: vi.fn(),
+      replace: vi.fn(),
+      reload: vi.fn(),
+    }
+    Object.defineProperty(window, 'location', { value: stub, writable: true, configurable: true })
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    await user.click(screen.getByRole('button', { name: /Sudah punya akun Allstar/ }))
+    await screen.findByRole('heading', { name: 'Masuk untuk menerima' })
+    await user.click(screen.getByRole('button', { name: /Lanjut dengan Google/ }))
+    expect(stub.href).toBe('/api/v1/auth/oauth/google?intent=invite&kind=family&token=abc')
+    Object.defineProperty(window, 'location', { value: real, writable: true, configurable: true })
   })
 
   it('submit masuk mengirim token + email undangan + kata sandi', async () => {

@@ -55,6 +55,12 @@ describe('Accept invitation — kartu undangan + tombol Google (desain 2.3)', ()
     expect(screen.getByText('atau buat kata sandi')).toBeInTheDocument()
   })
 
+  it('owner fix: badge undangan netral "UNDANGAN AKUN" (halaman dipakai coach MAUPUN pegawai)', () => {
+    renderAt('/accept-invitation?token=abc')
+    expect(screen.getByText('UNDANGAN AKUN')).toBeInTheDocument()
+    expect(screen.queryByText('UNDANGAN PEGAWAI')).not.toBeInTheDocument()
+  })
+
   it('klik "Lanjut dengan Google" membawa token + kind=account ke start URL backend', async () => {
     const user = userEvent.setup()
     const real = window.location
