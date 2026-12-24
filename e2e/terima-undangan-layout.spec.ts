@@ -62,7 +62,20 @@ for (const w of WIDTHS) {
       await page.goto('/terima-undangan?token=abc')
       await expect(page.getByText(/Hendra Qurani \(Ayah\)/)).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Buat akun untuk menerima' })).toBeVisible()
-      await expect(page.getByRole('button', { name: /Google/ })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: /Lanjut dengan Google/ })).toBeVisible()
+      await expect(page.getByText('atau isi data')).toBeVisible()
+      await noOverflow(page)
+      await assertCardBottomTight(page)
+    })
+
+    test(`"Masuk untuk menerima" JUGA punya tombol Google (owner fix), tanpa overflow (${w.name})`, async ({ page }) => {
+      await mockLookup(page, LOOKUP_VALID)
+      await page.goto('/terima-undangan?token=abc')
+      await expect(page.getByRole('heading', { name: 'Buat akun untuk menerima' })).toBeVisible()
+      await page.getByRole('button', { name: /Sudah punya akun Allstar/ }).click()
+      await expect(page.getByRole('heading', { name: 'Masuk untuk menerima' })).toBeVisible()
+      await expect(page.getByRole('button', { name: /Lanjut dengan Google/ })).toBeVisible()
+      await expect(page.getByText('atau masuk dengan kata sandi')).toBeVisible()
       await noOverflow(page)
       await assertCardBottomTight(page)
     })
@@ -98,6 +111,15 @@ for (const w of WIDTHS) {
       await expect(page.getByRole('heading', { name: 'Selamat datang, Sari' })).toBeVisible()
       await noOverflow(page)
       await assertCardBottomTight(page)
+    })
+
+    test(`target sentuh ≥44px untuk tombol Google (${w.name})`, async ({ page }) => {
+      test.skip(!w.hasTouch, 'hanya relevan di pointer:coarse')
+      await mockLookup(page, LOOKUP_VALID)
+      await page.goto('/terima-undangan?token=abc')
+      const box = await page.getByRole('button', { name: /Lanjut dengan Google/ }).boundingBox()
+      expect(box, 'tombol Google harus ada').not.toBeNull()
+      expect(box!.height, `tombol Google < 44px: ${box!.height}`).toBeGreaterThanOrEqual(44)
     })
 
     test(`tidak berlaku (used/invalid): satu layar sama, tanpa overflow (${w.name})`, async ({ page }) => {

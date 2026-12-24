@@ -1,6 +1,6 @@
 // /terima-undangan — desain v6 papan 2.3, semua keadaan (kontrak Keluarga &
 // akses ayah-ibu §Frontend 2).
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -92,11 +92,36 @@ describe('Terima undangan — valid: kartu undangan + pilihan Buat akun / Masuk'
     expect(screen.getByRole('heading', { name: 'Buat akun untuk menerima' })).toBeInTheDocument()
   })
 
-  it('tidak ada tombol Google atau pemisah "atau isi data" (backend tidak membangun accept/google)', async () => {
+  it('menampilkan tombol "Lanjut dengan Google" + pemisah "atau isi data" (desain 2.3)', async () => {
     renderAt('/terima-undangan?token=abc')
     await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
-    expect(screen.queryByRole('button', { name: /Google/ })).not.toBeInTheDocument()
-    expect(screen.queryByText('atau isi data')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Lanjut dengan Google/ })).toBeInTheDocument()
+    expect(screen.getByText('atau isi data')).toBeInTheDocument()
+  })
+
+  it('klik "Lanjut dengan Google" membawa token ke start URL backend', async () => {
+    const user = userEvent.setup()
+    const real = window.location
+    const stub = {
+      href: real.href,
+      origin: real.origin,
+      protocol: real.protocol,
+      host: real.host,
+      hostname: real.hostname,
+      port: real.port,
+      pathname: real.pathname,
+      search: real.search,
+      hash: real.hash,
+      assign: vi.fn(),
+      replace: vi.fn(),
+      reload: vi.fn(),
+    }
+    Object.defineProperty(window, 'location', { value: stub, writable: true, configurable: true })
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    await user.click(screen.getByRole('button', { name: /Lanjut dengan Google/ }))
+    expect(stub.href).toBe('/api/v1/auth/oauth/google?intent=invite&kind=family&token=abc')
+    Object.defineProperty(window, 'location', { value: real, writable: true, configurable: true })
   })
 
   it('tanpa token → langsung layar tidak berlaku (tanpa memanggil lookup)', async () => {
@@ -174,6 +199,43 @@ describe('Terima undangan — masuk (form login)', () => {
     await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
     await user.click(screen.getByRole('button', { name: /Sudah punya akun Allstar/ }))
     expect(await screen.findByRole('heading', { name: 'Masuk untuk menerima' })).toBeInTheDocument()
+  })
+
+  it('owner fix: "Masuk untuk menerima" JUGA punya tombol Google + pemisah "atau masuk dengan kata sandi"', async () => {
+    const user = userEvent.setup()
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    await user.click(screen.getByRole('button', { name: /Sudah punya akun Allstar/ }))
+    await screen.findByRole('heading', { name: 'Masuk untuk menerima' })
+    expect(screen.getByRole('button', { name: /Lanjut dengan Google/ })).toBeInTheDocument()
+    expect(screen.getByText('atau masuk dengan kata sandi')).toBeInTheDocument()
+  })
+
+  it('klik "Lanjut dengan Google" di langkah Masuk membawa kind=family + token yang sama', async () => {
+    const user = userEvent.setup()
+    const real = window.location
+    const stub = {
+      href: real.href,
+      origin: real.origin,
+      protocol: real.protocol,
+      host: real.host,
+      hostname: real.hostname,
+      port: real.port,
+      pathname: real.pathname,
+      search: real.search,
+      hash: real.hash,
+      assign: vi.fn(),
+      replace: vi.fn(),
+      reload: vi.fn(),
+    }
+    Object.defineProperty(window, 'location', { value: stub, writable: true, configurable: true })
+    renderAt('/terima-undangan?token=abc')
+    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
+    await user.click(screen.getByRole('button', { name: /Sudah punya akun Allstar/ }))
+    await screen.findByRole('heading', { name: 'Masuk untuk menerima' })
+    await user.click(screen.getByRole('button', { name: /Lanjut dengan Google/ }))
+    expect(stub.href).toBe('/api/v1/auth/oauth/google?intent=invite&kind=family&token=abc')
+    Object.defineProperty(window, 'location', { value: real, writable: true, configurable: true })
   })
 
   it('submit masuk mengirim token + email undangan + kata sandi', async () => {
@@ -270,5 +332,38 @@ describe('Terima undangan — token dibersihkan dari URL setelah berhasil', () =
     expect(await screen.findByRole('heading', { name: 'Selamat datang, Sari' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByTestId('location-probe')).toHaveTextContent('/terima-undangan'))
     expect(screen.getByTestId('location-probe')).not.toHaveTextContent('token=abc')
+  })
+})
+
+describe('Terima undangan — kembali dari Google (?status=done / ?oauth_error=…)', () => {
+  it('?status=done menampilkan layar berhasil dengan nama dari /auth/me (sesi sudah dimuat)', async () => {
+    useAuthStore.setState({ user: { id: 'u2', name: 'Sari Qurani', email: 'sari@contoh.id', status: 'active' }, accessToken: 'tok', isAuthenticated: true, isLoading: false })
+    renderAt('/terima-undangan?status=done')
+    expect(await screen.findByRole('heading', { name: 'Selamat datang, Sari' })).toBeInTheDocument()
+  })
+
+  it('?status=done tapi sesi belum siap: tampil status memuat lebih dulu', async () => {
+    useAuthStore.setState({ user: null, accessToken: null, isAuthenticated: false, isLoading: true })
+    renderAt('/terima-undangan?status=done')
+    expect(await screen.findByRole('status')).toHaveTextContent('Menyelesaikan masuk dengan Google')
+  })
+
+  it('?status=done tanpa sesi (cookie gagal): layar tidak berlaku, bukan form kosong', async () => {
+    useAuthStore.setState({ user: null, accessToken: null, isAuthenticated: false, isLoading: false })
+    renderAt('/terima-undangan?status=done')
+    expect(await screen.findByText('UNDANGAN TIDAK BERLAKU')).toBeInTheDocument()
+  })
+
+  it('?oauth_error=email_mismatch (tanpa token, sesuai backend) menampilkan layar tersendiri dengan alamat disamarkan', async () => {
+    renderAt('/terima-undangan?oauth_error=email_mismatch&masked=s%2A%2A%2A%40contoh.id')
+    expect(await screen.findByText('LANJUT DENGAN GOOGLE GAGAL')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Undangan ini untuk s***@contoh.id')
+    expect(screen.getByRole('link', { name: 'Ke halaman Masuk' })).toBeInTheDocument()
+  })
+
+  it('?oauth_error=expired (tanpa token) menampilkan pesan generik di layar tersendiri', async () => {
+    renderAt('/terima-undangan?oauth_error=expired')
+    expect(await screen.findByText('LANJUT DENGAN GOOGLE GAGAL')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Waktu lanjut dengan Google habis')
   })
 })

@@ -5,11 +5,29 @@
  * "Undangan tidak berlaku" (kontrak §Larangan: jangan beri petunjuk mana
  * yang terjadi — tidak membocorkan status undangan ke penyerang).
  *
- * PENYIMPANGAN DISENGAJA: tombol "Lanjut dengan Google" TIDAK dibuat.
- * Backend menghentikan endpoint accept/google karena cookie tiket Google
- * (allstar_signup) di-scope ke path pendaftaran biasa, bukan ke alur
- * undangan ini — lihat kontrak keluarga-akses.md §Larangan. Hanya "Buat
- * akun" (email+kata sandi) dan "Masuk" yang tersedia di halaman ini.
+ * "Lanjut dengan Google" (kontrak undangan-google.md, diselaraskan dengan
+ * allstar-backend src/app/api/v1/auth/router.py): tombol di langkah "Buat
+ * akun untuk menerima" membawa ke
+ * GET /api/v1/auth/oauth/google?intent=invite&kind=family&token=<token>.
+ * Backend memvalidasi token SEBELUM redirect ke Google.
+ *  - Sukses → kembali ke halaman ini dengan ?status=done (AuthProvider sudah
+ *    menukar cookie sesi jadi user lewat /auth/refresh + /auth/me sebelum
+ *    halaman ini merender, jadi nama depan diambil dari situ — tidak ada
+ *    respons accept/new|login untuk jalur ini).
+ *  - Gagal → ?oauth_error=<code> (+ ?masked=<alamat disamarkan> khusus
+ *    email_mismatch). PENTING: backend TIDAK menyertakan token asli pada
+ *    redirect gagal (_invite_error di router.py hanya membawa oauth_error +
+ *    masked) — form manual tidak bisa otomatis tampil lagi di sini karena
+ *    lookup undangan butuh token. Ditangani sebagai layar tersendiri
+ *    (GagalGoogle), bukan alert di atas form.
+ *
+ * DEVIASI dari board 2.3 (owner fix): "Masuk untuk menerima" JUGA mendapat
+ * tombol Google + divider "atau masuk dengan kata sandi" (desain 2.3 hanya
+ * menggambarkannya di "Buat akun"). Owner: orang tua kedua yang akunnya
+ * sudah ada tapi hanya-Google (tanpa kata sandi) butuh jalur ini juga —
+ * backend accept_google (family_service.accept_google, kind=family) sudah
+ * menangani akun existing dengan aturan sama seperti accept_login minus
+ * password. Tombol sama persis (kind=family, token yang sama).
  */
 import { useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -18,9 +36,21 @@ import { Loader2 } from 'lucide-react'
 import { useAuthStore } from '@/features/auth/store'
 import { useLogout } from '@/features/auth/queries'
 import { useAcceptLogin, useAcceptNew, useInvitationLookup } from '@/features/invitation/queries'
+import { inviteGoogleUrl, inviteOauthErrorMessage } from '@/features/invitation/oauth'
 import { fieldForErrorCode, focusFirstError, isPhone, passwordError } from '@/features/registration/validation'
 import type { ApiErrorBody } from '@/shared/api/types'
 import './terima-undangan.css'
+
+function GoogleMark() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
+      <path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h5.9c-.3 1.4-1 2.5-2.2 3.3v2.7h3.6c2-1.9 3.2-4.7 3.2-8z" />
+      <path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.7c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8C3.9 20.6 7.7 23 12 23z" />
+      <path fill="#FBBC05" d="M5.8 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V7H2.1C1.4 8.5 1 10.2 1 12s.4 3.5 1.1 5l3.7-2.8z" />
+      <path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2C17.5 2.1 15 1 12 1 7.7 1 3.9 3.4 2.1 7l3.7 2.8c.9-2.6 3.3-4.4 6.2-4.4z" />
+    </svg>
+  )
+}
 
 function apiMessage(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err)) {
@@ -44,7 +74,17 @@ export function TerimaUndanganPage() {
   const token = params.get('token')
   const lookup = useInvitationLookup(token)
   const currentUser = useAuthStore((s) => s.user)
+  const authLoading = useAuthStore((s) => s.isLoading)
   const logout = useLogout()
+
+  // Kembali dari Google dengan undangan diterima (lihat dokumentasi di atas
+  // file ini): tunggu AuthProvider menukar cookie sesi, lalu pakai nama
+  // depan dari /auth/me — tidak ada respons accept/new|login untuk jalur
+  // ini.
+  const googleDone = params.get('status') === 'done'
+  const googleErrorCode = params.get('oauth_error')
+  const googleMasked = params.get('masked')
+  const googleError = inviteOauthErrorMessage(googleErrorCode, googleMasked)
 
   const [mode, setMode] = useState<'new' | 'login'>('new')
   const [name, setName] = useState('')
@@ -69,6 +109,32 @@ export function TerimaUndanganPage() {
   // jadi cek ini lebih dulu — token boleh sudah dibersihkan dari alamat.
   if (done) {
     return <Berhasil firstName={done} />
+  }
+
+  // Berhasil lewat Google: tunggu AuthProvider memuat sesi dari cookie
+  // sebelum memutuskan — currentUser kosong sesaat setelah redirect.
+  if (googleDone) {
+    if (authLoading) {
+      return (
+        <div className="ti">
+          <main className="ti-card" style={{ alignItems: 'center', textAlign: 'center' }} role="status">
+            <Loader2 className="animate-spin" aria-hidden="true" />
+            <p className="ti-hint">Menyelesaikan masuk dengan Google…</p>
+          </main>
+        </div>
+      )
+    }
+    if (currentUser) {
+      return <Berhasil firstName={currentUser.name.split(' ')[0]} />
+    }
+    return <TidakBerlaku />
+  }
+
+  // Google gagal (lihat dokumentasi di atas file ini): backend tidak
+  // mengembalikan token pada redirect ini, jadi form manual tidak bisa
+  // ditampilkan lagi di sini — layar tersendiri dengan pesan yang sesuai.
+  if (googleError && !token) {
+    return <GagalGoogle message={googleError} />
   }
 
   if (!token) {
@@ -198,6 +264,21 @@ export function TerimaUndanganPage() {
             {mode === 'new' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Buat akun untuk menerima</h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.href = inviteGoogleUrl('family', token!)
+                  }}
+                  style={{ minHeight: 48, borderRadius: 12, border: '1.5px solid #dcdddd', background: '#ffffff', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}
+                >
+                  <GoogleMark />
+                  Lanjut dengan Google
+                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: '#6c6e70' }}>
+                  <span style={{ flex: 1, height: 1, background: '#e2e3e3' }} />
+                  atau isi data
+                  <span style={{ flex: 1, height: 1, background: '#e2e3e3' }} />
+                </div>
                 <form onSubmit={submitNew} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   <label className="ti-lbl" htmlFor="ti-name">
                     Nama lengkap
@@ -280,6 +361,21 @@ export function TerimaUndanganPage() {
             {mode === 'login' && (
               <form onSubmit={submitLogin} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Masuk untuk menerima</h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.href = inviteGoogleUrl('family', token!)
+                  }}
+                  style={{ minHeight: 48, borderRadius: 12, border: '1.5px solid #dcdddd', background: '#ffffff', cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}
+                >
+                  <GoogleMark />
+                  Lanjut dengan Google
+                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: '#6c6e70' }}>
+                  <span style={{ flex: 1, height: 1, background: '#e2e3e3' }} />
+                  atau masuk dengan kata sandi
+                  <span style={{ flex: 1, height: 1, background: '#e2e3e3' }} />
+                </div>
                 <label className="ti-lbl">
                   Email
                   <input className="ti-fld" value={inv.email} readOnly />
@@ -328,6 +424,24 @@ function TidakBerlaku() {
         <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: '#4a4c4e' }}>
           Undangan sudah diterima, atau orang tua lain sudah terhubung untuk anak ini. Bila Anda merasa ini keliru, minta orang tua lain mengirim ulang undangan dari Profil anak, atau hubungi admin Allstar.
         </p>
+        <a href="/login" style={{ minHeight: 44, padding: '0 18px', borderRadius: 12, border: '1.5px solid #dcdddd', display: 'inline-flex', alignItems: 'center', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
+          Ke halaman Masuk
+        </a>
+      </main>
+    </div>
+  )
+}
+
+// Google gagal/dibatalkan untuk intent=invite TANPA token di redirect
+// (lihat dokumentasi di atas file ini) — tidak bisa menampilkan undangan
+// atau form manual lagi di sini, hanya pesan + ajakan minta tautan baru.
+function GagalGoogle({ message }: { message: string }) {
+  return (
+    <div className="ti">
+      <main className="ti-card" style={{ alignItems: 'flex-start' }}>
+        <span className="ti-mono" style={{ fontSize: 10, padding: '4px 8px', borderRadius: 6, background: '#fff3df', color: '#8a5a00' }}>LANJUT DENGAN GOOGLE GAGAL</span>
+        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600 }}>Tidak bisa melanjutkan dengan Google</h2>
+        <p role="alert" style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: '#4a4c4e' }}>{message}</p>
         <a href="/login" style={{ minHeight: 44, padding: '0 18px', borderRadius: 12, border: '1.5px solid #dcdddd', display: 'inline-flex', alignItems: 'center', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
           Ke halaman Masuk
         </a>

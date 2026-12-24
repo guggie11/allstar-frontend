@@ -1,0 +1,60 @@
+/* Accept invitation (coach/pegawai) — desain v6 papan 2.3 (bahasa layout
+   yang sama dengan Terima undangan orang tua). Kelas berawalan .ai- supaya
+   tidak bentrok dengan halaman lain (ti- di terima-undangan). */
+
+.ai {
+  min-height: 100vh;
+  background: #e9eaea;
+  color: #1b1c1e;
+  font-family: Geist, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  box-sizing: border-box;
+  padding: 24px 32px 32px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+.ai a { color: inherit; }
+.ai a:focus-visible,
+.ai button:focus-visible,
+.ai input:focus-visible {
+  outline: 2px solid #d8452a;
+  outline-offset: 2px;
+}
+.ai-mono { font-family: 'Geist Mono', monospace; }
+
+.ai-card {
+  width: 100%;
+  max-width: 560px;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 20px 40px -30px rgba(27, 28, 30, 0.35);
+}
+
+.ai-fld {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1.5px solid #dcdddd;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 15px;
+  color: #1b1c1e;
+}
+.ai-fld:focus { border-color: #1b1c1e; outline: none; }
+.ai-lbl { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #1b1c1e; }
+.ai-hint { font-size: 12px; font-weight: 400; color: #6c6e70; }
+
+@media (pointer: coarse) {
+  .ai-fld,
+  .ai button {
+    min-height: 44px;
+  }
+}
