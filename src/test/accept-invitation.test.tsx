@@ -127,16 +127,17 @@ describe('Accept invitation — form kata sandi (sudah ada, direstyle)', () => {
   })
 })
 
-describe('Accept invitation — kembali dari Google dengan ?oauth_error=…', () => {
-  it('?oauth_error=email_mismatch menampilkan alamat yang disamarkan, form tetap bisa dipakai', async () => {
-    renderAt('/accept-invitation?token=abc&oauth_error=email_mismatch&invite_email=a%2A%2A%40contoh.id')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Undangan ini untuk a**@contoh.id')
-    expect(screen.getByLabelText(/^Kata sandi/)).toBeInTheDocument()
+describe('Accept invitation — kembali dari Google dengan ?oauth_error=… (tanpa token, sesuai backend)', () => {
+  it('?oauth_error=email_mismatch menampilkan layar tersendiri dengan alamat yang disamarkan', async () => {
+    renderAt('/accept-invitation?oauth_error=email_mismatch&masked=a%2A%2A%40contoh.id')
+    expect(await screen.findByText('LANJUT DENGAN GOOGLE GAGAL')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Undangan ini untuk a**@contoh.id')
   })
 
-  it('?oauth_error=expired menampilkan pesan generik', async () => {
-    renderAt('/accept-invitation?token=abc&oauth_error=expired')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Waktu lanjut dengan Google habis')
+  it('?oauth_error=expired menampilkan pesan generik di layar tersendiri', async () => {
+    renderAt('/accept-invitation?oauth_error=expired')
+    expect(await screen.findByText('LANJUT DENGAN GOOGLE GAGAL')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Waktu lanjut dengan Google habis')
   })
 })
 

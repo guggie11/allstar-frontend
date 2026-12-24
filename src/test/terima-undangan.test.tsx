@@ -326,17 +326,16 @@ describe('Terima undangan â€” kembali dari Google (?status=done / ?oauth_error=â
     expect(await screen.findByText('UNDANGAN TIDAK BERLAKU')).toBeInTheDocument()
   })
 
-  it('?oauth_error=email_mismatch menampilkan alamat yang disamarkan + token tetap bisa dipakai manual', async () => {
-    renderAt('/terima-undangan?token=abc&oauth_error=email_mismatch&invite_email=s%2A%2A%2A%40contoh.id')
-    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
-    expect(await screen.findByRole('alert')).toHaveTextContent('Undangan ini untuk s***@contoh.id')
-    // Form manual tetap tampil & dipakai (token tidak hilang dari state).
-    expect(screen.getByLabelText(/^Nama lengkap/)).toBeInTheDocument()
+  it('?oauth_error=email_mismatch (tanpa token, sesuai backend) menampilkan layar tersendiri dengan alamat disamarkan', async () => {
+    renderAt('/terima-undangan?oauth_error=email_mismatch&masked=s%2A%2A%2A%40contoh.id')
+    expect(await screen.findByText('LANJUT DENGAN GOOGLE GAGAL')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Undangan ini untuk s***@contoh.id')
+    expect(screen.getByRole('link', { name: 'Ke halaman Masuk' })).toBeInTheDocument()
   })
 
-  it('?oauth_error=expired menampilkan pesan generik', async () => {
-    renderAt('/terima-undangan?token=abc&oauth_error=expired')
-    await screen.findByRole('heading', { name: 'Buat akun untuk menerima' })
-    expect(await screen.findByRole('alert')).toHaveTextContent('Waktu lanjut dengan Google habis')
+  it('?oauth_error=expired (tanpa token) menampilkan pesan generik di layar tersendiri', async () => {
+    renderAt('/terima-undangan?oauth_error=expired')
+    expect(await screen.findByText('LANJUT DENGAN GOOGLE GAGAL')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Waktu lanjut dengan Google habis')
   })
 })

@@ -5,19 +5,22 @@
  * sudah ada. "Tidak berlaku" dan "berhasil" memakai pola visual yang sama
  * (kontrak undangan-google.md §Frontend 2).
  *
- * Google: tombol membawa ke
+ * Google (diselaraskan dengan allstar-backend src/app/api/v1/auth/router.py):
+ * tombol membawa ke
  * GET /api/v1/auth/oauth/google?intent=invite&kind=account&token=<token>.
  * Berbeda dari /terima-undangan: sukses TIDAK kembali ke halaman ini —
- * backend memakai redirect pasca-OAuth normal (postAuthDestination) karena
- * akun pegawai langsung masuk. Gagal → balik ke halaman ini dengan
- * ?oauth_error=<code> (token tetap ada), memakai pesan yang sama dengan
- * /terima-undangan.
+ * backend memakai redirect pasca-OAuth normal (OAUTH_SUCCESS_REDIRECT →
+ * /oauth/callback → postAuthDestination) karena akun pegawai langsung
+ * masuk. Gagal → balik ke halaman ini dengan ?oauth_error=<code>
+ * (+ ?masked=<alamat disamarkan> khusus email_mismatch) — TANPA token asli
+ * (_invite_error di router.py hanya membawa oauth_error + masked), jadi
+ * ditangani sebagai layar tersendiri (GagalGoogle), bukan alert di atas
+ * form kata sandi.
  *
  * DEVIASI (lihat laporan): kop undangan desain menampilkan email akun yang
  * diundang; backend accept-invitation (coach/pegawai) belum punya endpoint
  * GET untuk melihat email dari token sebelum submit, jadi baris email pada
- * kop undangan tidak ditampilkan di sini (tetap tampil dalam pesan error
- * server bila ada, mis. email_mismatch dari Google).
+ * kop undangan tidak ditampilkan di sini.
  */
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -115,12 +118,30 @@ function Berhasil() {
   )
 }
 
+// Google gagal/dibatalkan untuk intent=invite TANPA token di redirect
+// (backend router.py: _invite_error hanya membawa oauth_error + masked) —
+// tidak bisa menampilkan form kata sandi lagi di sini.
+function GagalGoogle({ message }: { message: string }) {
+  return (
+    <div className="ai">
+      <main className="ai-card" style={{ alignItems: 'flex-start' }}>
+        <span className="ai-mono" style={{ fontSize: 10, padding: '4px 8px', borderRadius: 6, background: '#fff3df', color: '#8a5a00' }}>LANJUT DENGAN GOOGLE GAGAL</span>
+        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600 }}>Tidak bisa melanjutkan dengan Google</h2>
+        <p role="alert" style={{ margin: 0, fontSize: 14, lineHeight: 1.6, color: '#4a4c4e' }}>{message}</p>
+        <Link to="/login" style={{ minHeight: 44, padding: '0 18px', borderRadius: 12, border: '1.5px solid #dcdddd', display: 'inline-flex', alignItems: 'center', fontSize: 14, fontWeight: 600, textDecoration: 'none' }}>
+          Ke halaman Masuk
+        </Link>
+      </main>
+    </div>
+  )
+}
+
 export function AcceptInvitationPage() {
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
   const googleErrorCode = searchParams.get('oauth_error')
-  const googleInviteEmail = searchParams.get('invite_email')
-  const googleError = inviteOauthErrorMessage(googleErrorCode, googleInviteEmail)
+  const googleMasked = searchParams.get('masked')
+  const googleError = inviteOauthErrorMessage(googleErrorCode, googleMasked)
 
   const mutation = useAcceptInvitation()
   const [success, setSuccess] = useState(false)
@@ -166,6 +187,13 @@ export function AcceptInvitationPage() {
     return <Berhasil />
   }
 
+  // Google gagal (lihat dokumentasi di atas file ini): tanpa token pada
+  // redirect ini, jadi dicek SEBELUM tokenInvalid supaya pesannya spesifik,
+  // bukan "tidak berlaku" yang generik.
+  if (googleError && !token) {
+    return <GagalGoogle message={googleError} />
+  }
+
   if (tokenInvalid) {
     return <TidakBerlaku />
   }
@@ -180,12 +208,6 @@ export function AcceptInvitationPage() {
             Pengurus klub sudah membuatkan akun untuk Anda. Lanjutkan dengan Google, atau buat kata sandi untuk mengaktifkannya.
           </p>
         </div>
-
-        {googleError && (
-          <span role="alert" style={{ fontSize: 13, color: '#b53a22' }}>
-            {googleError}
-          </span>
-        )}
 
         <button
           type="button"
