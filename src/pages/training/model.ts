@@ -47,6 +47,64 @@ const hhmm = (t: string) => t.slice(0, 5)
  * as "Sen & Kam · 16:00–18:00 · Lucky Square Lt. 5". Slots that share time
  * and place collapse into one line; lines are joined with "; ".
  */
+// ── Weekly calendar (owner request, not on board 5.3; section 3 of the contract) ──
+
+export interface WeekChip {
+  programId: string
+  programName: string
+  /** Level name, or "Semua level" for a slot with class_level_id = null. */
+  levelLabel: string
+  levelId: string | null
+  time: string
+  venueId: string | null
+  venueName: string
+}
+
+/**
+ * One list of chips per weekday (index 0 = Senin .. 6 = Minggu), from
+ * programs' slots directly (not generated sessions) — a slot without
+ * sessions yet (new program) still shows up here, matching the contract's
+ * "Data from programs/slots (not sessions)".
+ */
+export function weeklySlots(
+  programList: Program[],
+  levelList: Pick<ClassLevel, 'id' | 'name'>[],
+  venueList: Pick<Venue, 'id' | 'name'>[],
+  filter: { venueId: string | null; programId: string | null },
+  /** The class ladder (ladderOrder output) — same-time chips of different
+      levels must tie-break by ladder position (review B1), not by whatever
+      order the backend's slots array happens to list them in. */
+  ladder: Pick<ClassLevel, 'id'>[] = levelList,
+): WeekChip[][] {
+  const levelName = new Map(levelList.map((l) => [l.id, l.name]))
+  const venueName = new Map(venueList.map((v) => [v.id, v.name]))
+  const levelRank = new Map(ladder.map((l, i) => [l.id, i]))
+  /** "Semua level" (class_level_id null) sorts before any named level. */
+  const rank = (id: string | null) => (id === null ? -1 : (levelRank.get(id) ?? Number.MAX_SAFE_INTEGER))
+  const days: WeekChip[][] = [[], [], [], [], [], [], []]
+  for (const p of programList) {
+    if (!p.is_active) continue
+    if (filter.programId && p.id !== filter.programId) continue
+    for (const s of p.slots) {
+      if (!s.is_active) continue
+      if (filter.venueId && s.venue_id !== filter.venueId) continue
+      days[s.weekday]?.push({
+        programId: p.id,
+        programName: p.name,
+        levelId: s.class_level_id,
+        levelLabel: s.class_level_id ? (levelName.get(s.class_level_id) ?? '?') : 'Semua level',
+        time: `${hhmm(s.start_time)}–${hhmm(s.end_time)}`,
+        venueId: s.venue_id,
+        venueName: s.venue_id ? (venueName.get(s.venue_id) ?? '—') : '—',
+      })
+    }
+  }
+  for (const list of days) {
+    list.sort((a, b) => a.time.localeCompare(b.time) || rank(a.levelId) - rank(b.levelId) || a.programName.localeCompare(b.programName))
+  }
+  return days
+}
+
 export function scheduleFor(program: Program, levelId: string, venues: Venue[]): string {
   const slots = program.slots.filter((s) => s.class_level_id === null || s.class_level_id === levelId)
   if (slots.length === 0) {

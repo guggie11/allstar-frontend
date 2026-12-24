@@ -53,6 +53,13 @@ export interface ClassLevel extends Reference, Promotion {
   discipline_ids: string[]
   /** Count of members with status `active` in this level (excludes cuti/nonaktif). */
   member_count: number
+  /** "Jadwal program terkait" on the level card (design line ~505): each
+   *  active program this level is in, with ITS OWN schedule text — a level
+   *  with "Jam berbeda" shows its own time, not the program's. */
+  program_schedules: { program_id: string; program_name: string; text: string }[]
+  /** Design "Program (bisa lebih dari satu)" toggles — every program
+   *  (active or not) this level currently belongs to. */
+  program_ids: string[]
 }
 
 export type ProgramKind = 'regular' | 'private' | 'seasonal' | 'event'
@@ -65,11 +72,38 @@ export interface Slot {
   class_level_id: string | null
 }
 
+/** "Jam berbeda untuk level tertentu": one level's own start/end. */
+export interface ScheduleOverride {
+  class_level_id: string
+  start_time: string
+  end_time: string
+}
+
+/** The design form shape (kontrak kelola-pelatihan-v7.md §1) — the backend
+ *  turns this into slots; the FE never computes a slot list itself. */
+export interface Schedule {
+  /** Weekdays the program meets (0=Senin..6=Minggu); empty = no fixed days. */
+  days: number[]
+  start_time: string | null
+  end_time: string | null
+  venue_id: string | null
+  /** "Satu sesi bersama semua level": one combined slot per day. */
+  together: boolean
+  /** "Sesuai janji": no fixed schedule at all. */
+  by_appointment: boolean
+  overrides: ScheduleOverride[]
+  /** e.g. "Sab & Min 10:00–14:00 · Lucky Square Lt. 5". */
+  text: string
+}
+
 export interface Program extends Reference {
   kind: ProgramKind
   /** Classes that may join, in ladder order. */
   level_ids: string[]
-  slots: (Slot & { id: string })[]
+  /** Raw slot rows; most FE code wants `schedule`/`schedule_text` instead. */
+  slots: (Slot & { id: string; is_active: boolean })[]
+  schedule: Schedule
+  schedule_text: string
 }
 
 // ── Generic resource hooks ─────────────────────────────────────────────────
@@ -163,6 +197,8 @@ export interface ClassLevelInput {
   /** Replaces head_coach_id (decision #2): ordered list, position 1 = lead coach. */
   coach_ids?: string[]
   discipline_ids?: string[]
+  /** Design "Program" toggles — joining/leaving updates this level's slots. */
+  program_ids?: string[]
   promo_attendance_pct?: number
   promo_material_pct?: number
   promo_min_months?: number
@@ -173,7 +209,17 @@ export interface ProgramInput {
   kind: ProgramKind
   description?: string | null
   level_ids?: string[]
-  slots?: Slot[]
+  /** Design form shape; the backend turns it into slots. Omitted = no
+   *  fixed schedule yet (Privat/Fun Holiday/Street Rolling style). */
+  schedule?: {
+    days: number[]
+    start_time: string | null
+    end_time: string | null
+    venue_id: string | null
+    together: boolean
+    by_appointment: boolean
+    overrides: ScheduleOverride[]
+  }
 }
 
 export const disciplines = resource<Discipline, ColoredInput>('disciplines')

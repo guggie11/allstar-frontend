@@ -25,7 +25,7 @@ const disciplines: Discipline[] = [
   { ...base, id: 'd3', name: 'Battle Slide', color: null, order_index: 2, is_active: false },
 ]
 const level = (id: string, name: string, tier_id: string, order_index: number, extra: Partial<ClassLevel> = {}): ClassLevel => ({
-  ...base, ...promo, id, name, tier_id, order_index, capacity: 8, alias: null, sessions_per_month: null, coaches: [], discipline_ids: [], member_count: 0, ...extra,
+  ...base, ...promo, id, name, tier_id, order_index, capacity: 8, alias: null, sessions_per_month: null, coaches: [], discipline_ids: [], member_count: 0, program_schedules: [], ...extra,
 })
 // Listed, and numbered, against ladder order on purpose: the tier decides.
 const levels: ClassLevel[] = [
@@ -38,17 +38,30 @@ const venues: Venue[] = [
   { ...base, id: 'v2', name: 'Parkir P2 Trans Studio Mall', address: null, order_index: 1 },
 ]
 const slot = (weekday: number, start: string, end: string, venue_id: string, class_level_id: string | null) => ({
-  id: `${weekday}${start}${class_level_id}`, weekday, start_time: `${start}:00`, end_time: `${end}:00`, venue_id, class_level_id,
+  id: `${weekday}${start}${class_level_id}`, weekday, start_time: `${start}:00`, end_time: `${end}:00`, venue_id, class_level_id, is_active: true,
 })
+const emptySchedule = { days: [], start_time: null, end_time: null, venue_id: null, together: false, by_appointment: false, overrides: [] }
 const programs: Program[] = [
   { ...base, id: 'wd', name: 'Reguler Weekday', kind: 'regular', order_index: 0, level_ids: ['swift', 'c1', 'sirius'],
-    slots: [slot(0, '16:00', '18:00', 'v1', null), slot(3, '16:00', '18:00', 'v1', null)] },
+    slots: [slot(0, '16:00', '18:00', 'v1', null), slot(3, '16:00', '18:00', 'v1', null)],
+    schedule: { ...emptySchedule, text: 'Sen & Kam · 16:00–18:00 · Lucky Square Lt. 5' }, schedule_text: 'Sen & Kam · 16:00–18:00 · Lucky Square Lt. 5' },
   { ...base, id: 'we', name: 'Reguler Weekend', kind: 'regular', order_index: 1, level_ids: ['swift', 'c1'],
     slots: [slot(5, '10:00', '12:00', 'v1', 'swift'), slot(6, '10:00', '12:00', 'v1', 'swift'),
-      slot(5, '10:00', '14:00', 'v1', 'c1'), slot(6, '10:00', '14:00', 'v1', 'c1')] },
-  { ...base, id: 'pv', name: 'Privat', kind: 'private', order_index: 2, level_ids: ['c1'], slots: [] },
-  { ...base, id: 'fh', name: 'Fun Holiday', kind: 'seasonal', order_index: 3, level_ids: ['swift'], slots: [], is_active: false },
+      slot(5, '10:00', '14:00', 'v1', 'c1'), slot(6, '10:00', '14:00', 'v1', 'c1')],
+    schedule: { ...emptySchedule, text: 'Sab & Min · 10:00–14:00 · Lucky Square Lt. 5' }, schedule_text: 'Sab & Min · 10:00–14:00 · Lucky Square Lt. 5' },
+  { ...base, id: 'pv', name: 'Privat', kind: 'private', order_index: 2, level_ids: ['c1'], slots: [],
+    schedule: { ...emptySchedule, by_appointment: true, text: 'Sesuai janji' }, schedule_text: 'Sesuai janji' },
+  { ...base, id: 'fh', name: 'Fun Holiday', kind: 'seasonal', order_index: 3, level_ids: ['swift'], slots: [], is_active: false,
+    schedule: emptySchedule, schedule_text: 'Tanpa jadwal tetap' },
 ]
+// Level card "jadwal program terkait" (design line ~505): each active program this
+// level takes, with ITS OWN schedule text — the backend computes this directly
+// (ClassLevelResponse.program_schedules), the FE no longer derives it from slots.
+const scheduleOf = (level: ClassLevel) =>
+  programs
+    .filter((p) => p.is_active && p.level_ids.includes(level.id))
+    .map((p) => ({ program_id: p.id, program_name: p.name, text: scheduleFor(p, level.id, venues) }))
+levels.forEach((l) => { l.program_schedules = scheduleOf(l) })
 
 let patches: { path: string; body: Record<string, unknown> }[] = []
 
@@ -263,6 +276,18 @@ describe('TrainingPage', () => {
     await screen.findByText('Syarat naik dari Swift ke Canopus 1')
     expect(screen.queryByRole('button', { name: 'Ubah syarat' })).toBeNull()
     expect(screen.getByRole('button', { name: '✓ Beginner' })).toBeDisabled()
+    // The embedded "Kelola master data" (kontrak §2, review M5) is the same
+    // component as /master-data — spot-check its Level tab is read-only too.
+    const group = await screen.findByRole('group', { name: 'Data master' })
+    const panel = await screen.findByRole('region', { name: 'Level' })
+    expect(within(group).getByRole('button', { name: /^Level/ })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(within(panel).getAllByRole('switch').length).toBeGreaterThan(0))
+    expect(within(panel).queryByRole('button', { name: /Tambah/ })).toBeNull()
+    expect(within(panel).queryAllByRole('button', { name: /^Ubah / })).toHaveLength(0)
+    expect(within(panel).queryAllByRole('button', { name: /^Hapus / })).toHaveLength(0)
+    for (const sw of within(panel).getAllByRole('switch')) {
+      expect(sw).toBeDisabled()
+    }
   })
 
   it('has the master data section the header button jumps to', async () => {
@@ -271,6 +296,6 @@ describe('TrainingPage', () => {
     const link = await screen.findByRole('link', { name: 'Kelola data master ↓' })
     expect(link).toHaveAttribute('href', '#kelola-master-data')
     expect(document.getElementById('kelola-master-data')).toHaveTextContent('Kelola master data')
-    expect(await screen.findAllByRole('tab')).not.toHaveLength(0)
+    expect(await screen.findByRole('group', { name: 'Data master' })).toBeInTheDocument()
   })
 })
