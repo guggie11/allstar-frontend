@@ -129,5 +129,23 @@ for (const w of WIDTHS) {
       await noOverflow(page)
       await assertCardBottomTight(page)
     })
+
+    test(`polesan-undangan §2: badge "AKSES PENUH" tidak menghimpit kalimat pengundang (${w.name})`, async ({ page }) => {
+      await mockLookup(page, LOOKUP_VALID)
+      await page.goto('/terima-undangan?token=abc')
+      await expect(page.getByText(/Hendra Qurani \(Ayah\)/)).toBeVisible()
+      const textBox = await page.locator('.ti-invite-text').boundingBox()
+      const badgeBox = await page.locator('.ti-invite-badge').boundingBox()
+      expect(textBox, 'teks kalimat harus ada').not.toBeNull()
+      expect(badgeBox, 'badge AKSES PENUH harus ada').not.toBeNull()
+      if (w.name === '390') {
+        // Narrow: badge wraps to its own row below the sentence.
+        expect(badgeBox!.y, 'di 390px badge harus turun ke baris sendiri').toBeGreaterThanOrEqual(textBox!.y + textBox!.height - 2)
+      } else {
+        // 1440/820 (identik desain): tetap satu baris — tidak ada overlap vertikal besar.
+        expect(badgeBox!.y, `di ${w.name}px badge harus tetap satu baris dengan teks`).toBeLessThan(textBox!.y + textBox!.height)
+      }
+      await noOverflow(page)
+    })
   })
 }

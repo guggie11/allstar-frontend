@@ -30,7 +30,7 @@ export function inviteOauthErrorMessage(code: string | null, maskedEmail: string
   if (!code) return null
   switch (code) {
     case 'email_mismatch':
-      return `Undangan ini untuk ${maskedEmail || 'alamat yang diundang'}. Lanjutkan dengan akun Google itu, atau minta tautan undangan baru untuk mengisi data secara manual.`
+      return `Undangan ini untuk ${maskedEmail || 'alamat yang diundang'}. Lanjutkan dengan akun Google itu, atau buka lagi tautan di email undangan untuk mengisi data secara manual.`
     case 'cancelled':
       return 'Lanjut dengan Google dibatalkan.'
     case 'expired':

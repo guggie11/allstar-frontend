@@ -1,6 +1,9 @@
 // /accept-invitation — restyle desain v6 papan 2.3 (kontrak
 // undangan-google.md §Frontend 2): kartu undangan, "Lanjut dengan Google",
 // pemisah "atau buat kata sandi", lalu form kata sandi yang sudah ada.
+// Email undangan (polesan-undangan §3): GET /auth/invitations/lookup?token=
+// menentukan "Undangan untuk {email}" dan apakah "UNDANGAN TIDAK BERLAKU"
+// tampil langsung, sebelum form kata sandi disubmit.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -26,13 +29,30 @@ function renderAt(url: string) {
   )
 }
 
+const VALID_LOOKUP = {
+  email: 'coach.budi@contoh.id',
+  name: 'Budi Santoso',
+  expires_at: '2030-01-01T00:00:00Z',
+}
+
+let lookupFails: { status: number; code: string; message: string } | null = null
 let acceptCalls: Array<unknown> = []
 let nextAcceptFails: { status: number; code: string; message: string } | null = null
 
 beforeEach(() => {
+  lookupFails = null
   acceptCalls = []
   nextAcceptFails = null
   server.use(
+    http.get(`${BASE}/invitations/lookup`, () => {
+      if (lookupFails) {
+        return HttpResponse.json(
+          { error: { code: lookupFails.code, message: lookupFails.message, details: [], request_id: 'x' } },
+          { status: lookupFails.status },
+        )
+      }
+      return HttpResponse.json({ data: VALID_LOOKUP, message: 'OK' })
+    }),
     http.post(`${BASE}/accept-invitation`, async ({ request }) => {
       const body = await request.json()
       acceptCalls.push(body)
@@ -48,16 +68,24 @@ beforeEach(() => {
 })
 
 describe('Accept invitation — kartu undangan + tombol Google (desain 2.3)', () => {
-  it('menampilkan kop undangan, tombol Google, dan pemisah "atau buat kata sandi"', () => {
+  it('menampilkan kop undangan, tombol Google, dan pemisah "atau buat kata sandi"', async () => {
     renderAt('/accept-invitation?token=abc')
-    expect(screen.getByRole('heading', { name: 'Anda diundang ke Klub ALLSTAR Inline Skate' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Anda diundang ke Klub ALLSTAR Inline Skate' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Lanjut dengan Google/ })).toBeInTheDocument()
     expect(screen.getByText('atau buat kata sandi')).toBeInTheDocument()
   })
 
-  it('owner fix: badge undangan netral "UNDANGAN AKUN" (halaman dipakai coach MAUPUN pegawai)', () => {
+  it('polesan-undangan §3: menampilkan "Undangan untuk {email}" sebagai field read-only', async () => {
     renderAt('/accept-invitation?token=abc')
-    expect(screen.getByText('UNDANGAN AKUN')).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Anda diundang ke Klub ALLSTAR Inline Skate' })
+    const field = screen.getByLabelText('Undangan untuk') as HTMLInputElement
+    expect(field).toHaveValue(VALID_LOOKUP.email)
+    expect(field).toHaveAttribute('readonly')
+  })
+
+  it('owner fix: badge undangan netral "UNDANGAN AKUN" (halaman dipakai coach MAUPUN pegawai)', async () => {
+    renderAt('/accept-invitation?token=abc')
+    expect(await screen.findByText('UNDANGAN AKUN')).toBeInTheDocument()
     expect(screen.queryByText('UNDANGAN PEGAWAI')).not.toBeInTheDocument()
   })
 
@@ -67,7 +95,7 @@ describe('Accept invitation — kartu undangan + tombol Google (desain 2.3)', ()
     const stub = { ...buildLocationStub(real) }
     Object.defineProperty(window, 'location', { value: stub, writable: true, configurable: true })
     renderAt('/accept-invitation?token=abc')
-    await user.click(screen.getByRole('button', { name: /Lanjut dengan Google/ }))
+    await user.click(await screen.findByRole('button', { name: /Lanjut dengan Google/ }))
     expect(stub.href).toBe('/api/v1/auth/oauth/google?intent=invite&kind=account&token=abc')
     Object.defineProperty(window, 'location', { value: real, writable: true, configurable: true })
   })
@@ -77,12 +105,26 @@ describe('Accept invitation — kartu undangan + tombol Google (desain 2.3)', ()
     expect(screen.getByText('UNDANGAN TIDAK BERLAKU')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ke halaman Masuk' })).toBeInTheDocument()
   })
+
+  it('polesan-undangan §3: lookup gagal (token tidak valid) → layar tidak berlaku LANGSUNG, tanpa submit', async () => {
+    lookupFails = { status: 400, code: 'AUTH_INVALID_INVITATION_TOKEN', message: 'Token undangan tidak valid atau telah digunakan' }
+    renderAt('/accept-invitation?token=sudah-dipakai')
+    expect(await screen.findByText('UNDANGAN TIDAK BERLAKU')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Kata sandi/)).not.toBeInTheDocument()
+  })
+
+  it('polesan-undangan §3: lookup gagal (kedaluwarsa) → layar tidak berlaku LANGSUNG', async () => {
+    lookupFails = { status: 400, code: 'AUTH_INVITATION_EXPIRED', message: 'Token undangan telah kadaluarsa' }
+    renderAt('/accept-invitation?token=expired')
+    expect(await screen.findByText('UNDANGAN TIDAK BERLAKU')).toBeInTheDocument()
+  })
 })
 
 describe('Accept invitation — form kata sandi (sudah ada, direstyle)', () => {
   it('validasi kata sandi lemah tampil sebagai error field', async () => {
     const user = userEvent.setup()
     renderAt('/accept-invitation?token=abc')
+    await screen.findByLabelText(/^Kata sandi/)
     await user.type(screen.getByLabelText(/^Kata sandi/), 'lemah')
     await user.type(screen.getByLabelText(/^Ulangi kata sandi/), 'lemah')
     await user.click(screen.getByRole('button', { name: /Buat kata sandi/ }))
@@ -93,6 +135,7 @@ describe('Accept invitation — form kata sandi (sudah ada, direstyle)', () => {
   it('kata sandi tidak sama ditolak', async () => {
     const user = userEvent.setup()
     renderAt('/accept-invitation?token=abc')
+    await screen.findByLabelText(/^Kata sandi/)
     await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
     await user.type(screen.getByLabelText(/^Ulangi kata sandi/), 'Lain123!')
     await user.click(screen.getByRole('button', { name: /Buat kata sandi/ }))
@@ -103,6 +146,7 @@ describe('Accept invitation — form kata sandi (sudah ada, direstyle)', () => {
   it('submit sukses mengirim token + kata sandi, lalu layar berhasil → tautan ke Masuk', async () => {
     const user = userEvent.setup()
     renderAt('/accept-invitation?token=abc')
+    await screen.findByLabelText(/^Kata sandi/)
     await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
     await user.type(screen.getByLabelText(/^Ulangi kata sandi/), 'Rahasia123!')
     await user.click(screen.getByRole('button', { name: /Buat kata sandi/ }))
@@ -115,6 +159,7 @@ describe('Accept invitation — form kata sandi (sudah ada, direstyle)', () => {
     nextAcceptFails = { status: 400, code: 'INVALID_TOKEN', message: 'Invalid or expired invitation token' }
     const user = userEvent.setup()
     renderAt('/accept-invitation?token=abc')
+    await screen.findByLabelText(/^Kata sandi/)
     await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
     await user.type(screen.getByLabelText(/^Ulangi kata sandi/), 'Rahasia123!')
     await user.click(screen.getByRole('button', { name: /Buat kata sandi/ }))
@@ -125,6 +170,7 @@ describe('Accept invitation — form kata sandi (sudah ada, direstyle)', () => {
     nextAcceptFails = { status: 409, code: 'SOME_OTHER_ERROR', message: 'Sesuatu yang lain gagal' }
     const user = userEvent.setup()
     renderAt('/accept-invitation?token=abc')
+    await screen.findByLabelText(/^Kata sandi/)
     await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
     await user.type(screen.getByLabelText(/^Ulangi kata sandi/), 'Rahasia123!')
     await user.click(screen.getByRole('button', { name: /Buat kata sandi/ }))
@@ -136,6 +182,7 @@ describe('Accept invitation — form kata sandi (sudah ada, direstyle)', () => {
     nextAcceptFails = { status: 403, code: 'ACCOUNT_DISABLED', message: 'Akun ini sedang dinonaktifkan. Hubungi pengurus klub.' }
     const user = userEvent.setup()
     renderAt('/accept-invitation?token=abc')
+    await screen.findByLabelText(/^Kata sandi/)
     await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
     await user.type(screen.getByLabelText(/^Ulangi kata sandi/), 'Rahasia123!')
     await user.click(screen.getByRole('button', { name: /Buat kata sandi/ }))
@@ -148,7 +195,9 @@ describe('Accept invitation — kembali dari Google dengan ?oauth_error=… (tan
   it('?oauth_error=email_mismatch menampilkan layar tersendiri dengan alamat yang disamarkan', async () => {
     renderAt('/accept-invitation?oauth_error=email_mismatch&masked=a%2A%2A%40contoh.id')
     expect(await screen.findByText('LANJUT DENGAN GOOGLE GAGAL')).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('Undangan ini untuk a**@contoh.id')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Undangan ini untuk a**@contoh.id. Lanjutkan dengan akun Google itu, atau buka lagi tautan di email undangan untuk mengisi data secara manual.',
+    )
   })
 
   it('?oauth_error=expired menampilkan pesan generik di layar tersendiri', async () => {

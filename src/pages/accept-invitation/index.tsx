@@ -17,10 +17,12 @@
  * ditangani sebagai layar tersendiri (GagalGoogle), bukan alert di atas
  * form kata sandi.
  *
- * DEVIASI (lihat laporan): kop undangan desain menampilkan email akun yang
- * diundang; backend accept-invitation (coach/pegawai) belum punya endpoint
- * GET untuk melihat email dari token sebelum submit, jadi baris email pada
- * kop undangan tidak ditampilkan di sini.
+ * Email undangan (polesan-undangan §3): GET /auth/invitations/lookup?token=
+ * (publik, read-only, rate-limited seperti endpoint publik lainnya) dipanggil
+ * begitu token ada di URL — sukses menampilkan "Undangan untuk {email}"
+ * sebagai field read-only di atas form kata sandi; gagal (token tidak
+ * ditemukan/sudah dipakai/kedaluwarsa) langsung menampilkan layar "UNDANGAN
+ * TIDAK BERLAKU" tanpa menunggu submit.
  */
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -28,7 +30,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
-import { useAcceptInvitation } from '@/features/auth/queries'
+import { useAcceptInvitation, useUserInvitationLookup } from '@/features/auth/queries'
 import { inviteGoogleUrl, inviteOauthErrorMessage } from '@/features/invitation/oauth'
 import type { ApiErrorBody } from '@/shared/api/types'
 import axios from 'axios'
@@ -143,6 +145,7 @@ export function AcceptInvitationPage() {
   const googleMasked = searchParams.get('masked')
   const googleError = inviteOauthErrorMessage(googleErrorCode, googleMasked)
 
+  const lookup = useUserInvitationLookup(token)
   const mutation = useAcceptInvitation()
   const [success, setSuccess] = useState(false)
   const [apiError, setApiError] = useState<string | null>(null)
@@ -176,6 +179,7 @@ export function AcceptInvitationPage() {
 
   const tokenInvalid =
     !token ||
+    lookup.isError ||
     (!!apiError &&
       (apiError.toLowerCase().includes('invalid') ||
         apiError.toLowerCase().includes('expired') ||
@@ -198,6 +202,19 @@ export function AcceptInvitationPage() {
     return <TidakBerlaku />
   }
 
+  // Lookup belum selesai (token ada dan lookup belum error): tunggu sebelum
+  // menampilkan form, supaya "Undangan untuk {email}" tidak berkedip kosong.
+  if (lookup.isLoading || !lookup.data) {
+    return (
+      <div className="ai">
+        <main className="ai-card" style={{ alignItems: 'center', textAlign: 'center' }} role="status">
+          <Loader2 className="animate-spin" aria-hidden="true" />
+          <p className="ai-hint">Memuat undangan…</p>
+        </main>
+      </div>
+    )
+  }
+
   return (
     <div className="ai">
       <main className="ai-card">
@@ -208,6 +225,11 @@ export function AcceptInvitationPage() {
             Pengurus klub sudah membuatkan akun untuk Anda. Lanjutkan dengan Google, atau buat kata sandi untuk mengaktifkannya.
           </p>
         </div>
+
+        <label className="ai-lbl">
+          Undangan untuk
+          <input className="ai-fld" value={lookup.data.email} readOnly />
+        </label>
 
         <button
           type="button"

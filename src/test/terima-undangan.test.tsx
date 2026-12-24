@@ -357,7 +357,9 @@ describe('Terima undangan â€” kembali dari Google (?status=done / ?oauth_error=â
   it('?oauth_error=email_mismatch (tanpa token, sesuai backend) menampilkan layar tersendiri dengan alamat disamarkan', async () => {
     renderAt('/terima-undangan?oauth_error=email_mismatch&masked=s%2A%2A%2A%40contoh.id')
     expect(await screen.findByText('LANJUT DENGAN GOOGLE GAGAL')).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('Undangan ini untuk s***@contoh.id')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Undangan ini untuk s***@contoh.id. Lanjutkan dengan akun Google itu, atau buka lagi tautan di email undangan untuk mengisi data secara manual.',
+    )
     expect(screen.getByRole('link', { name: 'Ke halaman Masuk' })).toBeInTheDocument()
   })
 
