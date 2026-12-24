@@ -683,7 +683,7 @@ export function ProgramCardTab() {
     form &&
     setForm({
       ...form,
-      overrides: { ...form.overrides, [levelId]: { ...(form.overrides[levelId] ?? { start: '16:00', end: '18:00' }), ...patch } },
+      overrides: { ...form.overrides, [levelId]: { ...(form.overrides[levelId] ?? { start: '', end: '' }), ...patch } },
     })
 
   const save = async (e: FormEvent) => {
@@ -718,7 +718,7 @@ export function ProgramCardTab() {
           form.together || appointmentOnly
             ? []
             : (Object.entries(form.overrides)
-                .filter(([id]) => form.takes.includes(id))
+                .filter(([id, v]) => form.takes.includes(id) && v.start && v.end)
                 .map(([class_level_id, v]) => ({ class_level_id, start_time: `${v.start}:00`, end_time: `${v.end}:00` })) as ScheduleOverride[]),
       },
     }
@@ -809,8 +809,18 @@ export function ProgramCardTab() {
                   return (
                     <li key={id} className="md-slot md-slot--override" role="group" aria-label={`Jam khusus ${l.name}`}>
                       <span className="md-slot__label">{l.name}</span>
-                      <input aria-label={`Jam mulai khusus ${l.name}`} type="time" style={inputStyle} value={ov?.start ?? ''} placeholder={form.start} onChange={(e) => setOverride(id, { start: e.target.value })} />
-                      <input aria-label={`Jam selesai khusus ${l.name}`} type="time" style={inputStyle} value={ov?.end ?? ''} placeholder={form.end} onChange={(e) => setOverride(id, { end: e.target.value })} />
+                      <select aria-label={`Jam mulai khusus ${l.name}`} style={inputStyle} value={ov?.start ?? ''} onChange={(e) => setOverride(id, { start: e.target.value })}>
+                        <option value="">Sama dengan program</option>
+                        {TIME_OPTIONS.map((t) => (
+                          <option key={t} value={t}>{t}</option>
+                        ))}
+                      </select>
+                      <select aria-label={`Jam berakhir khusus ${l.name}`} style={inputStyle} value={ov?.end ?? ''} onChange={(e) => setOverride(id, { end: e.target.value })}>
+                        <option value="">Sama dengan program</option>
+                        {TIME_OPTIONS.map((t) => (
+                          <option key={t} value={t}>{t}</option>
+                        ))}
+                      </select>
                       {ov && (
                         <button type="button" className="md-icon" aria-label={`Hapus jam khusus ${l.name}`} onClick={() => setForm({ ...form, overrides: Object.fromEntries(Object.entries(form.overrides).filter(([k]) => k !== id)) })}>
                           ✕

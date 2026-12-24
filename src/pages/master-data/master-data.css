@@ -308,7 +308,7 @@
 .md-switch {
   position: relative;
   width: 40px;
-  height: 22px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: 999px;
@@ -320,8 +320,8 @@
   position: absolute;
   top: 3px;
   left: 3px;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
@@ -333,7 +333,24 @@
 }
 
 .md-switch--on span {
-  transform: translateX(18px);
+  transform: translateX(16px);
+}
+
+/* Design (board 5.3, line 238/272/303): 40x24 pill track, 18px thumb. The
+   visible switch never changes size; on coarse pointer the hit area is
+   grown via an invisible ::before so the >=44px touch target doesn't
+   deform the pill into a 44x44 circle. */
+@media (pointer: coarse) {
+  .mdc-row__actions .md-switch::before,
+  .md-switch-row .md-switch::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
 }
 
 .md-switch:disabled {
@@ -493,6 +510,20 @@
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.9fr) 30px;
 }
 
+@media (max-width: 480px) {
+  .md-slot--override {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 8px;
+  }
+  .md-slot--override .md-slot__label {
+    grid-column: 1 / -1;
+  }
+  .md-slot--override .md-icon {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
 .md-slot__label {
   font-size: 13px;
   font-weight: 500;
@@ -552,19 +583,30 @@
   .md-switch--on span {
     transform: translateX(20px);
   }
-  /* This card redesign (kontrak §2): its switch/icon buttons must hit the
-     full 44px touch target, not the smaller 28–40px MasterTable size. */
-  .mdc-row__actions .md-switch {
-    width: 48px;
-    height: 44px;
+  /* This card redesign (kontrak §2, design board 5.3 ~238/272/303): switch
+     stays the exact 40x24 design pill even on coarse pointer (overriding
+     the MasterTable-wide 48x28 bump above); icon buttons still grow to the
+     full 44px touch target. Switch hit area is grown invisibly instead —
+     see the ::before rule near .md-switch's own definition. Covers both
+     the card-list switches (.mdc-row__actions) and the Program form's
+     standalone "Satu sesi bersama semua level" switch (.md-switch-row). */
+  .mdc-row__actions .md-switch,
+  .md-switch-row .md-switch {
+    width: 40px;
+    height: 24px;
   }
   .mdc-row__actions .md-icon {
     width: 44px;
     height: 44px;
   }
-  .mdc-row__actions .md-switch span {
-    width: 22px;
-    height: 22px;
+  .mdc-row__actions .md-switch span,
+  .md-switch-row .md-switch span {
+    width: 18px;
+    height: 18px;
+  }
+  .mdc-row__actions .md-switch--on span,
+  .md-switch-row .md-switch--on span {
+    transform: translateX(16px);
   }
   .md-fold {
     width: 40px;
@@ -850,9 +892,17 @@
   opacity: 0.6;
 }
 
-.mdc-card--adding,
-.mdc-card--editing {
+/* Design: the standalone "add" form gets the accent outline (board 5.3
+   line 179), but editing an EXISTING row reuses the plain white card (line
+   192: #fff, radius 14, padding 10px 12px, NO border — a red outline there
+   reads as an error state, which is wrong). */
+.mdc-card--adding {
   border: 1.5px solid var(--color-primary);
+  padding: 12px;
+  opacity: 1;
+}
+
+.mdc-card--editing {
   padding: 12px;
   opacity: 1;
 }

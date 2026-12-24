@@ -75,8 +75,16 @@ async function mockBackend(page: Page) {
   await page.route('**/api/v1/training/tiers', (route) => route.fulfill({ json: { data: TIERS, message: 'OK' } }))
   await page.route('**/api/v1/training/disciplines', (route) => route.fulfill({ json: { data: DISCS, message: 'OK' } }))
   await page.route('**/api/v1/training/venues', (route) => route.fulfill({ json: { data: VENUES, message: 'OK' } }))
+  // Item-level PATCH/DELETE (switch toggle, inline edit save, delete) — the
+  // list above is a static fixture, so just echo success; UI state after a
+  // round-trip isn't asserted, only that the request fires.
+  await page.route('**/api/v1/training/venues/**', (route) => route.fulfill({ json: { data: VENUES[0], message: 'OK' } }))
   await page.route('**/api/v1/training/class-levels', (route) => route.fulfill({ json: { data: LEVELS, message: 'OK' } }))
+  await page.route('**/api/v1/training/class-levels/**', (route) => route.fulfill({ json: { data: LEVELS[0], message: 'OK' } }))
   await page.route('**/api/v1/training/programs', (route) => route.fulfill({ json: { data: PROGRAMS, message: 'OK' } }))
+  await page.route('**/api/v1/training/programs/**', (route) => route.fulfill({ json: { data: PROGRAMS[0], message: 'OK' } }))
+  await page.route('**/api/v1/training/disciplines/**', (route) => route.fulfill({ json: { data: DISCS[0], message: 'OK' } }))
+  await page.route('**/api/v1/training/tiers/**', (route) => route.fulfill({ json: { data: TIERS[0], message: 'OK' } }))
   await page.route('**/api/v1/training/coaches', (route) => route.fulfill({ json: { data: [{ id: 'u1', name: 'Coach Dina' }], message: 'OK' } }))
   await page.route('**/api/v1/curriculum/categories', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
 }
@@ -133,8 +141,8 @@ for (const w of WIDTHS) {
       await toggle.click()
       const override = form.getByRole('group', { name: /Jam khusus/ }).first()
       await expect(override).toBeVisible()
-      await override.getByLabel(/Jam mulai khusus/).fill('10:00')
-      await override.getByLabel(/Jam selesai khusus/).fill('12:00')
+      await override.getByLabel(/Jam mulai khusus/).selectOption('10:00')
+      await override.getByLabel(/Jam berakhir khusus/).selectOption('12:00')
       await page.screenshot({ path: shot(`md-program-form-${w.name}`) })
     })
 
@@ -192,15 +200,40 @@ for (const w of WIDTHS) {
       await page.goto('/master-data?tab=tempat')
       await expect(page.getByText('Lucky Square Lt. 5')).toBeVisible()
       // Primary touch targets per the mdc-* coarse-pointer rule: chips, the
-      // segmented filter, buttons, add button, AND this redesign's own
-      // switch/icon buttons (.mdc-row__actions .md-switch/.md-icon) — all
-      // must hit >=44px on pointer:coarse (kontrak §2, owner review).
-      const boxes = await page.locator('.mdc-add, .mdc-btn--primary, .mdc-btn--ghost, .mdc-chip, .mdc-seg__item, .mdc-row__actions .md-switch, .mdc-row__actions .md-icon').all()
+      // segmented filter, buttons, add button, AND this redesign's own icon
+      // buttons (.mdc-row__actions .md-icon) — all must hit >=44px visually.
+      const boxes = await page.locator('.mdc-add, .mdc-btn--primary, .mdc-btn--ghost, .mdc-chip, .mdc-seg__item, .mdc-row__actions .md-icon').all()
       expect(boxes.length).toBeGreaterThan(0)
       for (const b of boxes) {
         const box = await b.boundingBox()
         if (box) expect(box.height).toBeGreaterThanOrEqual(44)
       }
+    })
+
+    test(`switch: 40x24 visual, tapi hit area >=44px lewat ::before (${w.name})`, async ({ page }) => {
+      test.skip(!w.hasTouch, 'hanya relevan di pointer:coarse')
+      await mockBackend(page)
+      await page.goto('/master-data?tab=tempat')
+      const sw = page.getByRole('switch', { name: /Tempat Lucky Square Lt\. 5/ })
+      await expect(sw).toBeVisible()
+      const box = await sw.boundingBox()
+      expect(box).toBeTruthy()
+      // Design (board 5.3): visible pill stays exactly 40x24, never deforms
+      // into a 44x44 (near-)circle to satisfy the touch target.
+      expect(Math.round(box!.width)).toBe(40)
+      expect(Math.round(box!.height)).toBe(24)
+      // The hit area is grown invisibly via ::before: tapping a point well
+      // outside the 40x24 box but inside the 44x44 virtual target still
+      // reaches the switch (asserted via the update request it fires —
+      // the mock's static venue list doesn't persist state, so checking
+      // aria-checked after a round-trip would be flaky).
+      let hit = false
+      await page.route('**/api/v1/training/venues/**', (route) => {
+        hit = true
+        route.fulfill({ json: { data: { ...VENUES[0], is_active: false }, message: 'OK' } })
+      })
+      await page.mouse.click(box!.x + box!.width / 2, box!.y - 8) // ~8px above the pill
+      await expect.poll(() => hit).toBe(true)
     })
   })
 }
