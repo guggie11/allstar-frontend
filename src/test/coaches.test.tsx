@@ -141,6 +141,8 @@ let orders: unknown[] = []
 let deletes: string[] = []
 let staffDeletes: string[] = []
 let createReply: Record<string, unknown> = {}
+let staffCreateReply: Record<string, unknown> = {}
+let staffPatchReply: Record<string, unknown> = {}
 
 function login(permissions: string[]) {
   useAuthStore.setState({
@@ -182,6 +184,8 @@ beforeEach(() => {
     staffMember('bersih', 'Petugas Kebersihan', { job: 'cleaning', duties: 'Kebersihan area latihan', work_hours: 'Sen–Sab · 07.00–12.00' }),
   ]
   createReply = { coach: coach('new', 'Coach Baru'), invite_sent: false, invite_link: 'https://x/accept-invitation?token=abc' }
+  staffCreateReply = staffMember('new-staff', 'Pegawai Baru')
+  staffPatchReply = staffList[0]
   server.use(
     ...ROOTS.flatMap((root) => [
       http.get(`${root}/training/coach-profiles`, () => HttpResponse.json({ data: coaches, message: 'ok' })),
@@ -209,11 +213,11 @@ beforeEach(() => {
       }),
       http.patch(`${root}/training/staff/:id`, async ({ request, params }) => {
         staffPatches.push({ id: String(params.id), body: (await request.json()) as Record<string, unknown> })
-        return HttpResponse.json({ data: staffList[0], message: 'ok' })
+        return HttpResponse.json({ data: staffPatchReply, message: 'ok' })
       }),
       http.post(`${root}/training/staff`, async ({ request }) => {
         staffPosts.push((await request.json()) as Record<string, unknown>)
-        return HttpResponse.json({ data: staffMember('new-staff', 'Pegawai Baru'), message: 'ok' }, { status: 201 })
+        return HttpResponse.json({ data: staffCreateReply, message: 'ok' }, { status: 201 })
       }),
       http.delete(`${root}/training/staff/:id`, ({ params }) => {
         staffDeletes.push(String(params.id))
@@ -512,6 +516,70 @@ describe('CoachesPage', () => {
     await userEvent.click(within(form).getByRole('button', { name: 'Simpan' }))
     expect(within(form).getByText('Format email tidak valid')).toBeInTheDocument()
     expect(staffPosts).toHaveLength(0)
+  })
+
+  it('shows the helper text explaining a new email gets an account and an invitation', async () => {
+    login(MANAGE)
+    renderPage()
+    await screen.findByRole('article', { name: 'Rina Head' })
+    await userEvent.click(screen.getByRole('button', { name: /Tambah orang/ }))
+    const form = screen.getByRole('article', { name: 'Orang baru' })
+    await userEvent.selectOptions(within(form).getByLabelText('Kelompok'), 'staff')
+    expect(
+      within(form).getByText(
+        'Isi email bila pegawai perlu masuk aplikasi. Jika belum punya akun, akun dibuat dan undangan dikirim ke email ini. Kontrak dan gaji diatur nanti di Honor & gaji.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('adding a pegawai with a brand-new email shows the sent-invite banner', async () => {
+    staffCreateReply = { ...staffMember('new-staff', 'Pegawai Baru'), invite_sent: true, invite_link: null }
+    login(MANAGE)
+    renderPage()
+    await screen.findByRole('article', { name: 'Rina Head' })
+    await userEvent.click(screen.getByRole('button', { name: /Tambah orang/ }))
+    const form = screen.getByRole('article', { name: 'Orang baru' })
+    await userEvent.selectOptions(within(form).getByLabelText('Kelompok'), 'staff')
+    await userEvent.type(within(form).getByLabelText('Nama lengkap'), 'Pegawai Baru')
+    await userEvent.type(within(form).getByLabelText('Email akun (opsional)'), 'baru@x.com')
+    await userEvent.click(within(form).getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(staffPosts).toHaveLength(1))
+    expect(await screen.findByRole('status')).toHaveTextContent('Undangan login sudah dikirim ke email Pegawai Baru.')
+  })
+
+  it('adding a pegawai whose invite mail failed shows the copyable link banner', async () => {
+    staffCreateReply = {
+      ...staffMember('new-staff', 'Pegawai Baru'),
+      invite_sent: false,
+      invite_link: 'https://x/accept-invitation?token=staff',
+    }
+    login(MANAGE)
+    renderPage()
+    await screen.findByRole('article', { name: 'Rina Head' })
+    await userEvent.click(screen.getByRole('button', { name: /Tambah orang/ }))
+    const form = screen.getByRole('article', { name: 'Orang baru' })
+    await userEvent.selectOptions(within(form).getByLabelText('Kelompok'), 'staff')
+    await userEvent.type(within(form).getByLabelText('Nama lengkap'), 'Pegawai Baru')
+    await userEvent.type(within(form).getByLabelText('Email akun (opsional)'), 'baru@x.com')
+    await userEvent.click(within(form).getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(staffPosts).toHaveLength(1))
+    expect(await screen.findByLabelText('Tautan undangan')).toHaveValue('https://x/accept-invitation?token=staff')
+  })
+
+  it('an existing linked account shows no invite banner (backend sends invite_sent: null)', async () => {
+    // Real backend shape (training/staff.py): invite_sent/invite_link are null when no invitation was made.
+    staffCreateReply = { ...staffMember('new-staff', 'Pegawai Baru'), invite_sent: null, invite_link: null }
+    login(MANAGE)
+    renderPage()
+    await screen.findByRole('article', { name: 'Rina Head' })
+    await userEvent.click(screen.getByRole('button', { name: /Tambah orang/ }))
+    const form = screen.getByRole('article', { name: 'Orang baru' })
+    await userEvent.selectOptions(within(form).getByLabelText('Kelompok'), 'staff')
+    await userEvent.type(within(form).getByLabelText('Nama lengkap'), 'Pegawai Baru')
+    await userEvent.type(within(form).getByLabelText('Email akun (opsional)'), 'sudah-ada@x.com')
+    await userEvent.click(within(form).getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(staffPosts).toHaveLength(1))
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('adding a coach needs an email, and shows the invite link when no mail was sent', async () => {

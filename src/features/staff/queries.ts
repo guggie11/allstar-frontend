@@ -35,6 +35,16 @@ export interface Staff {
   account: StaffAccount | null
 }
 
+/**
+ * Create/update response: same Staff shape, plus invite fields set only when
+ * `account_email` just created a brand-new account (same contract as Coach).
+ */
+export interface StaffSaved extends Staff {
+  invite_sent?: boolean | null
+  /** Only when the email could not be sent. */
+  invite_link?: string | null
+}
+
 export interface StaffInput {
   name?: string
   job?: StaffJob
@@ -67,7 +77,7 @@ export function useCreateStaff() {
   const invalidate = useInvalidate()
   return useMutation({
     mutationFn: async (body: StaffInput & { name: string; job: StaffJob }) =>
-      (await apiClient.post<ApiSuccess<Staff>>(PATH, body)).data.data,
+      (await apiClient.post<ApiSuccess<StaffSaved>>(PATH, body)).data.data,
     onSuccess: invalidate,
   })
 }
@@ -76,7 +86,7 @@ export function useUpdateStaff() {
   const invalidate = useInvalidate()
   return useMutation({
     mutationFn: async ({ id, ...body }: StaffInput & { id: string }) =>
-      (await apiClient.patch<ApiSuccess<Staff>>(`${PATH}/${id}`, body)).data.data,
+      (await apiClient.patch<ApiSuccess<StaffSaved>>(`${PATH}/${id}`, body)).data.data,
     onSuccess: invalidate,
   })
 }

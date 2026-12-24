@@ -179,7 +179,11 @@ for (const w of WIDTHS) {
       await expect(page.getByLabel('Jabatan')).toBeVisible()
       await expect(page.getByLabel('Tugas')).toBeVisible()
       await expect(page.getByLabel('Jam kerja')).toBeVisible()
-      await expect(page.getByText('Pegawai tidak dibuatkan akun aplikasi. Kontrak dan gaji diatur nanti di Honor & gaji.')).toBeVisible()
+      await expect(
+        page.getByText(
+          'Isi email bila pegawai perlu masuk aplikasi. Jika belum punya akun, akun dibuat dan undangan dikirim ke email ini. Kontrak dan gaji diatur nanti di Honor & gaji.',
+        ),
+      ).toBeVisible()
       await expect(page.getByLabel('Email akun (opsional)')).toBeVisible()
       await noOverflow(page)
       await cardScreenshot(page, `cp-form-staff-${w.name}`)
