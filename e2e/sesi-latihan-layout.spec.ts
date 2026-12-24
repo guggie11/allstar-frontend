@@ -46,11 +46,12 @@ function detail(overrides: Record<string, unknown> = {}) {
     is_assigned: true,
     can_manage: true,
     summary: { belum: 1, hadir: 1, telat: 0, izin: 1, alpa: 0 },
+    my_coach_checked_in: false,
     materials: [
       { material_id: 'warmup', name: 'Pemanasan dinamis', minutes: 10, position: 0 },
       { material_id: 'tstop', name: 'T-stop', minutes: 10, position: 1 },
     ],
-    coaches: [{ coach_profile_id: 'cp1', name: 'Dani', masuk_at: null, pulang_at: null }],
+    coaches: [{ coach_profile_id: 'cp1', name: 'Dani', masuk_at: null, pulang_at: null, is_me: true }],
     athletes: [
       { athlete_id: 'at1', name: 'Kirana Dewi', status: 'hadir', checked_in_at: '2026-12-19T09:48:00', checked_in_by_name: 'Ibu Kirana', izin_reason: null, scores: [{ material_id: 'tstop', score: 4, prev_score: 3 }, { material_id: 'warmup', score: null, prev_score: null }], scores_complete: false },
       { athlete_id: 'at2', name: 'Raka Pratama', status: 'belum', checked_in_at: null, checked_in_by_name: null, izin_reason: null, scores: [], scores_complete: false },
@@ -143,11 +144,15 @@ for (const w of WIDTHS) {
     })
 
     test(`sabotage: coach tidak bertugas tidak bisa mengubah (${w.name})`, async ({ page }) => {
-      await mockBackend(page, { is_assigned: false, can_manage: false })
+      await mockBackend(page, { is_assigned: false, can_manage: false, coaches: [{ coach_profile_id: 'cp1', name: 'Dani', masuk_at: '2026-12-19T09:50:00', pulang_at: null, is_me: false }] })
       await page.goto('/sesi-latihan?sesi=sab19')
-      await expect(page.getByText('Anda tidak bertugas di sesi ini')).toBeVisible()
+      await expect(page.locator('.sl-banner', { hasText: 'Anda tidak bertugas di sesi ini' })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Check-in manual' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Kirim laporan sesi' })).toHaveCount(0)
+      // Head Coach melihat lewat sessions.manage tanpa is_me: absen coach jadi daftar hanya-baca.
+      await expect(page.getByText('Absen dibuka di lokasi', { exact: false })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Absen masuk' })).toHaveCount(0)
+      await expect(page.getByText('tampilan absen coach hanya baca')).toBeVisible()
       await noOverflow(page)
     })
 

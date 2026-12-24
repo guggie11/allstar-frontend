@@ -41,6 +41,7 @@ export interface SessionCoach {
   name: string
   masuk_at: string | null
   pulang_at: string | null
+  is_me: boolean
 }
 
 export interface AthleteScore {
@@ -89,6 +90,7 @@ export interface SessionDetail {
   is_assigned: boolean
   /** This actor holds sessions.manage (view-all + Diliburkan), regardless of assignment. */
   can_manage: boolean
+  my_coach_checked_in: boolean
   summary: Record<AttendanceStatus, number>
 }
 

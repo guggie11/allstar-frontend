@@ -56,6 +56,7 @@ function detail(overrides: Partial<SessionDetail> = {}): SessionDetail {
     athletes: [],
     is_assigned: true,
     can_manage: false,
+    my_coach_checked_in: false,
     summary: { belum: 0, hadir: 0, telat: 0, izin: 0, alpa: 0 },
     ...overrides,
   }

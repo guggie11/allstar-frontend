@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useAuthStore } from '@/features/auth/store'
 import {
   useCheckIn,
   useCoachMasuk,
@@ -478,32 +477,47 @@ export function SesiLatihanPage() {
 }
 
 function CoachMasukCard({ detail, onMasuk, onPulang }: { detail: NonNullable<ReturnType<typeof useSessionDetail>['data']>; onMasuk: () => void; onPulang: () => void }) {
-  // The backend resolves the acting coach server-side from the JWT (no
-  // coach_profile_id round-trips through the detail payload), so there is no
-  // reliable field to pick "my" row out of `coaches` from the client. Matching
-  // by the signed-in user's name is a stand-in until the backend adds an
-  // `is_me` flag per coach row — see the report's open questions.
-  const user = useAuthStore((s) => s.user)
-  const mine = detail.coaches.find((c) => c.name === user?.name) ?? detail.coaches[0]
+  const mine = detail.coaches.find((c) => c.is_me)
   const future = detail.status === 'terjadwal'
-  const canAct = detail.is_assigned && !future && detail.status !== 'terkirim' && detail.status !== 'diliburkan'
+  const canAct = !!mine && detail.is_assigned && !future && detail.status !== 'terkirim' && detail.status !== 'diliburkan'
   const pill = mine?.pulang_at ? { label: 'LENGKAP', bg: '#e8f4ed', fg: '#1f7d52' } : mine?.masuk_at ? { label: 'SUDAH MASUK', bg: '#e6eff6', fg: '#2f5f85' } : { label: 'BELUM', bg: '#e9eaea', fg: '#4a4c4e' }
   return (
     <section className="sl-card sl-coach">
       <div className="sl-coach__head">
         <h3 className="sl-h3">Absen coach</h3>
-        <span className="sl-mono sl-pill" style={{ background: pill.bg, color: pill.fg }}>{pill.label}</span>
+        {mine && <span className="sl-mono sl-pill" style={{ background: pill.bg, color: pill.fg }}>{pill.label}</span>}
       </div>
-      <div className="sl-coach__times">
-        <div className="sl-coach__time"><div className="sl-cap">MASUK</div><div className="sl-mono sl-coach__t">{mine?.masuk_at ? hm(mine.masuk_at.slice(11)) : '—'}</div></div>
-        <div className="sl-coach__time"><div className="sl-cap">PULANG</div><div className="sl-mono sl-coach__t">{mine?.pulang_at ? hm(mine.pulang_at.slice(11)) : '—'}</div></div>
-      </div>
-      {canAct && !mine?.pulang_at && (
-        <button type="button" className="sl-coach__btn" onClick={() => (mine?.masuk_at ? onPulang() : onMasuk())}>
-          {mine?.masuk_at ? 'Absen pulang' : 'Absen masuk'}
-        </button>
+      {mine ? (
+        <>
+          <div className="sl-coach__times">
+            <div className="sl-coach__time"><div className="sl-cap">MASUK</div><div className="sl-mono sl-coach__t">{mine.masuk_at ? hm(mine.masuk_at.slice(11)) : '—'}</div></div>
+            <div className="sl-coach__time"><div className="sl-cap">PULANG</div><div className="sl-mono sl-coach__t">{mine.pulang_at ? hm(mine.pulang_at.slice(11)) : '—'}</div></div>
+          </div>
+          {canAct && !mine.pulang_at && (
+            <button type="button" className="sl-coach__btn" onClick={() => (mine.masuk_at ? onPulang() : onMasuk())}>
+              {mine.masuk_at ? 'Absen pulang' : 'Absen masuk'}
+            </button>
+          )}
+          <div className="sl-coach__note">{future ? 'Absen dibuka di lokasi saat sesi dimulai.' : 'Masuk & pulang menjadi dasar honor sesi ini.'}</div>
+        </>
+      ) : (
+        <>
+          {/* Viewer (e.g. Head Coach with sessions.manage) is not an assigned coach here: read-only. */}
+          <ul className="sl-coach__list">
+            {detail.coaches.map((c) => (
+              <li key={c.coach_profile_id} className="sl-coach__listrow">
+                <span>{c.name}</span>
+                <span className="sl-mono">
+                  {c.masuk_at ? `masuk ${hm(c.masuk_at.slice(11))}` : 'belum masuk'}
+                  {c.pulang_at ? ` · pulang ${hm(c.pulang_at.slice(11))}` : ''}
+                </span>
+              </li>
+            ))}
+            {!detail.coaches.length && <li className="sl-muted">Belum ada coach bertugas.</li>}
+          </ul>
+          <div className="sl-coach__note">Anda tidak bertugas di sesi ini — tampilan absen coach hanya baca.</div>
+        </>
       )}
-      <div className="sl-coach__note">{future ? 'Absen dibuka di lokasi saat sesi dimulai.' : 'Masuk & pulang menjadi dasar honor sesi ini.'}</div>
     </section>
   )
 }
