@@ -38,4 +38,21 @@ describe('weekGrid', () => {
     const empty = grid.find((d) => d.date === '2026-12-15')
     expect(empty?.sessions).toEqual([])
   })
+
+  it('sabotage: a session dated for today lands in today\'s column, not just the hero card', () => {
+    // Mirrors the real backend: `schedule` only covers Mon..Sun of the
+    // requesting week, with is_today flagging the matching row — so a mock
+    // (or dashboard caller) must keep `now` and the schedule dates in the
+    // same week, or the grid silently renders 7 empty columns while a stale
+    // "today" session still shows in the hero card by id alone.
+    const now = new Date() // real wall-clock "today", like the live dashboard page uses
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    const schedule: DashboardScheduleItem[] = [
+      { session_id: 'today', date: todayIso, start_time: '18:30:00', end_time: '20:30:00', class_level_name: 'Semua level', program_name: 'Latihan bersama', venue_name: 'Parkir P2', status: 'terjadwal', is_today: true },
+    ]
+    const grid = weekGrid(schedule, now)
+    const todayCol = grid.find((d) => d.date === todayIso)
+    expect(todayCol?.sessions).toEqual([{ title: 'Latihan bersama', time: '18:30–20:30' }])
+    expect(grid.filter((d) => d.sessions.length > 0)).toHaveLength(1)
+  })
 })

@@ -93,11 +93,11 @@
 .sl-row__meta { font-size: 10px; color: #6c6e70; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sl-row__att { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sl-row__actions { display: flex; gap: 6px; }
-.sl-actbtn { min-height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid #dcdddd; background: #ffffff; cursor: pointer; font-family: inherit; font-size: 11.5px; font-weight: 600; color: #1b1c1e; }
+.sl-actbtn { min-height: 44px; padding: 0 12px; border-radius: 9px; border: 1px solid #dcdddd; background: #ffffff; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 600; color: #1b1c1e; }
 .sl-actbtn--danger { color: #b53a22; }
 .sl-row__rate { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.sl-scores { display: flex; gap: 4px; }
-.sl-score { width: 34px; height: 34px; border-radius: 9px; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 600; border: 1px solid #dcdddd; }
+.sl-scores { display: flex; gap: 6px; }
+.sl-score { width: 44px; height: 44px; border-radius: 10px; cursor: pointer; font-family: inherit; font-size: 15px; font-weight: 600; border: 1px solid #dcdddd; }
 .sl-row__prev { font-size: 10px; color: #6c6e70; white-space: nowrap; }
 
 .sl-coach__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

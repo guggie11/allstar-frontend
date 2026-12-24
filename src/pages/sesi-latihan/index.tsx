@@ -167,7 +167,7 @@ export function SesiLatihanPage() {
           <span className="sl-mono sl-eyebrow">SESI LATIHAN</span>
           <h1 className="sl-h1">Sesi latihan</h1>
         </div>
-        <span className="sl-sub">Check-in dari orang tua, penilaian per materi, lalu kirim laporan.</span>
+        <span className="sl-sub">Check-in atlet, penilaian per materi, lalu kirim laporan.</span>
       </header>
 
       <div className="sl-weeknav">
@@ -235,7 +235,7 @@ export function SesiLatihanPage() {
             )}
             {future && (
               <div className="sl-banner sl-banner--muted">
-                Check-in orang tua dibuka 60 menit sebelum sesi dimulai. Rencana materi di bawah bisa dipelajari dulu.
+                Check-in atlet dibuka 60 menit sebelum sesi dimulai. Rencana materi di bawah bisa dipelajari dulu.
               </div>
             )}
             {!detail.is_assigned && !future && (
@@ -353,7 +353,7 @@ export function SesiLatihanPage() {
                 <span className="sl-muted">
                   {future
                     ? 'Daftar atlet sesuai jadwal kelas.'
-                    : 'Status masuk dari check-in orang tua; izin dari aplikasi langsung tercatat. Penilaian hanya untuk yang sudah check-in.'}
+                    : 'Coach mencatat check-in dan izin di sini. Penilaian hanya untuk yang sudah check-in.'}
                 </span>
                 <button type="button" className="sl-btn sl-btn--dark" onClick={() => setStep(step === 'absen' ? 'nilai' : 'absen')}>
                   {step === 'absen' ? 'Lanjut ke penilaian →' : '← Kembali ke check-in'}

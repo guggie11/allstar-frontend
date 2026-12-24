@@ -134,7 +134,9 @@ export function CoachDashboardPage() {
         <div className="cd-levelup">
           <div className="cd-section-head"><h2 className="cd-h2sm">Uji level</h2></div>
           <p className="cd-muted">{data.uji_level.message}</p>
-          <a href="/studio" className="cd-levelup__cta">Atur penilaian</a>
+          {data.uji_level.available && (
+            <a href="/studio" className="cd-levelup__cta">Atur penilaian</a>
+          )}
         </div>
       </div>
     </div>

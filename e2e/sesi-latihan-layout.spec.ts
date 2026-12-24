@@ -53,13 +53,34 @@ function detail(overrides: Record<string, unknown> = {}) {
     ],
     coaches: [{ coach_profile_id: 'cp1', name: 'Dani', masuk_at: null, pulang_at: null, is_me: true }],
     athletes: [
-      { athlete_id: 'at1', name: 'Kirana Dewi', status: 'hadir', checked_in_at: '2026-12-19T09:48:00', checked_in_by_name: 'Ibu Kirana', izin_reason: null, scores: [{ material_id: 'tstop', score: 4, prev_score: 3 }, { material_id: 'warmup', score: null, prev_score: null }], scores_complete: false },
+      { athlete_id: 'at1', name: 'Kirana Dewi', status: 'hadir', checked_in_at: '2026-12-19T09:48:00', checked_in_by_name: 'Coach Dani', izin_reason: null, scores: [{ material_id: 'tstop', score: 4, prev_score: 3 }, { material_id: 'warmup', score: null, prev_score: null }], scores_complete: false },
       { athlete_id: 'at2', name: 'Raka Pratama', status: 'belum', checked_in_at: null, checked_in_by_name: null, izin_reason: null, scores: [], scores_complete: false },
       { athlete_id: 'at3', name: 'Rayyan Hakim', status: 'izin', checked_in_at: null, checked_in_by_name: null, izin_reason: 'izin demam', scores: [], scores_complete: false },
     ],
     ...overrides,
   }
 }
+
+// Dashboard schedule dates must stay inside the Mon..Sun week containing the
+// real "now" (the backend scopes `schedule` to that week server-side) —
+// otherwise the week-grid silently renders 7 empty columns while the hero
+// card still shows a stale "today" session found by id alone. Build dates
+// relative to actual today so the mock can't drift from that invariant.
+function isoDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+function mondayOf(d: Date): string {
+  const day = d.getDay()
+  const diff = day === 0 ? -6 : 1 - day
+  return isoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff))
+}
+function addDays(mondayIso: string, days: number): string {
+  const [y, m, d] = mondayIso.split('-').map(Number)
+  return isoDate(new Date(y, m - 1, d + days))
+}
+const TODAY = new Date()
+const MONDAY = mondayOf(TODAY)
+const TODAY_ISO = isoDate(TODAY)
 
 const DASHBOARD = {
   kpi: { active_athletes: 48, attendance_pct_week: 87, sessions_sent: 2, sessions_total: 5 },
@@ -68,9 +89,9 @@ const DASHBOARD = {
     { class_level_id: 'canopus', name: 'Canopus', member_count: 14, attendance_pct_week: 86 },
   ],
   schedule: [
-    { session_id: 's14', date: '2026-12-14', start_time: '16:00:00', end_time: '18:00:00', class_level_name: 'Swift', program_name: 'Reguler Weekday', venue_name: 'Lucky Square Lt. 5', status: 'terkirim', is_today: false },
-    { session_id: 'sab19', date: '2026-12-19', start_time: '18:30:00', end_time: '20:30:00', class_level_name: 'Semua level', program_name: 'Latihan bersama', venue_name: 'Parkir P2 Trans Studio Mall', status: 'terjadwal', is_today: true },
-    { session_id: 's20', date: '2026-12-20', start_time: '10:00:00', end_time: '12:00:00', class_level_name: 'Swift', program_name: 'Reguler Weekend', venue_name: 'Lucky Square Lt. 5', status: 'terjadwal', is_today: false },
+    { session_id: 's-mon', date: addDays(MONDAY, 0), start_time: '16:00:00', end_time: '18:00:00', class_level_name: 'Swift', program_name: 'Reguler Weekday', venue_name: 'Lucky Square Lt. 5', status: 'terkirim', is_today: TODAY_ISO === addDays(MONDAY, 0) },
+    { session_id: 'sab19', date: TODAY_ISO, start_time: '18:30:00', end_time: '20:30:00', class_level_name: 'Semua level', program_name: 'Latihan bersama', venue_name: 'Parkir P2 Trans Studio Mall', status: 'terjadwal', is_today: true },
+    { session_id: 's-sun', date: addDays(MONDAY, 6), start_time: '10:00:00', end_time: '12:00:00', class_level_name: 'Swift', program_name: 'Reguler Weekend', venue_name: 'Lucky Square Lt. 5', status: 'terjadwal', is_today: TODAY_ISO === addDays(MONDAY, 6) },
   ],
   attention: [{ athlete_id: 'fh', name: 'Fajar Hidayat · Sirius', reason: 'alpa_3x', detail: 'Tidak hadir 3 sesi terakhir.' }],
   today_session_id: 'sab19',
@@ -161,11 +182,23 @@ for (const w of WIDTHS) {
       await mockBackend(page)
       await page.goto('/sesi-latihan?sesi=sab19')
       await expect(page.getByText('Kirana Dewi')).toBeVisible()
-      const boxes = await page.locator('.sl-strip__item, .sl-step, .sl-mat__btn').all()
+      const boxes = await page.locator('.sl-strip__item, .sl-step, .sl-mat__btn, .sl-actbtn').all()
       for (const b of boxes) {
         const box = await b.boundingBox()
         if (box) expect(box.height).toBeGreaterThanOrEqual(44)
       }
+      // Grid nilai 1-5: harus sama-sama >=44px, bukan cuma tombol navigasi.
+      await page.getByRole('tab', { name: /Penilaian/ }).click()
+      const scoreBoxes = await page.locator('.sl-score').all()
+      expect(scoreBoxes.length).toBeGreaterThan(0)
+      for (const b of scoreBoxes) {
+        const box = await b.boundingBox()
+        if (box) {
+          expect(box.width).toBeGreaterThanOrEqual(44)
+          expect(box.height).toBeGreaterThanOrEqual(44)
+        }
+      }
+      await noOverflow(page)
     })
   })
 
@@ -184,6 +217,13 @@ for (const w of WIDTHS) {
       await expect(page.getByRole('link', { name: /Buat Sesi Latihan/ })).toHaveCount(0)
       await expect(page.getByText(/tagihan|pembayaran|iuran/i)).toHaveCount(0)
       await expect(page.getByText('Belum tersedia — perlu asesmen ulang.')).toBeVisible()
+      // "Atur penilaian" would be misleading next to "Belum tersedia": must not render.
+      await expect(page.getByRole('link', { name: 'Atur penilaian' })).toHaveCount(0)
+      // Sabotage (regresi): sesi hari ini juga harus muncul di kolom hari yang benar
+      // di "Jadwal minggu ini", bukan cuma di kartu hero lewat today_session_id.
+      const todayNum = new Date().getDate()
+      const todayCol = page.locator('.cd-day', { has: page.locator('.cd-mono.cd-day__num', { hasText: new RegExp(`^${todayNum}$`) }) })
+      await expect(todayCol.getByText('Latihan bersama')).toBeVisible()
       await noOverflow(page)
       await page.screenshot({ path: shot(`cd-page-${w.name}`), fullPage: true })
     })
