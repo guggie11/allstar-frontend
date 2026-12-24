@@ -47,6 +47,14 @@ const programs: Program[] = [
     },
     schedule_text: 'Sab & Min · 10:00–14:00 · Lucky Square Lt. 5',
   },
+  {
+    ...base, id: 'bersama', name: 'Latihan bersama semua level', kind: 'regular', order_index: 3, level_ids: ['swift', 'c1'], slots: [],
+    schedule: {
+      days: [2], start_time: '18:30:00', end_time: '20:30:00', venue_id: 'v1', together: true, by_appointment: false, overrides: [],
+      text: 'Rab · 18:30–20:30 · Lucky Square Lt. 5',
+    },
+    schedule_text: 'Rab · 18:30–20:30 · Lucky Square Lt. 5',
+  },
 ]
 
 let sent: { method: string; path: string; body: unknown }[] = []
@@ -106,9 +114,9 @@ describe('MasterDataPage — tabs', () => {
     login(ALL)
     renderPage()
     const group = await screen.findByRole('group', { name: 'Data master' })
-    await waitFor(() => expect(within(group).getAllByRole('button').map((t) => t.textContent)).toEqual(['Level3', 'Program3', 'Kategori2', 'Tempat1', 'Kurikulum0']))
+    await waitFor(() => expect(within(group).getAllByRole('button').map((t) => t.textContent)).toEqual(['Level3', 'Program4', 'Kategori2', 'Tempat1', 'Kurikulum0']))
     const tabs = within(group).getAllByRole('button')
-    expect(tabs.map((t) => t.textContent)).toEqual(['Level3', 'Program3', 'Kategori2', 'Tempat1', 'Kurikulum0'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['Level3', 'Program4', 'Kategori2', 'Tempat1', 'Kurikulum0'])
     expect(tabs[0]).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('heading', { name: 'Kelola master data' })).toBeInTheDocument()
   })
@@ -384,6 +392,50 @@ describe('MasterDataPage — Program (design card list, inline edit, kontrak §1
         days: [5, 6], start_time: '10:00:00', end_time: '14:00:00', venue_id: 'v1',
         together: false, by_appointment: false,
         overrides: [{ class_level_id: 'swift', start_time: '10:00:00', end_time: '12:00:00' }],
+      },
+    })
+  })
+
+  it('round-trip: Privat (by_appointment) hydrates as "Sesuai janji", no hari/tempat/override, saves unchanged (review B4)', async () => {
+    login(ALL)
+    renderPage('program')
+    const panel = await screen.findByRole('region', { name: 'Program' })
+    const card = (await within(panel).findByText('Privat')).closest('.mdc-card') as HTMLElement
+    await userEvent.click(within(card).getByRole('button', { name: 'Ubah Privat' }))
+    const form = (await within(panel).findByLabelText('Nama program')).closest('form') as HTMLElement
+    expect(within(form).getByLabelText('Jam mulai')).toHaveValue('Sesuai janji')
+    expect(within(form).queryByRole('group', { name: 'Hari latihan' })).toBeNull()
+    expect(within(form).queryByRole('group', { name: 'Tempat latihan' })).toBeNull()
+    expect(within(form).queryByText(/Jam berbeda untuk level tertentu/)).toBeNull()
+    await userEvent.click(within(form).getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).toMatchObject({ name: 'Privat', kind: 'private' })
+    expect((sent[0].body as { schedule: unknown }).schedule).toEqual({
+      by_appointment: true, days: [], start_time: null, end_time: null, venue_id: null,
+      together: false, overrides: [],
+    })
+  })
+
+  it('round-trip: "Latihan bersama semua level" (together) hydrates with the switch checked, no override section, saves unchanged (review B4)', async () => {
+    login(ALL)
+    renderPage('program')
+    const panel = await screen.findByRole('region', { name: 'Program' })
+    const card = (await within(panel).findByText('Latihan bersama semua level')).closest('.mdc-card') as HTMLElement
+    await userEvent.click(within(card).getByRole('button', { name: 'Ubah Latihan bersama semua level' }))
+    const form = (await within(panel).findByLabelText('Nama program')).closest('form') as HTMLElement
+    expect(within(form).getByRole('button', { name: '✓ Rab' })).toBeInTheDocument()
+    expect(within(form).getByLabelText('Jam mulai')).toHaveValue('18:30')
+    expect(within(form).getByLabelText('Jam berakhir')).toHaveValue('20:30')
+    expect(within(form).getByRole('button', { name: '✓ Lucky Square Lt. 5' })).toBeInTheDocument()
+    expect(within(form).getByRole('switch', { name: 'Satu sesi bersama semua level' })).toHaveAttribute('aria-checked', 'true')
+    // "together" hides the per-level override section entirely.
+    expect(within(form).queryByText(/Jam berbeda untuk level tertentu/)).toBeNull()
+    await userEvent.click(within(form).getByRole('button', { name: 'Simpan' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).toMatchObject({
+      schedule: {
+        days: [2], start_time: '18:30:00', end_time: '20:30:00', venue_id: 'v1',
+        together: true, by_appointment: false, overrides: [],
       },
     })
   })
