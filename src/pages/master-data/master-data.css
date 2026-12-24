@@ -307,6 +307,8 @@
 
 .md-switch {
   position: relative;
+  /* Never let a long label in a flex row squeeze the 40x24 pill into a circle. */
+  flex: none;
   width: 40px;
   height: 24px;
   padding: 0;
@@ -517,6 +519,10 @@
   }
   .md-slot--override .md-slot__label {
     grid-column: 1 / -1;
+  }
+  .md-slot--override select {
+    font-size: 13px;
+    padding-left: 8px;
   }
   .md-slot--override .md-icon {
     grid-column: 1 / -1;

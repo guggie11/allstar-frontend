@@ -810,13 +810,13 @@ export function ProgramCardTab() {
                     <li key={id} className="md-slot md-slot--override" role="group" aria-label={`Jam khusus ${l.name}`}>
                       <span className="md-slot__label">{l.name}</span>
                       <select aria-label={`Jam mulai khusus ${l.name}`} style={inputStyle} value={ov?.start ?? ''} onChange={(e) => setOverride(id, { start: e.target.value })}>
-                        <option value="">Sama dengan program</option>
+                        <option value="">Ikut program</option>
                         {TIME_OPTIONS.map((t) => (
                           <option key={t} value={t}>{t}</option>
                         ))}
                       </select>
                       <select aria-label={`Jam berakhir khusus ${l.name}`} style={inputStyle} value={ov?.end ?? ''} onChange={(e) => setOverride(id, { end: e.target.value })}>
-                        <option value="">Sama dengan program</option>
+                        <option value="">Ikut program</option>
                         {TIME_OPTIONS.map((t) => (
                           <option key={t} value={t}>{t}</option>
                         ))}
