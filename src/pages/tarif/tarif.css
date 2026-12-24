@@ -1,0 +1,463 @@
+/* Keuangan · Tarif — design TarifManagement.dc.html (papan 5-manajemen).
+ * Only the content area: the sidebar/topbar shell is AppLayout's. */
+
+.tf-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  color: #1b1c1e;
+  container-type: inline-size;
+}
+.tf-mono {
+  font-family: 'Geist Mono', monospace;
+}
+.tf-muted {
+  margin: 0;
+  font-size: 12px;
+  color: #6c6e70;
+}
+
+/* ── Header + tabs ── */
+.tf-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.tf-head__text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tf-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #6c6e70;
+}
+.tf-h1 {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.tf-pill {
+  font-size: 11px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: #e8f4ed;
+  color: #1f7d52;
+}
+.tf-pill--scheduled {
+  background: #e6eff6;
+  color: #2f5f85;
+}
+
+.tf-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid #dcdddd;
+}
+.tf-tabs a,
+.tf-tabs span {
+  padding: 0 4px 10px;
+  margin-right: 16px;
+  font-size: 14px;
+  color: #4a4c4e;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: flex-end;
+}
+.tf-tabs span[aria-current='page'] {
+  border-bottom: 2px solid #1b1c1e;
+  font-weight: 600;
+  color: #1b1c1e;
+}
+
+.tf-flash {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #e8f4ed;
+  border: 1px solid #c6e5d3;
+  color: #1f5f3f;
+  font-size: 13px;
+}
+.tf-flash button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 16px;
+  color: inherit;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* ── KPI ── */
+.tf-kpi {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.tf-kpi__card {
+  border: 1px solid #e2e3e3;
+  border-radius: 18px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.tf-kpi__label {
+  font-size: 13px;
+  color: #6c6e70;
+}
+.tf-kpi__value {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.tf-kpi__sub {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+/* ── Split: matrix + sidecards ── */
+.tf-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 16px;
+  align-items: start;
+}
+@container (max-width: 1240px) {
+  .tf-split { grid-template-columns: minmax(0, 1fr) !important; }
+  .tf-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+
+.tf-matrix-card {
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.tf-matrix-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tf-link {
+  font-size: 10px;
+  color: #2f5f85;
+  text-decoration: underline;
+}
+
+.tf-mx-scroll {
+  overflow-x: auto;
+}
+.tf-mx {
+  min-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tf-mx__row {
+  display: grid;
+  grid-template-columns: minmax(124px, 1fr) repeat(var(--tf-cols, 3), minmax(124px, 1fr)) 92px;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 4px;
+  border-bottom: 1px solid #f2f2f2;
+}
+.tf-mx__row--head {
+  align-items: end;
+  padding: 0 4px 6px;
+  border-bottom: 1px solid #e9eaea;
+}
+.tf-mx__colhead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tf-mx__level {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tf-mx__level-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tf-mx__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.tf-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px;
+  margin: -6px;
+  border-radius: 12px;
+}
+.tf-money {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  box-sizing: border-box;
+}
+.tf-money input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1b1c1e;
+  text-align: right;
+}
+.tf-cell-closed {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: #f4f4f4;
+  font-size: 12px;
+  color: #6c6e70;
+}
+.tf-bill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.tf-savebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+}
+.tf-savebar__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.tf-savebar__title {
+  font-size: 13px;
+  font-weight: 600;
+}
+.tf-savebar__sub {
+  font-size: 12px;
+  color: #4a4c4e;
+}
+.tf-savebar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.tf-savebar__actions label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #4a4c4e;
+  min-height: 44px;
+}
+.tf-select {
+  min-height: 44px;
+  border-radius: 9px;
+  border: 1px solid #dcdddd;
+  padding: 0 8px;
+  font-family: inherit;
+  font-size: 13px;
+  background: #ffffff;
+}
+.tf-check {
+  width: 18px;
+  height: 18px;
+  accent-color: #1b1c1e;
+}
+
+.tf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid #dcdddd;
+  background: #ffffff;
+  color: #1b1c1e;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.tf-btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.tf-btn--red {
+  background: #d8452a;
+  border-color: #d8452a;
+  color: #ffffff;
+}
+.tf-btn--sm {
+  min-height: 36px;
+  font-size: 12px;
+}
+
+/* ── Side cards ── */
+.tf-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tf-card {
+  background: #f4f4f4;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.tf-card h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.tf-fee {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e2e3e3;
+}
+.tf-fee__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.tf-fee__name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.tf-fee__unit {
+  font-size: 10px;
+  color: #6c6e70;
+}
+.tf-fee__note {
+  font-size: 11px;
+  line-height: 1.45;
+  color: #6c6e70;
+}
+.tf-fee__locked {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: #e8f4ed;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f7d52;
+}
+.tf-fee__locked-tag {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.tf-usedby {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border: 1px solid #e2e3e3;
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+.tf-usedby__text {
+  flex: 1;
+  min-width: 0;
+}
+.tf-usedby__name {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.tf-usedby__what {
+  display: block;
+  font-size: 11px;
+  color: #6c6e70;
+}
+.tf-usedby__arrow {
+  color: #a3a5a7;
+}
+.tf-usedby--soon {
+  opacity: 0.6;
+}
+
+/* ── Riwayat ── */
+.tf-history-row {
+  display: grid;
+  grid-template-columns: 120px 110px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid #f2f2f2;
+}
+.tf-history-date {
+  font-size: 11px;
+  color: #4a4c4e;
+}
+.tf-history-status {
+  font-size: 10px;
+  padding: 3px 7px;
+  border-radius: 6px;
+}
+.tf-history-what {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+}
+.tf-history-meta {
+  display: block;
+  font-size: 11px;
+  color: #6c6e70;
+}
+
+@container (max-width: 760px) {
+  .tf-head { flex-direction: column; align-items: flex-start; }
+  .tf-h1 { font-size: 30px; }
+}

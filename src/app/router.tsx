@@ -329,6 +329,23 @@ export const router = createBrowserRouter([
     },
   },
   {
+    // Keuangan · Tarif (kontrak tarif.md, design v4 papan 5-manajemen).
+    // Read-only without finance.update (the page itself gates editing).
+    path: '/keuangan/tarif',
+    lazy: async () => {
+      const { TarifPage } = await import('../pages/tarif')
+      return {
+        Component: () => (
+          <WithLayout>
+            <PermissionRoute permission="finance.read">
+              <TarifPage />
+            </PermissionRoute>
+          </WithLayout>
+        ),
+      }
+    },
+  },
+  {
     // Pengaturan · data acuan (PRD v1.4 F-31). Management only.
     path: '/master-data',
     lazy: async () => {
