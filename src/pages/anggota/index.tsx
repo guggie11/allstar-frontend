@@ -451,6 +451,32 @@ function DonutPrograms({ programs }: { programs: { id: string; name: string; mem
   )
 }
 
+/** HADIR column + detail "Kehadiran" fact (kontrak anggota-hadir.md):
+ *  "—" for nonaktif members and for members with no recorded session yet
+ *  (attendance_pct null); otherwise NN%, red when below 80%. The backend
+ *  computes attendance_pct for nonaktif members too — this is the only
+ *  place that decides to hide it for them. */
+function hadirDisplay(status: MemberStatus, pct: number | null): { text: string; low: boolean } {
+  if (status === 'nonaktif' || pct == null) return { text: '—', low: false }
+  return { text: `${pct}%`, low: pct < 80 }
+}
+
+function renderHadirCell(item: Pick<MemberListItem, 'status' | 'attendance_pct' | 'name'>) {
+  const { text, low } = hadirDisplay(item.status, item.attendance_pct)
+  if (text === '—') {
+    return (
+      <span className="am-col--right am-col--muted" title="Belum ada sesi tercatat" aria-label={`Hadir: ${item.name} —`}>
+        —
+      </span>
+    )
+  }
+  return (
+    <span className={`am-col--att${low ? ' am-col--att-low' : ''}`} aria-label={`Hadir ${item.name}: ${text}`}>
+      {text}
+    </span>
+  )
+}
+
 function MemberRow({
   item,
   selected,
@@ -503,9 +529,7 @@ function MemberRow({
           {item.program?.name ?? '—'} · {item.coach?.name ?? '—'}
         </span>
       </span>
-      <span className="am-col--right am-col--muted" title="Belum tersedia" aria-label="Hadir: belum tersedia">
-        —
-      </span>
+      {renderHadirCell(item)}
       <span className="am-col--muted" title="Belum tersedia" aria-label="Iuran Desember: belum tersedia">
         —
       </span>
@@ -602,7 +626,9 @@ function DetailPanel({
           </>
         )}
         <dt>Hadir</dt>
-        <dd className="am-note am-note--muted">Belum tersedia</dd>
+        <dd className={m.status !== 'nonaktif' && m.attendance_pct != null && m.attendance_pct < 80 ? 'am-note am-note--low' : 'am-note'}>
+          {m.status === 'nonaktif' || m.attendance_pct == null ? '—' : `${m.attendance_pct}% (3 bulan)`}
+        </dd>
         <dt>Iuran</dt>
         <dd className="am-note am-note--muted">Belum tersedia</dd>
       </dl>

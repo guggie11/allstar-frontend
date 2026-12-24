@@ -321,6 +321,16 @@
 }
 .am-col--right { text-align: right; }
 .am-col--muted { color: #a3a5a7; font-style: italic; }
+/* HADIR column (kontrak anggota-hadir.md): NN%, mono 12px, right-aligned;
+   red when attendance is below 80%, dark otherwise; "—" is handled by
+   .am-col--muted above (nonaktif / no recorded session yet). */
+.am-col--att {
+  font-family: 'Geist Mono', monospace;
+  font-size: 12px;
+  text-align: right;
+  color: #1b1c1e;
+}
+.am-col--att-low { color: #c0402a; }
 .am-row-head {
   font-family: 'Geist Mono', monospace;
   font-size: 10px;
@@ -394,6 +404,7 @@
 .am-lbl { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #4a4c4e; }
 .am-note { margin: 0; font-size: 12px; line-height: 1.5; color: #6c6e70; }
 .am-note--muted { color: #a3a5a7; font-style: italic; }
+.am-note--low { color: #c0402a; }
 .am-alert { margin: 0; font-size: 12px; color: #c0402a; }
 .am-radiogroup { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .am-radio {

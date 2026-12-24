@@ -39,6 +39,10 @@ export interface MemberListItem {
   coach: MemberCoachRef | null
   status: MemberStatus
   since: string
+  /** Hadir% over the last 3 months (contract anggota-hadir.md), computed by
+   *  the backend even for nonaktif members — this file is the one that
+   *  decides to show "—" for nonaktif/null, not the backend. */
+  attendance_pct: number | null
 }
 
 export interface MemberListResponse {
@@ -91,6 +95,10 @@ export interface MemberDetail {
   cuti_note: string | null
   nonaktif_reason: string | null
   history: MemberEvent[]
+  /** Hadir% over the last 3 months (contract anggota-hadir.md); null when
+   *  there is no countable (sent) session yet. Computed for nonaktif too —
+   *  the UI shows "—" for nonaktif/null, not the backend. */
+  attendance_pct: number | null
 }
 
 export interface MemberFilters {
