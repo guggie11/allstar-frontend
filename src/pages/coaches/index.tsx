@@ -281,14 +281,14 @@ export function CoachesPage() {
       await run(async () => {
         if (form.id) {
           const saved = await updateStaff.mutateAsync({ id: form.id, ...body })
-          if (saved.invite_sent !== undefined) {
+          if (saved.invite_sent != null) {
             setInvite({ name: saved.name, sent: saved.invite_sent, link: saved.invite_link ?? null })
           }
         } else {
           const made = await createStaff.mutateAsync(body)
           setPicked(made.id)
           setFilter('all')
-          if (made.invite_sent !== undefined) {
+          if (made.invite_sent != null) {
             setInvite({ name: made.name, sent: made.invite_sent, link: made.invite_link ?? null })
           }
         }

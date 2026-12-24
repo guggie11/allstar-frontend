@@ -566,7 +566,9 @@ describe('CoachesPage', () => {
     expect(await screen.findByLabelText('Tautan undangan')).toHaveValue('https://x/accept-invitation?token=staff')
   })
 
-  it('an existing linked account shows no invite banner (plain Staff response)', async () => {
+  it('an existing linked account shows no invite banner (backend sends invite_sent: null)', async () => {
+    // Real backend shape (training/staff.py): invite_sent/invite_link are null when no invitation was made.
+    staffCreateReply = { ...staffMember('new-staff', 'Pegawai Baru'), invite_sent: null, invite_link: null }
     login(MANAGE)
     renderPage()
     await screen.findByRole('article', { name: 'Rina Head' })

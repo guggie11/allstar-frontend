@@ -40,7 +40,7 @@ export interface Staff {
  * `account_email` just created a brand-new account (same contract as Coach).
  */
 export interface StaffSaved extends Staff {
-  invite_sent?: boolean
+  invite_sent?: boolean | null
   /** Only when the email could not be sent. */
   invite_link?: string | null
 }
