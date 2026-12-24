@@ -284,6 +284,6 @@ describe('TrainingPage', () => {
     const link = await screen.findByRole('link', { name: 'Kelola data master ↓' })
     expect(link).toHaveAttribute('href', '#kelola-master-data')
     expect(document.getElementById('kelola-master-data')).toHaveTextContent('Kelola master data')
-    expect(await screen.findAllByRole('tab')).not.toHaveLength(0)
+    expect(await screen.findByRole('group', { name: 'Data master' })).toBeInTheDocument()
   })
 })

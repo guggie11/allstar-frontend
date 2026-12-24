@@ -552,6 +552,20 @@
   .md-switch--on span {
     transform: translateX(20px);
   }
+  /* This card redesign (kontrak §2): its switch/icon buttons must hit the
+     full 44px touch target, not the smaller 28–40px MasterTable size. */
+  .mdc-row__actions .md-switch {
+    width: 48px;
+    height: 44px;
+  }
+  .mdc-row__actions .md-icon {
+    width: 44px;
+    height: 44px;
+  }
+  .mdc-row__actions .md-switch span {
+    width: 22px;
+    height: 22px;
+  }
   .md-fold {
     width: 40px;
     height: 40px;
@@ -744,6 +758,81 @@
   color: var(--color-text-meta);
 }
 
+/* ── Main "Data master" tab group (design board 5.3, line ~167-170):
+   segmented control, NOT the big numbered cards. ── */
+
+.mdc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mdc-head__title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--color-text-primary);
+}
+
+.mdc-head__sub {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.mdc-maintabs {
+  align-self: flex-start;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  display: flex;
+  gap: 4px;
+  background: #fff;
+  border: 1px solid #e2e3e3;
+  border-radius: 12px;
+  padding: 4px;
+}
+
+.mdc-maintabs__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.mdc-maintabs__item--on {
+  background: var(--color-text-primary);
+  color: #fff;
+}
+
+.mdc-maintabs__n {
+  font-family: 'Geist Mono', monospace;
+  font-size: 11px;
+  color: var(--color-text-meta);
+}
+
+.mdc-maintabs__item--on .mdc-maintabs__n {
+  color: #dcdddd;
+}
+
+@media (pointer: coarse) {
+  .mdc-maintabs__item {
+    min-height: 44px;
+  }
+}
+
 .mdc-seg__item--on .mdc-seg__n {
   color: #dcdddd;
 }
@@ -772,6 +861,29 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Switch + icon-button cluster: wraps to its own row under the content on
+   narrow screens so it never overlaps the name/meta text (design's narrow
+   layout — no overlap at 390px, kontrak §2). */
+.mdc-row__actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+@media (max-width: 480px) {
+  .mdc-row {
+    flex-wrap: wrap;
+  }
+  .mdc-row__main {
+    flex-basis: 100%;
+  }
+  .mdc-row__actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
 }
 
 .mdc-row__main {

@@ -160,14 +160,16 @@ export function TempatCardTab() {
                 <span className="mdc-sub">{v.description || 'Belum ada keterangan'}</span>
                 <span className="mdc-sub">{v.used ? `Dipakai: ${v.used} slot jadwal` : 'Belum dipakai'}</span>
               </div>
-              <ActiveSwitch
-                active={v.is_active}
-                label={`Tempat ${v.name} ${v.is_active ? 'aktif' : 'nonaktif'}`}
-                disabled={!p.canUpdate}
-                onToggle={() => run(() => api.update.mutateAsync({ id: v.id, is_active: !v.is_active }), 'Gagal mengubah status.')}
-              />
-              {p.canUpdate && <EditIconBtn label={`Ubah ${v.name}`} onClick={() => startEdit(v)} />}
-              {p.canDelete && <DeleteIconBtn label={`Hapus ${v.name}`} onClick={() => setConfirming(v.id)} />}
+              <div className="mdc-row__actions">
+                <ActiveSwitch
+                  active={v.is_active}
+                  label={`Tempat ${v.name} ${v.is_active ? 'aktif' : 'nonaktif'}`}
+                  disabled={!p.canUpdate}
+                  onToggle={() => run(() => api.update.mutateAsync({ id: v.id, is_active: !v.is_active }), 'Gagal mengubah status.')}
+                />
+                {p.canUpdate && <EditIconBtn label={`Ubah ${v.name}`} onClick={() => startEdit(v)} />}
+                {p.canDelete && <DeleteIconBtn label={`Hapus ${v.name}`} onClick={() => setConfirming(v.id)} />}
+              </div>
             </div>
           </div>
         )
@@ -267,14 +269,16 @@ export function KategoriCardTab() {
                 <span className="mdc-row__name mdc-row__name--sm">{d.name}</span>
                 <span className="mdc-sub">{used.length ? `Dipakai: ${used.join(', ')}` : 'Belum dipakai'}</span>
               </div>
-              <ActiveSwitch
-                active={d.is_active}
-                label={`Kategori ${d.name} ${d.is_active ? 'aktif' : 'nonaktif'}`}
-                disabled={!p.canUpdate}
-                onToggle={() => run(() => api.update.mutateAsync({ id: d.id, is_active: !d.is_active }), 'Gagal mengubah status.')}
-              />
-              {p.canUpdate && <EditIconBtn label={`Ubah ${d.name}`} onClick={() => startEdit(d)} />}
-              {p.canDelete && <DeleteIconBtn label={`Hapus ${d.name}`} onClick={() => setConfirming(d.id)} />}
+              <div className="mdc-row__actions">
+                <ActiveSwitch
+                  active={d.is_active}
+                  label={`Kategori ${d.name} ${d.is_active ? 'aktif' : 'nonaktif'}`}
+                  disabled={!p.canUpdate}
+                  onToggle={() => run(() => api.update.mutateAsync({ id: d.id, is_active: !d.is_active }), 'Gagal mengubah status.')}
+                />
+                {p.canUpdate && <EditIconBtn label={`Ubah ${d.name}`} onClick={() => startEdit(d)} />}
+                {p.canDelete && <DeleteIconBtn label={`Hapus ${d.name}`} onClick={() => setConfirming(d.id)} />}
+              </div>
             </div>
           </div>
         )
@@ -518,9 +522,11 @@ export function LevelCardTab() {
                 <div key={t.id} className="mdc-row">
                   <span className="mdc-dot" style={{ background: t.color ?? '#6c6e70' }} aria-hidden="true" />
                   <span className="mdc-row__main mdc-row__name--sm">{t.name}</span>
-                  <ActiveSwitch active={t.is_active} label={`Tingkat ${t.name} ${t.is_active ? 'aktif' : 'nonaktif'}`} disabled={!p.canUpdate} onToggle={() => run(() => tierApi.update.mutateAsync({ id: t.id, is_active: !t.is_active }), 'Gagal mengubah status.')} />
-                  {p.canUpdate && <EditIconBtn label={`Ubah tingkat ${t.name}`} onClick={() => setTierForm({ id: t.id, name: t.name, color: t.color ?? '#5b87a8' })} />}
-                  {p.canDelete && <DeleteIconBtn label={`Hapus tingkat ${t.name}`} onClick={() => setTierConfirm(t.id)} />}
+                  <div className="mdc-row__actions">
+                    <ActiveSwitch active={t.is_active} label={`Tingkat ${t.name} ${t.is_active ? 'aktif' : 'nonaktif'}`} disabled={!p.canUpdate} onToggle={() => run(() => tierApi.update.mutateAsync({ id: t.id, is_active: !t.is_active }), 'Gagal mengubah status.')} />
+                    {p.canUpdate && <EditIconBtn label={`Ubah tingkat ${t.name}`} onClick={() => setTierForm({ id: t.id, name: t.name, color: t.color ?? '#5b87a8' })} />}
+                    {p.canDelete && <DeleteIconBtn label={`Hapus tingkat ${t.name}`} onClick={() => setTierConfirm(t.id)} />}
+                  </div>
                 </div>
               )
             })}
@@ -594,15 +600,17 @@ export function LevelCardTab() {
                   <span>{l.discipline_ids.map((id) => discName.get(id)).filter(Boolean).join(', ') || 'Belum ada kategori'}</span>
                 </div>
               </div>
-              <ActiveSwitch active={l.is_active} label={`Level ${l.name} ${l.is_active ? 'aktif' : 'nonaktif'}`} disabled={!p.canUpdate} onToggle={() => run(() => levelApi.update.mutateAsync({ id: l.id, is_active: !l.is_active }), 'Gagal mengubah status.')} />
-              {p.canUpdate && (
-                <>
-                  <button type="button" className="md-icon" aria-label={`Naikkan urutan ${l.name}`} disabled={i === 0} onClick={() => { const a = [...levelList]; const j = levelList.indexOf(l); [a[j - 1], a[j]] = [a[j], a[j - 1]]; run(() => levelApi.reorder.mutateAsync(a), 'Gagal mengubah urutan.') }}>↑</button>
-                  <button type="button" className="md-icon" aria-label={`Turunkan urutan ${l.name}`} disabled={i === shown.length - 1} onClick={() => { const a = [...levelList]; const j = levelList.indexOf(l); [a[j + 1], a[j]] = [a[j], a[j + 1]]; run(() => levelApi.reorder.mutateAsync(a), 'Gagal mengubah urutan.') }}>↓</button>
-                  <EditIconBtn label={`Ubah ${l.name}`} onClick={() => startEdit(l)} />
-                </>
-              )}
-              {p.canDelete && <DeleteIconBtn label={`Hapus ${l.name}`} onClick={() => setConfirming(l.id)} />}
+              <div className="mdc-row__actions">
+                <ActiveSwitch active={l.is_active} label={`Level ${l.name} ${l.is_active ? 'aktif' : 'nonaktif'}`} disabled={!p.canUpdate} onToggle={() => run(() => levelApi.update.mutateAsync({ id: l.id, is_active: !l.is_active }), 'Gagal mengubah status.')} />
+                {p.canUpdate && (
+                  <>
+                    <button type="button" className="md-icon" aria-label={`Naikkan urutan ${l.name}`} disabled={i === 0} onClick={() => { const a = [...levelList]; const j = levelList.indexOf(l); [a[j - 1], a[j]] = [a[j], a[j - 1]]; run(() => levelApi.reorder.mutateAsync(a), 'Gagal mengubah urutan.') }}>↑</button>
+                    <button type="button" className="md-icon" aria-label={`Turunkan urutan ${l.name}`} disabled={i === shown.length - 1} onClick={() => { const a = [...levelList]; const j = levelList.indexOf(l); [a[j + 1], a[j]] = [a[j], a[j + 1]]; run(() => levelApi.reorder.mutateAsync(a), 'Gagal mengubah urutan.') }}>↓</button>
+                    <EditIconBtn label={`Ubah ${l.name}`} onClick={() => startEdit(l)} />
+                  </>
+                )}
+                {p.canDelete && <DeleteIconBtn label={`Hapus ${l.name}`} onClick={() => setConfirming(l.id)} />}
+              </div>
             </div>
           </div>
         )
@@ -854,9 +862,11 @@ export function ProgramCardTab() {
                 <span className="mdc-sub">{pr.schedule_text}</span>
                 {pr.description && <span className="mdc-sub">{pr.description}</span>}
               </div>
-              <ActiveSwitch active={pr.is_active} label={`Program ${pr.name} ${pr.is_active ? 'aktif' : 'nonaktif'}`} disabled={!p.canUpdate} onToggle={() => run(() => api.update.mutateAsync({ id: pr.id, is_active: !pr.is_active }), 'Gagal mengubah status.')} />
-              {p.canUpdate && <EditIconBtn label={`Ubah ${pr.name}`} onClick={() => startEdit(pr)} />}
-              {p.canDelete && <DeleteIconBtn label={`Hapus ${pr.name}`} onClick={() => setConfirming(pr.id)} />}
+              <div className="mdc-row__actions">
+                <ActiveSwitch active={pr.is_active} label={`Program ${pr.name} ${pr.is_active ? 'aktif' : 'nonaktif'}`} disabled={!p.canUpdate} onToggle={() => run(() => api.update.mutateAsync({ id: pr.id, is_active: !pr.is_active }), 'Gagal mengubah status.')} />
+                {p.canUpdate && <EditIconBtn label={`Ubah ${pr.name}`} onClick={() => startEdit(pr)} />}
+                {p.canDelete && <DeleteIconBtn label={`Hapus ${pr.name}`} onClick={() => setConfirming(pr.id)} />}
+              </div>
             </div>
           </div>
         )

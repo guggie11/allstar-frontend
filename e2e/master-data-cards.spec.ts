@@ -94,28 +94,48 @@ for (const w of WIDTHS) {
   test.describe(`/master-data — kartu inline-edit @ ${w.name}`, () => {
     test.use({ viewport: { width: w.width, height: w.height }, hasTouch: w.hasTouch, isMobile: w.isMobile })
 
-    test(`segmented tab group, lima tab, card list per tab (${w.name})`, async ({ page }) => {
+    test(`segmented tab group (design), lima tab, card list per tab (${w.name})`, async ({ page }) => {
       await mockBackend(page)
       await page.goto('/master-data')
-      const tabs = page.getByRole('tablist', { name: 'Jenis data acuan' })
+      const tabs = page.getByRole('group', { name: 'Data master' })
       await expect(tabs).toBeVisible()
-      await expect(page.getByRole('tab', { name: /1. Program/ })).toHaveAttribute('aria-selected', 'true')
-      await expect(page.getByText('Reguler Weekday')).toBeVisible()
-      await page.screenshot({ path: shot(`md-program-${w.name}`) })
-
-      await page.getByRole('tab', { name: /2. Level/ }).click()
+      await expect(tabs.getByRole('button', { name: /^Level/ })).toHaveAttribute('aria-pressed', 'true')
       await expect(page.getByText('Swift')).toBeVisible()
-      await expect(page.getByText('Canopus 1')).toBeVisible()
       await noOverflow(page)
       await page.screenshot({ path: shot(`md-level-${w.name}`) })
 
-      await page.getByRole('tab', { name: /3. Kategori/ }).click()
+      await tabs.getByRole('button', { name: /^Program/ }).click()
+      await expect(page.getByText('Reguler Weekday')).toBeVisible()
+      await page.screenshot({ path: shot(`md-program-${w.name}`) })
+
+      await tabs.getByRole('button', { name: /^Kategori/ }).click()
       await expect(page.locator('.mdc-row__name--sm', { hasText: 'Beginner' })).toBeVisible()
       await page.screenshot({ path: shot(`md-kategori-${w.name}`) })
 
-      await page.getByRole('tab', { name: /4. Tempat/ }).click()
+      await tabs.getByRole('button', { name: /^Tempat/ }).click()
       await expect(page.getByText('Lucky Square Lt. 5')).toBeVisible()
       await page.screenshot({ path: shot(`md-tempat-${w.name}`) })
+    })
+
+    test(`form Program inline: Hari/Jam/Tempat + jadwal berbeda per level (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/master-data?tab=program')
+      await expect(page.getByText('Reguler Weekday')).toBeVisible()
+      await page.getByRole('button', { name: 'Ubah Reguler Weekday' }).click()
+      const form = (await page.getByLabel('Nama program')).locator('xpath=ancestor::form')
+      const together = form.getByRole('switch', { name: 'Satu sesi bersama semua level' })
+      await together.scrollIntoViewIfNeeded()
+      await expect(together).toBeVisible()
+      // Turn off "satu sesi bersama" so the per-level override section appears.
+      await together.click()
+      const toggle = form.getByRole('button', { name: /Jam berbeda untuk level tertentu/ })
+      await toggle.scrollIntoViewIfNeeded()
+      await toggle.click()
+      const override = form.getByRole('group', { name: /Jam khusus/ }).first()
+      await expect(override).toBeVisible()
+      await override.getByLabel(/Jam mulai khusus/).fill('10:00')
+      await override.getByLabel(/Jam selesai khusus/).fill('12:00')
+      await page.screenshot({ path: shot(`md-program-form-${w.name}`) })
     })
 
     test(`form edit tampil INLINE di kartu, bukan modal (${w.name})`, async ({ page }) => {
@@ -171,11 +191,11 @@ for (const w of WIDTHS) {
       await mockBackend(page)
       await page.goto('/master-data?tab=tempat')
       await expect(page.getByText('Lucky Square Lt. 5')).toBeVisible()
-      // Primary touch targets per the mdc-* coarse-pointer rule (chips, segmented
-      // filter, buttons, add button). .md-switch/.md-icon reuse the app's
-      // existing compact 28–40px controls (pre-existing elsewhere, e.g.
-      // MasterTable) — not regressed here, so excluded from this assertion.
-      const boxes = await page.locator('.mdc-add, .mdc-btn--primary, .mdc-btn--ghost, .mdc-chip, .mdc-seg__item').all()
+      // Primary touch targets per the mdc-* coarse-pointer rule: chips, the
+      // segmented filter, buttons, add button, AND this redesign's own
+      // switch/icon buttons (.mdc-row__actions .md-switch/.md-icon) — all
+      // must hit >=44px on pointer:coarse (kontrak §2, owner review).
+      const boxes = await page.locator('.mdc-add, .mdc-btn--primary, .mdc-btn--ghost, .mdc-chip, .mdc-seg__item, .mdc-row__actions .md-switch, .mdc-row__actions .md-icon').all()
       expect(boxes.length).toBeGreaterThan(0)
       for (const b of boxes) {
         const box = await b.boundingBox()

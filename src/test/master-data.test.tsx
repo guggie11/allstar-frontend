@@ -93,25 +93,22 @@ beforeEach(() => {
 })
 
 describe('MasterDataPage — tabs', () => {
-  it('shows the four design tabs plus Kurikulum last, and opens on Program', async () => {
+  it('shows the design\'s segmented tab group, Level first, Kurikulum last, opens on Level', async () => {
     login(ALL)
     renderPage()
-    const tabs = await screen.findAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual([
-      expect.stringContaining('1. Program'),
-      expect.stringContaining('2. Level'),
-      expect.stringContaining('3. Kategori'),
-      expect.stringContaining('4. Tempat'),
-      expect.stringContaining('5. Kurikulum'),
-    ])
-    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
-    expect(await screen.findByText(/3 TINGKAT · 3 KELAS/)).toBeInTheDocument()
+    const group = await screen.findByRole('group', { name: 'Data master' })
+    await waitFor(() => expect(within(group).getByText('3')).toBeInTheDocument())
+    const tabs = within(group).getAllByRole('button')
+    expect(tabs.map((t) => t.textContent)).toEqual(['Level3', 'Program2', 'Kategori2', 'Tempat1', 'Kurikulum0'])
+    expect(tabs[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('heading', { name: 'Kelola master data' })).toBeInTheDocument()
   })
 
   it('hides training tabs from someone who may only read the curriculum', async () => {
     login(['curriculum.read'])
     renderPage('program')
-    const tabs = await screen.findAllByRole('tab')
+    const group = await screen.findByRole('group', { name: 'Data master' })
+    const tabs = within(group).getAllByRole('button')
     expect(tabs).toHaveLength(1)
     expect(tabs[0]).toHaveTextContent('Kurikulum')
   })

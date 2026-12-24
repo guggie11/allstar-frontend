@@ -107,15 +107,7 @@ export function TrainingPage() {
         onPickLevel={setPickedLevel}
       />
 
-      <section className="tp-master" id="kelola-master-data" aria-labelledby="tp-master-title">
-        <div className="tp-master__head">
-          <h2 id="tp-master-title" className="tp-master__title">
-            Kelola master data
-          </h2>
-          <span className="tp-master__desc">
-            Tambah, ubah, dan hapus level, program, kategori, tempat, dan kurikulum.
-          </span>
-        </div>
+      <section className="tp-master" id="kelola-master-data" aria-label="Kelola master data">
         <MasterDataTabs />
       </section>
     </div>
