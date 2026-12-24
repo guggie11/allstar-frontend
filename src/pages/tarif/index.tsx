@@ -34,9 +34,8 @@ export function TarifPage() {
   const [draft, setDraft] = useState<Draft>({})
   const [feeDraft, setFeeDraft] = useState<Record<string, string>>({})
   const [effective, setEffective] = useState('')
-  // SABOTASE 2 (disengaja, dilaporkan): kontrak minta "Beri tahu orang tua"
-  // default ON; di sini default-nya salah (false).
-  const [notify, setNotify] = useState(false)
+  // "Beri tahu orang tua" default ON (desain + kontrak).
+  const [notify, setNotify] = useState(true)
   const [flash, setFlash] = useState('')
   const [error, setError] = useState<string | null>(null)
 

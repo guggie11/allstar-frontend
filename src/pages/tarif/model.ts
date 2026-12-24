@@ -142,9 +142,8 @@ export function buildRows(
       const now = pair?.current_price ?? 0
       const draftVal = draft[key] ?? ''
       const v = parseAmount(draftVal)
-      // SABOTASE 1 (disengaja, dilaporkan): kontrak mewajibkan harga > 0,
-      // baris ini salah menerima 0 sebagai valid (>= 0). Harus `v > 0`.
-      const ok = v !== null && v >= 0
+      // Harga wajib > 0 (kontrak tarif.md; backend menolak amount < 1).
+      const ok = v !== null && v > 0
       const diff = ok ? (v as number) - now : 0
       const athletes = pair?.active_count ?? 0
       active += athletes

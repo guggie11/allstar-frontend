@@ -139,6 +139,12 @@ describe('buildRows', () => {
     expect(result.rows[0].cells[0].note).toBe('ISI HARGA')
   })
 
+  it('Rp 0 on an open pair is invalid too (backend requires amount ≥ 1)', () => {
+    const result = buildRows(levels, tiers, progs, [pair()], { [pairKey('swift', 'weekday')]: '0' })
+    expect(result.invalid).toBe(1)
+    expect(result.rows[0].cells[0].note).toBe('ISI HARGA')
+  })
+
   it('tier color falls back to a stable palette when the tier has none', () => {
     const result = buildRows(levels, [tier({ color: null })], progs, [pair()], {})
     expect(result.rows[0].color).toBe('#7ba7c7')
