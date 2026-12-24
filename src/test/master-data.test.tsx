@@ -37,8 +37,17 @@ const slot = (weekday: number, start: string, end: string, level: string | null)
   class_level_id: level,
 })
 const programs: Program[] = [
-  { ...base, id: 'wd', name: 'Reguler Weekday', kind: 'regular', slots: [slot(0, '16:00', '18:00', null), slot(3, '16:00', '18:00', null)] },
-  { ...base, id: 'pv', name: 'Privat', kind: 'private', slots: [], order_index: 1 },
+  {
+    ...base, id: 'wd', name: 'Reguler Weekday', kind: 'regular', level_ids: [],
+    slots: [slot(0, '16:00', '18:00', null), slot(3, '16:00', '18:00', null)],
+    schedule: { days: [0, 3], start_time: '16:00:00', end_time: '18:00:00', venue_id: 'v1', together: true, by_appointment: false, overrides: [], text: 'Sen & Kam · 16:00–18:00 · Lucky Square Lt. 5' },
+    schedule_text: 'Sen & Kam · 16:00–18:00 · Lucky Square Lt. 5',
+  },
+  {
+    ...base, id: 'pv', name: 'Privat', kind: 'private', order_index: 1, level_ids: [], slots: [],
+    schedule: { days: [], start_time: null, end_time: null, venue_id: null, together: false, by_appointment: true, overrides: [], text: 'Sesuai janji' },
+    schedule_text: 'Sesuai janji',
+  },
 ]
 
 let sent: { method: string; path: string; body: unknown }[] = []
@@ -189,7 +198,7 @@ describe('MasterDataPage', () => {
     expect(within(dialog).queryByRole('button', { name: 'Hapus permanen' })).toBeNull()
   })
 
-  it('shows the program schedule and saves slots from the dialog', async () => {
+  it('shows the program schedule and saves the design-form schedule from the dialog', async () => {
     login(ALL)
     renderPage('program')
     const weekday = await screen.findByRole('row', { name: /Reguler Weekday/ })
@@ -200,18 +209,22 @@ describe('MasterDataPage', () => {
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByLabelText('Nama program'), 'Latihan Rabu')
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Swift' }))
-    await userEvent.click(within(dialog).getByRole('button', { name: /Slot jadwal/ }))
-    await userEvent.selectOptions(within(dialog).getByLabelText('Hari slot 1'), '2')
-    await userEvent.selectOptions(within(dialog).getByLabelText('Level slot 1'), 'swift')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Rab' }))
+    await userEvent.selectOptions(within(dialog).getByLabelText('Jam mulai'), '10:00')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Jam selesai'), '12:00')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Tempat latihan'), 'v1')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tambah' }))
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0].body).toEqual({
       name: 'Latihan Rabu', kind: 'regular', description: null, level_ids: ['swift'],
-      slots: [{ weekday: 2, start_time: '10:00', end_time: '12:00', venue_id: 'v1', class_level_id: 'swift' }],
+      schedule: {
+        days: [2], start_time: '10:00:00', end_time: '12:00:00', venue_id: 'v1',
+        together: false, by_appointment: false, overrides: [],
+      },
     })
   })
 
-  it('does not offer a switched-off venue or level for a new slot', async () => {
+  it('does not offer a switched-off venue or level to join', async () => {
     login(ALL)
     server.use(
       ...ROOTS.flatMap((root) => [
@@ -231,40 +244,34 @@ describe('MasterDataPage', () => {
     const dialog = await screen.findByRole('dialog')
     // A switched-off class is not offered to join either.
     expect(within(dialog).queryByRole('checkbox', { name: 'Lama' })).toBeNull()
-    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Swift' }))
-    await userEvent.click(within(dialog).getByRole('button', { name: /Slot jadwal/ }))
-    expect(within(within(dialog).getByLabelText('Tempat slot 1')).queryByText('Tutup')).toBeNull()
-    expect(within(within(dialog).getByLabelText('Level slot 1')).queryByText('Lama')).toBeNull()
-    expect(within(within(dialog).getByLabelText('Level slot 1')).getByText('Swift')).toBeInTheDocument()
+    expect(within(within(dialog).getByLabelText('Tempat latihan')).queryByText('Tutup')).toBeNull()
   })
 
-  it('a slot can only be reserved for a class that joins the program', async () => {
+  it('"Jam berbeda untuk level tertentu" only lists levels that join the program', async () => {
     login(ALL)
     renderPage('program')
     await userEvent.click(await screen.findByRole('button', { name: /^Program$/ }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Canopus 1' }))
-    await userEvent.click(within(dialog).getByRole('button', { name: /Slot jadwal/ }))
-    const pick = within(dialog).getByLabelText('Level slot 1')
-    expect(within(pick).queryByText('Swift')).toBeNull()
-    await userEvent.selectOptions(pick, 'c1')
-    // Unticking the class sends its slot back to every class.
+    await userEvent.click(within(dialog).getByRole('button', { name: /Jam berbeda untuk level tertentu/ }))
+    expect(within(dialog).getByRole('group', { name: /Jam khusus Canopus 1/ })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('group', { name: /Jam khusus Swift/ })).toBeNull()
+    // Unticking the class removes the override section (nothing left to override).
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Canopus 1' }))
-    expect(within(dialog).getByLabelText('Level slot 1')).toHaveValue('')
+    expect(within(dialog).queryByText(/Jam berbeda untuk level tertentu/)).toBeNull()
   })
 
-  it('refuses a slot that ends before it starts without calling the server', async () => {
+  it('refuses a schedule that ends before it starts without calling the server', async () => {
     login(ALL)
     renderPage('program')
     await userEvent.click(await screen.findByRole('button', { name: /^Program$/ }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByLabelText('Nama program'), 'Salah')
-    await userEvent.click(within(dialog).getByRole('button', { name: /Slot jadwal/ }))
-    const end = within(dialog).getByLabelText('Jam selesai slot 1')
-    await userEvent.clear(end)
-    await userEvent.type(end, '09:00')
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Rab' }))
+    await userEvent.selectOptions(within(dialog).getByLabelText('Jam mulai'), '12:00')
+    await userEvent.selectOptions(within(dialog).getByLabelText('Jam selesai'), '09:00')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tambah' }))
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('jam selesai harus setelah jam mulai')
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Jam selesai harus setelah jam mulai')
     expect(sent).toHaveLength(0)
   })
 })

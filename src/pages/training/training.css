@@ -593,6 +593,130 @@
   color: #6c6e70;
 }
 
+/* ── Weekly calendar (section 3, owner-approved addition) ── */
+
+.tp-week__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.tp-week__filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #4a4c4e;
+}
+
+.tp-week__filter select {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #dcdddd;
+  border-radius: 10px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  color: #1b1c1e;
+}
+
+/* Mobile 390: horizontal scroll inside the card, like the coach dashboard
+   week grid — never the whole page. */
+.tp-week__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  overflow-x: auto;
+}
+
+@media (max-width: 720px) {
+  .tp-week__grid {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: minmax(132px, 1fr);
+  }
+}
+
+.tp-week__day {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 96px;
+  padding: 10px 8px;
+  border: 1px solid #e2e3e3;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.tp-week__dayname {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1b1c1e;
+}
+
+.tp-week__none {
+  font-size: 12px;
+  color: #a3a5a7;
+}
+
+.tp-week__chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 10px;
+  color: #fff;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .tp-week__chip {
+    min-height: 44px;
+    justify-content: center;
+  }
+}
+
+.tp-week__chip:disabled {
+  cursor: default;
+}
+
+.tp-week__chip-title {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+}
+
+.tp-week__chip-time {
+  font-family: 'Geist Mono', monospace;
+  font-size: 9.5px;
+  line-height: 13px;
+  opacity: 0.85;
+}
+
+.tp-week__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 12px;
+  color: #6c6e70;
+}
+
+.tp-week__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tp-week__legend-dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 3px;
+}
+
 /* ── Master data at the bottom ── */
 
 .tp-master {

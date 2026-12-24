@@ -4,6 +4,8 @@ import { usePermission } from '@/features/auth/usePermission'
 import {
   type ClassLevel,
   type Discipline,
+  type Program,
+  type Venue,
   classLevels,
   disciplines,
   programs,
@@ -14,10 +16,12 @@ import { apiMessage } from '@/pages/curriculum/model'
 import { isOverCapacity } from '@/features/members/model'
 import { MasterDataTabs } from '@/pages/master-data'
 import '@/pages/master-data/master-data.css'
-import { KIND_STRIPE, ladderOrder, scheduleFor, tierLook } from './model'
+import { KIND_STRIPE, ladderOrder, scheduleFor, tierLook, weeklySlots, type WeekChip } from './model'
 import './training.css'
 
 const NO_ATHLETES = 'BELUM ADA DATA ATLET'
+const DAY_NAMES = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
+const VENUE_COLORS = ['#1b1c1e', '#d8452a', '#5b87a8', '#c99a1f', '#2e9e6b']
 
 /** Kelola pelatihan (design v3, board 09). */
 export function TrainingPage() {
@@ -26,6 +30,7 @@ export function TrainingPage() {
   const { data: programList = [] } = programs.useList()
   const { data: discList = [] } = disciplines.useList()
   const { data: venueList = [] } = venues.useList()
+  const [pickedLevel, setPickedLevel] = useState<string | null>(null)
 
   const ladder = ladderOrder(levelList, tierList)
   const totalSeats = ladder.reduce((n, l) => n + (l.capacity ?? 0), 0)
@@ -81,6 +86,8 @@ export function TrainingPage() {
         ladder={ladder}
         tiersById={new Map(tierList.map((t) => [t.id, t]))}
         discs={activeDiscs}
+        pickedLevel={pickedLevel}
+        onPickLevel={setPickedLevel}
         programsFor={(levelId) =>
           programList
             .filter((p) => p.is_active && p.level_ids.includes(levelId))
@@ -91,6 +98,13 @@ export function TrainingPage() {
               stripe: KIND_STRIPE[p.kind] ?? KIND_STRIPE.regular,
             }))
         }
+      />
+
+      <WeeklyCalendar
+        programList={programList}
+        levelList={levelList}
+        venueList={venueList}
+        onPickLevel={setPickedLevel}
       />
 
       <section className="tp-master" id="kelola-master-data" aria-labelledby="tp-master-title">
@@ -123,18 +137,19 @@ interface LadderProps {
   ladder: ClassLevel[]
   tiersById: Map<string, { name: string; color: string | null }>
   discs: Discipline[]
+  pickedLevel: string | null
+  onPickLevel: (id: string | null) => void
   programsFor: (levelId: string) => { id: string; name: string; when: string; stripe: string }[]
 }
 
-function LadderSection({ ladder, tiersById, discs, programsFor }: LadderProps) {
+function LadderSection({ ladder, tiersById, discs, pickedLevel, onPickLevel, programsFor }: LadderProps) {
   const [filter, setFilter] = useState('all')
-  const [picked, setPicked] = useState<string | null>(null)
 
   const inFilter = (l: ClassLevel, f: string) => f === 'all' || l.discipline_ids.includes(f)
   const shown = ladder.filter((l) => inFilter(l, filter))
   // Only a class the ladder shows can be open: one that leaves the filter
   // (its discipline was just removed) hands over to the first one shown.
-  const selected = shown.find((l) => l.id === picked) ?? shown[0]
+  const selected = shown.find((l) => l.id === pickedLevel) ?? shown[0]
 
   const chips = [{ id: 'all', name: 'Semua' }, ...discs].map((d) => ({
     ...d,
@@ -144,7 +159,7 @@ function LadderSection({ ladder, tiersById, discs, programsFor }: LadderProps) {
   const pickFilter = (f: string) => {
     setFilter(f)
     const keep = ladder.find((l) => l.id === selected?.id && inFilter(l, f))
-    if (!keep) setPicked(ladder.find((l) => inFilter(l, f))?.id ?? null)
+    if (!keep) onPickLevel(ladder.find((l) => inFilter(l, f))?.id ?? null)
   }
 
   return (
@@ -187,7 +202,7 @@ function LadderSection({ ladder, tiersById, discs, programsFor }: LadderProps) {
                   type="button"
                   className={`tp-step__card${on ? ' tp-step__card--on' : ''}`}
                   aria-pressed={on}
-                  onClick={() => setPicked(l.id)}
+                  onClick={() => onPickLevel(l.id)}
                 >
                   <span className="tp-step__row">
                     <span className="tp-step__no">L{index + 1}</span>
@@ -480,5 +495,108 @@ function LevelCard({ level, tier, discs, programs: rows }: CardProps) {
         </div>
       </div>
     </div>
+  )
+}
+
+// ── Weekly calendar (owner request, section 3 of the contract) ─────────────
+
+interface WeeklyProps {
+  programList: Program[]
+  levelList: Pick<ClassLevel, 'id' | 'name'>[]
+  venueList: Venue[]
+  onPickLevel: (id: string | null) => void
+}
+
+function WeeklyCalendar({ programList, levelList, venueList, onPickLevel }: WeeklyProps) {
+  const [venueId, setVenueId] = useState<string | null>(null)
+  const [programId, setProgramId] = useState<string | null>(null)
+  const days = weeklySlots(programList, levelList, venueList, { venueId, programId })
+  const venueColor = new Map(venueList.map((v, i) => [v.id, VENUE_COLORS[i % VENUE_COLORS.length]]))
+  const hasAny = days.some((d) => d.length > 0)
+
+  const pick = (chip: WeekChip) => {
+    if (!chip.levelId) return
+    onPickLevel(chip.levelId)
+    document.querySelector('.tp-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  return (
+    <section className="tp-panel tp-week" aria-labelledby="tp-week-title">
+      <div className="tp-panel__head">
+        <h2 id="tp-week-title" className="tp-panel__title">
+          Jadwal mingguan
+        </h2>
+        <span className="tp-panel__hint">Semua kelas dari program yang aktif, Senin–Minggu.</span>
+      </div>
+
+      <div className="tp-week__filters">
+        <label className="tp-week__filter">
+          <span>Tempat</span>
+          <select value={venueId ?? ''} onChange={(e) => setVenueId(e.target.value || null)}>
+            <option value="">Semua tempat</option>
+            {venueList.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="tp-week__filter">
+          <span>Program</span>
+          <select value={programId ?? ''} onChange={(e) => setProgramId(e.target.value || null)}>
+            <option value="">Semua program</option>
+            {programList.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {!hasAny ? (
+        <p className="tp-empty">Belum ada jadwal program untuk ditampilkan.</p>
+      ) : (
+        <div className="tp-week__grid">
+          {days.map((chips, i) => (
+            <div key={i} className="tp-week__day">
+              <span className="tp-week__dayname">{DAY_NAMES[i]}</span>
+              {chips.length === 0 && <span className="tp-week__none">—</span>}
+              {chips.map((c, j) => {
+                const color = c.venueId ? (venueColor.get(c.venueId) ?? '#6c6e70') : '#6c6e70'
+                const clickable = !!c.levelId
+                return (
+                  <button
+                    key={`${c.programId}-${j}`}
+                    type="button"
+                    className="tp-week__chip"
+                    style={{ background: color }}
+                    disabled={!clickable}
+                    aria-label={`${c.programName} · ${c.levelLabel} · ${c.time}${c.venueId ? ` · ${c.venueName}` : ''}`}
+                    onClick={() => pick(c)}
+                  >
+                    <span className="tp-week__chip-title">
+                      {c.programName} · {c.levelLabel}
+                    </span>
+                    <span className="tp-week__chip-time">{c.time}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {venueList.length > 0 && (
+        <div className="tp-week__legend">
+          {venueList.map((v) => (
+            <span key={v.id} className="tp-week__legend-item">
+              <span className="tp-week__legend-dot" style={{ background: venueColor.get(v.id) }} />
+              {v.name}
+            </span>
+          ))}
+        </div>
+      )}
+    </section>
   )
 }

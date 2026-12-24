@@ -25,7 +25,7 @@ import { CurriculumCategoryModal } from '@/pages/curriculum/components/Curriculu
 import { apiMessage, measurementLabel } from '@/pages/curriculum/model'
 import { MasterTable, type TableRow } from './MasterTable'
 import { ClassLevelModal, ColoredModal, DeleteDialog, ProgramModal, VenueModal } from './forms'
-import { KIND_LABELS, reordered, scheduleSummary } from './model'
+import { KIND_LABELS, reordered } from './model'
 
 /** Errors from inline actions (switch, arrows) shown above the table. */
 function useInlineError() {
@@ -200,7 +200,7 @@ export function ProgramTab() {
     hint: x.slots.length ? `${x.slots.length} slot jadwal` : 'tanpa jadwal tetap',
     color: null,
     col1: KIND_LABELS[x.kind] ?? x.kind,
-    col2: scheduleSummary(x.slots, venueList, levelList),
+    col2: x.schedule_text,
   }))
 
   return (

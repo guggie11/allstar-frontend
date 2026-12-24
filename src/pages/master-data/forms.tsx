@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import {
   ModalShell,
   inputStyle,
@@ -13,12 +13,12 @@ import type {
   Discipline,
   Program,
   ProgramKind,
-  Slot,
+  ScheduleOverride,
   Tier,
   Venue,
 } from '@/features/training/queries'
 import { apiMessage } from '@/pages/curriculum/model'
-import { KIND_LABELS, WEEKDAYS } from './model'
+import { KIND_LABELS } from './model'
 
 // ── Shared frame ───────────────────────────────────────────────────────────
 
@@ -326,73 +326,99 @@ interface ProgramProps {
     kind: ProgramKind
     description: string | null
     level_ids: string[]
-    slots: Slot[]
+    schedule: {
+      days: number[]
+      start_time: string | null
+      end_time: string | null
+      venue_id: string | null
+      together: boolean
+      by_appointment: boolean
+      overrides: ScheduleOverride[]
+    }
   }) => Promise<unknown>
   onClose: () => void
 }
 
+const SJ = 'Sesuai janji'
+const DAY_SHORT = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+/** 30-min steps 07:00–21:00, per design (board 5.3 §Program). */
+const TIME_OPTIONS = Array.from({ length: 29 }, (_, i) => {
+  const total = 7 * 60 + i * 30
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+})
 const hhmm = (t: string) => t.slice(0, 5)
 
 export function ProgramModal({ edit, venues, levels, onSave, onClose }: ProgramProps) {
+  const sched = edit?.schedule
   const [name, setName] = useState(edit?.name ?? '')
   const [kind, setKind] = useState<ProgramKind>(edit?.kind ?? 'regular')
   const [description, setDescription] = useState(edit?.description ?? '')
-  const levelRank = new Map(levels.map((l, i) => [l.id, i]))
   const [takes, setTakes] = useState<string[]>(edit?.level_ids ?? [])
-  const [slots, setSlots] = useState<Slot[]>(
-    // Day, then time, then class in ladder order: how a coach reads a week.
-    [...(edit?.slots ?? [])]
-      .sort(
-        (a, b) =>
-          a.weekday - b.weekday ||
-          a.start_time.localeCompare(b.start_time) ||
-          (levelRank.get(a.class_level_id ?? '') ?? -1) - (levelRank.get(b.class_level_id ?? '') ?? -1),
-      )
-      .map((s) => ({
-      weekday: s.weekday,
-      start_time: hhmm(s.start_time),
-      end_time: hhmm(s.end_time),
-      venue_id: s.venue_id,
-      class_level_id: s.class_level_id,
-    })),
+  const [appointmentOnly, setAppointmentOnly] = useState(sched?.by_appointment ?? false)
+  const [days, setDays] = useState<number[]>(sched?.days ?? [])
+  const [start, setStart] = useState(sched?.start_time ? hhmm(sched.start_time) : '')
+  const [end, setEnd] = useState(sched?.end_time ? hhmm(sched.end_time) : '')
+  const [venueId, setVenueId] = useState<string | null>(sched?.venue_id ?? null)
+  const [together, setTogether] = useState(sched?.together ?? false)
+  const [overridesOpen, setOverridesOpen] = useState((sched?.overrides.length ?? 0) > 0)
+  const [overrides, setOverrides] = useState<Record<string, { start: string; end: string }>>(
+    Object.fromEntries((sched?.overrides ?? []).map((o) => [o.class_level_id, { start: hhmm(o.start_time), end: hhmm(o.end_time) }])),
   )
 
-  const patch = (i: number, change: Partial<Slot>) =>
-    setSlots((all) => all.map((s, j) => (j === i ? { ...s, ...change } : s)))
-  // Switched-off rows are not offered for new slots (the server refuses
-  // them); ones this program already uses stay so it can be saved as is.
+  const toggleTake = (id: string) =>
+    setTakes((t) => {
+      if (t.includes(id)) {
+        setOverrides((o) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== id)))
+        return t.filter((x) => x !== id)
+      }
+      return [...t, id]
+    })
+  const toggleDay = (d: number) => setDays((ds) => (ds.includes(d) ? ds.filter((x) => x !== d) : [...ds, d].sort()))
+  const setOverride = (levelId: string, patch: Partial<{ start: string; end: string }>) =>
+    setOverrides((o) => {
+      const base = o[levelId] ?? { start: '16:00', end: '18:00' }
+      return { ...o, [levelId]: { ...base, ...patch } }
+    })
+
   const keptVenues = new Set(edit?.slots.map((x) => x.venue_id))
-  const keptLevels = new Set(edit?.slots.map((x) => x.class_level_id))
   const venueChoices = venues.filter((v) => v.is_active || keptVenues.has(v.id))
   const keptTakes = new Set(edit?.level_ids)
   const takeChoices = levels.filter((l) => l.is_active || keptTakes.has(l.id))
-  // A slot reserved for one class must be for a class the program takes.
-  const levelChoices = levels.filter(
-    (l) => takes.includes(l.id) && (l.is_active || keptLevels.has(l.id)),
-  )
-  const add = () =>
-    setSlots((all) => [
-      ...all,
-      {
-        weekday: 5,
-        start_time: '10:00',
-        end_time: '12:00',
-        venue_id: venueChoices[0]?.id ?? null,
-        class_level_id: null,
-      },
-    ])
 
   return (
     <FormFrame
       title={edit ? `Ubah ${edit.name}` : 'Program baru'}
-      subtitle="Slot jadwal dipakai Pelatihan studio untuk membuat sesi tiap bulan."
+      subtitle="Jadwal mingguan: backend mengatur slotnya, cukup isi hari dan jam di sini."
       onClose={onClose}
       submitLabel={edit ? 'Simpan' : 'Tambah'}
-      maxWidth={760}
+      maxWidth={640}
       onSubmit={async () => {
-        const bad = slots.findIndex((s) => !s.start_time || !s.end_time || s.end_time <= s.start_time)
-        if (bad >= 0) throw new Error(`Slot ${bad + 1}: jam selesai harus setelah jam mulai`)
-        await onSave({ name: required(name), kind, description: orNull(description), level_ids: takes, slots })
+        if (!appointmentOnly && days.length > 0 && (!start || !end)) {
+          throw new Error('Isi jam mulai dan jam selesai, atau kosongkan hari latihan')
+        }
+        if (!appointmentOnly && start && end && end <= start) {
+          throw new Error('Jam selesai harus setelah jam mulai')
+        }
+        await onSave({
+          name: required(name),
+          kind,
+          description: orNull(description),
+          level_ids: takes,
+          schedule: {
+            days: appointmentOnly ? [] : days,
+            start_time: appointmentOnly || !days.length ? null : `${start}:00`,
+            end_time: appointmentOnly || !days.length ? null : `${end}:00`,
+            venue_id: appointmentOnly ? null : venueId,
+            together,
+            by_appointment: appointmentOnly,
+            overrides:
+              together || appointmentOnly
+                ? []
+                : Object.entries(overrides)
+                    .filter(([id]) => takes.includes(id))
+                    .map(([class_level_id, v]) => ({ class_level_id, start_time: `${v.start}:00`, end_time: `${v.end}:00` })),
+          },
+        })
       }}
     >
       <div className="md-grid">
@@ -400,12 +426,7 @@ export function ProgramModal({ edit, venues, levels, onSave, onClose }: ProgramP
           <input id="md-name" autoFocus style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field id="md-kind" label="Jenis">
-          <select
-            id="md-kind"
-            style={inputStyle}
-            value={kind}
-            onChange={(e) => setKind(e.target.value as ProgramKind)}
-          >
+          <select id="md-kind" style={inputStyle} value={kind} onChange={(e) => setKind(e.target.value as ProgramKind)}>
             {Object.entries(KIND_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -424,96 +445,144 @@ export function ProgramModal({ edit, venues, levels, onSave, onClose }: ProgramP
           const on = takes.includes(l.id)
           return (
             <label key={l.id} className={`md-chip${on ? ' md-chip--on' : ''}`}>
-              <input
-                type="checkbox"
-                checked={on}
-                onChange={() => {
-                  setTakes((t) => (on ? t.filter((x) => x !== l.id) : [...t, l.id]))
-                  // Its reserved slots go back to "Semua level".
-                  if (on) setSlots((all) => all.map((s) => (s.class_level_id === l.id ? { ...s, class_level_id: null } : s)))
-                }}
-              />
+              <input type="checkbox" checked={on} onChange={() => toggleTake(l.id)} />
               {l.name}
             </label>
           )
         })}
       </fieldset>
 
-      <div className="md-field">
-        <span style={labelStyle}>Jadwal mingguan</span>
-        {slots.length === 0 && (
-          <p className="md-field__hint">Belum ada slot. Program privat atau musiman boleh tanpa jadwal tetap.</p>
-        )}
-        <ol className="md-slots">
-          {slots.map((s, i) => (
-            <li key={i} className="md-slot" aria-label={`Slot ${i + 1}`}>
-              <select
-                aria-label={`Hari slot ${i + 1}`}
-                style={inputStyle}
-                value={s.weekday}
-                onChange={(e) => patch(i, { weekday: Number(e.target.value) })}
-              >
-                {WEEKDAYS.map((d, n) => (
-                  <option key={d} value={n}>
-                    {d}
+      <label className="md-switch-row">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={appointmentOnly}
+          aria-label="Tanpa jadwal tetap, sesuai janji"
+          className={`md-switch${appointmentOnly ? ' md-switch--on' : ''}`}
+          onClick={() => setAppointmentOnly((v) => !v)}
+        >
+          <span />
+        </button>
+        Tanpa jadwal tetap ({SJ}) — Privat, Fun Holiday, Street Rolling
+      </label>
+
+      {!appointmentOnly && (
+        <>
+          <fieldset className="md-field md-chips">
+            <legend style={labelStyle}>Hari (bisa lebih dari satu)</legend>
+            {DAY_SHORT.map((d, i) => (
+              <label key={d} className={`md-chip${days.includes(i) ? ' md-chip--on' : ''}`}>
+                <input type="checkbox" checked={days.includes(i)} onChange={() => toggleDay(i)} />
+                {d}
+              </label>
+            ))}
+          </fieldset>
+
+          <div className="md-grid">
+            <Field id="md-start" label="Jam mulai">
+              <select id="md-start" style={inputStyle} value={start} onChange={(e) => setStart(e.target.value)}>
+                <option value="">Pilih jam</option>
+                {TIME_OPTIONS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
                   </option>
                 ))}
               </select>
-              <input
-                aria-label={`Jam mulai slot ${i + 1}`}
-                type="time"
-                style={inputStyle}
-                value={s.start_time}
-                onChange={(e) => patch(i, { start_time: e.target.value })}
-              />
-              <input
-                aria-label={`Jam selesai slot ${i + 1}`}
-                type="time"
-                style={inputStyle}
-                value={s.end_time}
-                onChange={(e) => patch(i, { end_time: e.target.value })}
-              />
-              <select
-                aria-label={`Tempat slot ${i + 1}`}
-                style={inputStyle}
-                value={s.venue_id ?? ''}
-                onChange={(e) => patch(i, { venue_id: e.target.value || null })}
-              >
-                <option value="">— tempat —</option>
-                {venueChoices.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.name}
+            </Field>
+            <Field id="md-end" label="Jam selesai">
+              <select id="md-end" style={inputStyle} value={end} onChange={(e) => setEnd(e.target.value)}>
+                <option value="">Pilih jam</option>
+                {TIME_OPTIONS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
                   </option>
                 ))}
               </select>
-              <select
-                aria-label={`Level slot ${i + 1}`}
-                style={inputStyle}
-                value={s.class_level_id ?? ''}
-                onChange={(e) => patch(i, { class_level_id: e.target.value || null })}
-              >
-                <option value="">Semua level</option>
-                {levelChoices.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
+            </Field>
+          </div>
+
+          <Field id="md-venue" label="Tempat latihan">
+            <select id="md-venue" style={inputStyle} value={venueId ?? ''} onChange={(e) => setVenueId(e.target.value || null)}>
+              <option value="">— tempat —</option>
+              {venueChoices.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <label className="md-switch-row">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={together}
+              aria-label="Satu sesi bersama semua level"
+              className={`md-switch${together ? ' md-switch--on' : ''}`}
+              onClick={() => setTogether((v) => !v)}
+            >
+              <span />
+            </button>
+            Satu sesi bersama semua level (mis. "Latihan bersama semua level")
+          </label>
+
+          {!together && takes.length > 0 && (
+            <div className="md-field">
               <button
                 type="button"
-                className="md-icon"
-                aria-label={`Hapus slot ${i + 1}`}
-                onClick={() => setSlots((all) => all.filter((_, j) => j !== i))}
+                className="md-btn md-btn--ghost"
+                aria-expanded={overridesOpen}
+                onClick={() => setOverridesOpen((v) => !v)}
               >
-                <Trash2 size={14} />
+                {overridesOpen ? '▾' : '▸'} Jam berbeda untuk level tertentu
               </button>
-            </li>
-          ))}
-        </ol>
-        <button type="button" className="md-btn md-btn--ghost" onClick={add}>
-          <Plus size={14} /> Slot jadwal
-        </button>
-      </div>
+              {overridesOpen && (
+                <ol className="md-slots">
+                  {takes.map((id) => {
+                    const l = levels.find((x) => x.id === id)
+                    if (!l) return null
+                    const ov = overrides[id]
+                    return (
+                      <li key={id} className="md-slot md-slot--override" role="group" aria-label={`Jam khusus ${l.name}`}>
+                        <span className="md-slot__label">{l.name}</span>
+                        <input
+                          aria-label={`Jam mulai khusus ${l.name}`}
+                          type="time"
+                          style={inputStyle}
+                          value={ov?.start ?? ''}
+                          placeholder={start}
+                          onChange={(e) => setOverride(id, { start: e.target.value })}
+                        />
+                        <input
+                          aria-label={`Jam selesai khusus ${l.name}`}
+                          type="time"
+                          style={inputStyle}
+                          value={ov?.end ?? ''}
+                          placeholder={end}
+                          onChange={(e) => setOverride(id, { end: e.target.value })}
+                        />
+                        {ov && (
+                          <button
+                            type="button"
+                            className="md-icon"
+                            aria-label={`Hapus jam khusus ${l.name}`}
+                            onClick={() => setOverrides((o) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== id)))}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ol>
+              )}
+              <p className="md-field__hint">
+                Kosongkan untuk ikut jam program ({start || '—'}–{end || '—'}); isi untuk level yang jamnya beda, mis. Swift 10:00–12:00.
+              </p>
+            </div>
+          )}
+        </>
+      )}
     </FormFrame>
   )
 }

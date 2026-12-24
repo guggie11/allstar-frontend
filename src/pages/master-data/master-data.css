@@ -487,6 +487,27 @@
   gap: 8px;
 }
 
+/* The Program form's "Jam berbeda untuk level tertentu" rows: level name,
+   two time inputs, optional remove button — fewer columns than a raw slot. */
+.md-slot--override {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 0.9fr) 30px;
+}
+
+.md-slot__label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.md-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--color-text-primary);
+}
+
 .md-note {
   margin: 0 0 18px;
   padding: 10px 12px;
