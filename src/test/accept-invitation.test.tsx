@@ -131,6 +131,17 @@ describe('Accept invitation — form kata sandi (sudah ada, direstyle)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Sesuatu yang lain gagal')
     expect(screen.getByLabelText(/^Kata sandi/)).toBeInTheDocument()
   })
+
+  it('akun yang dinonaktifkan admin (403 ACCOUNT_DISABLED) menampilkan pesan backend, bukan layar tidak berlaku', async () => {
+    nextAcceptFails = { status: 403, code: 'ACCOUNT_DISABLED', message: 'Akun ini sedang dinonaktifkan. Hubungi pengurus klub.' }
+    const user = userEvent.setup()
+    renderAt('/accept-invitation?token=abc')
+    await user.type(screen.getByLabelText(/^Kata sandi/), 'Rahasia123!')
+    await user.type(screen.getByLabelText(/^Ulangi kata sandi/), 'Rahasia123!')
+    await user.click(screen.getByRole('button', { name: /Buat kata sandi/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Akun ini sedang dinonaktifkan')
+    expect(screen.queryByText('UNDANGAN TIDAK BERLAKU')).not.toBeInTheDocument()
+  })
 })
 
 describe('Accept invitation — kembali dari Google dengan ?oauth_error=… (tanpa token, sesuai backend)', () => {
@@ -144,6 +155,12 @@ describe('Accept invitation — kembali dari Google dengan ?oauth_error=… (tan
     renderAt('/accept-invitation?oauth_error=expired')
     expect(await screen.findByText('LANJUT DENGAN GOOGLE GAGAL')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Waktu lanjut dengan Google habis')
+  })
+
+  it('?oauth_error=disabled menyebut akun nonaktif', async () => {
+    renderAt('/accept-invitation?oauth_error=disabled')
+    expect(await screen.findByText('LANJUT DENGAN GOOGLE GAGAL')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Akun ini sedang nonaktif')
   })
 })
 
