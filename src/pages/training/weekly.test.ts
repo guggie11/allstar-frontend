@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Program } from '@/features/training/queries'
+import type { Program, Slot } from '@/features/training/queries'
 import { weeklySlots } from './model'
 
 function program(partial: Partial<Program> & { id: string; slots: Program['slots'] }): Program {
@@ -13,6 +13,18 @@ function program(partial: Partial<Program> & { id: string; slots: Program['slots
     level_ids: [],
     schedule: { days: [], start_time: null, end_time: null, venue_id: null, together: false, by_appointment: false, overrides: [], text: 'Tanpa jadwal tetap' },
     schedule_text: 'Tanpa jadwal tetap',
+    ...partial,
+  }
+}
+
+function slot(partial: Partial<Slot> & { id: string; is_active?: boolean }): Slot & { id: string; is_active: boolean } {
+  return {
+    weekday: 0,
+    start_time: '10:00:00',
+    end_time: '12:00:00',
+    venue_id: null,
+    class_level_id: null,
+    is_active: true,
     ...partial,
   }
 }
@@ -34,8 +46,8 @@ describe('weeklySlots', () => {
           id: 'weekday',
           name: 'Reguler Weekday',
           slots: [
-            { id: 's1', weekday: 0, start_time: '16:00:00', end_time: '18:00:00', venue_id: 'lucky', class_level_id: null },
-            { id: 's2', weekday: 3, start_time: '16:00:00', end_time: '18:00:00', venue_id: 'lucky', class_level_id: null },
+            slot({ id: 's1', weekday: 0, start_time: '16:00:00', end_time: '18:00:00', venue_id: 'lucky' }),
+            slot({ id: 's2', weekday: 3, start_time: '16:00:00', end_time: '18:00:00', venue_id: 'lucky' }),
           ],
         }),
       ],
@@ -59,8 +71,8 @@ describe('weeklySlots', () => {
           id: 'weekend',
           name: 'Reguler Weekend',
           slots: [
-            { id: 's1', weekday: 5, start_time: '10:00:00', end_time: '12:00:00', venue_id: 'lucky', class_level_id: 'swift' },
-            { id: 's2', weekday: 5, start_time: '10:00:00', end_time: '14:00:00', venue_id: 'lucky', class_level_id: 'c1' },
+            slot({ id: 's1', weekday: 5, start_time: '10:00:00', end_time: '12:00:00', venue_id: 'lucky', class_level_id: 'swift' }),
+            slot({ id: 's2', weekday: 5, start_time: '10:00:00', end_time: '14:00:00', venue_id: 'lucky', class_level_id: 'c1' }),
           ],
         }),
       ],
@@ -78,7 +90,7 @@ describe('weeklySlots', () => {
           id: 'off',
           name: 'Off',
           is_active: false,
-          slots: [{ id: 's1', weekday: 1, start_time: '10:00:00', end_time: '11:00:00', venue_id: null, class_level_id: null }],
+          slots: [slot({ id: 's1', weekday: 1, start_time: '10:00:00', end_time: '11:00:00' })],
         }),
       ],
       levels,
@@ -88,17 +100,37 @@ describe('weeklySlots', () => {
     expect(days[1]).toHaveLength(0)
   })
 
+  it('excludes inactive slots (schedule changed, sessions already generated)', () => {
+    const days = weeklySlots(
+      [
+        program({
+          id: 'wd',
+          name: 'Reguler Weekday',
+          slots: [
+            slot({ id: 's1', weekday: 1, start_time: '10:00:00', end_time: '11:00:00', is_active: false }),
+            slot({ id: 's2', weekday: 1, start_time: '14:00:00', end_time: '15:00:00', is_active: true }),
+          ],
+        }),
+      ],
+      levels,
+      venues,
+      { venueId: null, programId: null },
+    )
+    expect(days[1]).toHaveLength(1)
+    expect(days[1][0].time).toBe('14:00–15:00')
+  })
+
   it('filters by venue and by program', () => {
     const list = [
       program({
         id: 'a',
         name: 'A',
-        slots: [{ id: 's1', weekday: 2, start_time: '10:00:00', end_time: '11:00:00', venue_id: 'lucky', class_level_id: null }],
+        slots: [slot({ id: 's1', weekday: 2, start_time: '10:00:00', end_time: '11:00:00', venue_id: 'lucky' })],
       }),
       program({
         id: 'b',
         name: 'B',
-        slots: [{ id: 's2', weekday: 2, start_time: '18:30:00', end_time: '20:30:00', venue_id: 'tsm', class_level_id: null }],
+        slots: [slot({ id: 's2', weekday: 2, start_time: '18:30:00', end_time: '20:30:00', venue_id: 'tsm' })],
       }),
     ]
     expect(weeklySlots(list, levels, venues, { venueId: 'tsm', programId: null })[2].map((c) => c.programName)).toEqual(['B'])
@@ -112,8 +144,8 @@ describe('weeklySlots', () => {
           id: 'a',
           name: 'A',
           slots: [
-            { id: 's1', weekday: 2, start_time: '18:30:00', end_time: '20:30:00', venue_id: null, class_level_id: null },
-            { id: 's2', weekday: 2, start_time: '10:00:00', end_time: '11:00:00', venue_id: null, class_level_id: null },
+            slot({ id: 's1', weekday: 2, start_time: '18:30:00', end_time: '20:30:00' }),
+            slot({ id: 's2', weekday: 2, start_time: '10:00:00', end_time: '11:00:00' }),
           ],
         }),
       ],

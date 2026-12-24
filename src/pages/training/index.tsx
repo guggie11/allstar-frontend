@@ -16,7 +16,7 @@ import { apiMessage } from '@/pages/curriculum/model'
 import { isOverCapacity } from '@/features/members/model'
 import { MasterDataTabs } from '@/pages/master-data'
 import '@/pages/master-data/master-data.css'
-import { KIND_STRIPE, ladderOrder, scheduleFor, tierLook, weeklySlots, type WeekChip } from './model'
+import { KIND_STRIPE, ladderOrder, tierLook, weeklySlots, type WeekChip } from './model'
 import './training.css'
 
 const NO_ATHLETES = 'BELUM ADA DATA ATLET'
@@ -88,16 +88,16 @@ export function TrainingPage() {
         discs={activeDiscs}
         pickedLevel={pickedLevel}
         onPickLevel={setPickedLevel}
-        programsFor={(levelId) =>
-          programList
-            .filter((p) => p.is_active && p.level_ids.includes(levelId))
-            .map((p) => ({
-              id: p.id,
-              name: p.name,
-              when: scheduleFor(p, levelId, venueList),
-              stripe: KIND_STRIPE[p.kind] ?? KIND_STRIPE.regular,
-            }))
-        }
+        programsFor={(levelId) => {
+          const level = ladder.find((l) => l.id === levelId)
+          const stripeByProgram = new Map(programList.map((p) => [p.id, KIND_STRIPE[p.kind] ?? KIND_STRIPE.regular]))
+          return (level?.program_schedules ?? []).map((ps) => ({
+            id: ps.program_id,
+            name: ps.program_name,
+            when: ps.text,
+            stripe: stripeByProgram.get(ps.program_id) ?? KIND_STRIPE.regular,
+          }))
+        }}
       />
 
       <WeeklyCalendar

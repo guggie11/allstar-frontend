@@ -661,3 +661,338 @@
   border-radius: 20px;
   background: #f4f4f4;
 }
+
+/* ── Card lists with inline edit (design v7 board 5.3 §Data master):
+   Level/Program/Kategori/Tempat replace the table+modal with a card per
+   row, an edit form that opens IN PLACE, and an inline delete confirm. ── */
+
+.mdc-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  background: #f4f4f4;
+}
+
+.mdc-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mdc-panel__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+}
+
+.mdc-add {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--color-text-primary);
+}
+
+.mdc-add:hover {
+  background: #000;
+}
+
+.mdc-seg {
+  align-self: flex-start;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  display: flex;
+  gap: 4px;
+  background: #fff;
+  border: 1px solid #e2e3e3;
+  border-radius: 12px;
+  padding: 4px;
+}
+
+.mdc-seg__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.mdc-seg__item--on {
+  background: var(--color-text-primary);
+  color: #fff;
+}
+
+.mdc-seg__n {
+  font-family: 'Geist Mono', monospace;
+  font-size: 11px;
+  color: var(--color-text-meta);
+}
+
+.mdc-seg__item--on .mdc-seg__n {
+  color: #dcdddd;
+}
+
+.mdc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.mdc-card--off {
+  opacity: 0.6;
+}
+
+.mdc-card--adding,
+.mdc-card--editing {
+  border: 1.5px solid var(--color-primary);
+  padding: 12px;
+  opacity: 1;
+}
+
+.mdc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mdc-row__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mdc-row__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.mdc-row__name {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+}
+
+.mdc-row__name--sm {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mdc-row__alias {
+  font-size: 13px;
+  color: var(--color-text-meta);
+}
+
+.mdc-badge {
+  font-family: 'Geist Mono', monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  padding: 3px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.mdc-no {
+  min-width: 48px;
+  height: 48px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  flex: none;
+  align-self: flex-start;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Geist Mono', monospace;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.mdc-desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-text-meta);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mdc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.mdc-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.mdc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #dcdddd;
+  background: #fff;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mdc-chip--on {
+  border-color: var(--color-text-primary);
+  background: var(--color-text-primary);
+  color: #fff;
+}
+
+.mdc-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.mdc-confirm {
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mdc-confirm--warn {
+  background: #fbf3dd;
+  color: #96731a;
+}
+
+.mdc-confirm--danger {
+  background: #fdece8;
+  color: #c0402a;
+}
+
+.mdc-confirm__text {
+  margin: 0;
+}
+
+.mdc-confirm__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.mdc-form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.mdc-btn--primary {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-primary);
+  color: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mdc-btn--ghost {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #dcdddd;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--color-text-primary);
+}
+
+.mdc-btn--danger {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #c0402a;
+  color: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mdc-empty {
+  margin: 0;
+  padding: 12px 14px;
+  background: #fff;
+  border-radius: 14px;
+  font-size: 13px;
+  color: var(--color-text-meta);
+}
+
+.mdc-sub {
+  width: 100%;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.mdc-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: none;
+}
+
+.mdc-chips-row legend {
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+@media (pointer: coarse) {
+  .mdc-chip,
+  .mdc-seg__item,
+  .mdc-btn--primary,
+  .mdc-btn--ghost,
+  .mdc-btn--danger,
+  .mdc-add {
+    min-height: 44px;
+  }
+}

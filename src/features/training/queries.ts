@@ -57,6 +57,9 @@ export interface ClassLevel extends Reference, Promotion {
    *  active program this level is in, with ITS OWN schedule text — a level
    *  with "Jam berbeda" shows its own time, not the program's. */
   program_schedules: { program_id: string; program_name: string; text: string }[]
+  /** Design "Program (bisa lebih dari satu)" toggles — every program
+   *  (active or not) this level currently belongs to. */
+  program_ids: string[]
 }
 
 export type ProgramKind = 'regular' | 'private' | 'seasonal' | 'event'
@@ -98,7 +101,7 @@ export interface Program extends Reference {
   /** Classes that may join, in ladder order. */
   level_ids: string[]
   /** Raw slot rows; most FE code wants `schedule`/`schedule_text` instead. */
-  slots: (Slot & { id: string; is_active?: boolean })[]
+  slots: (Slot & { id: string; is_active: boolean })[]
   schedule: Schedule
   schedule_text: string
 }
@@ -194,6 +197,8 @@ export interface ClassLevelInput {
   /** Replaces head_coach_id (decision #2): ordered list, position 1 = lead coach. */
   coach_ids?: string[]
   discipline_ids?: string[]
+  /** Design "Program" toggles — joining/leaving updates this level's slots. */
+  program_ids?: string[]
   promo_attendance_pct?: number
   promo_material_pct?: number
   promo_min_months?: number

@@ -36,23 +36,26 @@ const PROGRAMS = [
     id: 'weekday', name: 'Reguler Weekday', description: 'Latihan rutin hari kerja', order_index: 0, is_active: true, used: 0,
     kind: 'regular', level_ids: ['swift', 'c1'],
     slots: [
-      { id: 's1', weekday: 0, start_time: '16:00:00', end_time: '18:00:00', venue_id: 'lucky', class_level_id: null },
-      { id: 's2', weekday: 3, start_time: '16:00:00', end_time: '18:00:00', venue_id: 'lucky', class_level_id: null },
+      { id: 's1', weekday: 0, start_time: '16:00:00', end_time: '18:00:00', venue_id: 'lucky', class_level_id: null, is_active: true },
+      { id: 's2', weekday: 3, start_time: '16:00:00', end_time: '18:00:00', venue_id: 'lucky', class_level_id: null, is_active: true },
+      // Sabotage fixture: an inactive slot (program schedule changed after
+      // sessions existed, kontrak §0) must not show up on the calendar.
+      { id: 's1b', weekday: 0, start_time: '09:00:00', end_time: '10:00:00', venue_id: 'lucky', class_level_id: null, is_active: false },
     ],
   },
   {
     id: 'weekend', name: 'Reguler Weekend', description: 'Swift sampai 12:00', order_index: 1, is_active: true, used: 0,
     kind: 'regular', level_ids: ['swift', 'c1'],
     slots: [
-      { id: 's3', weekday: 5, start_time: '10:00:00', end_time: '12:00:00', venue_id: 'lucky', class_level_id: 'swift' },
-      { id: 's4', weekday: 5, start_time: '10:00:00', end_time: '14:00:00', venue_id: 'lucky', class_level_id: 'c1' },
-      { id: 's5', weekday: 6, start_time: '10:00:00', end_time: '14:00:00', venue_id: 'lucky', class_level_id: null },
+      { id: 's3', weekday: 5, start_time: '10:00:00', end_time: '12:00:00', venue_id: 'lucky', class_level_id: 'swift', is_active: true },
+      { id: 's4', weekday: 5, start_time: '10:00:00', end_time: '14:00:00', venue_id: 'lucky', class_level_id: 'c1', is_active: true },
+      { id: 's5', weekday: 6, start_time: '10:00:00', end_time: '14:00:00', venue_id: 'lucky', class_level_id: null, is_active: true },
     ],
   },
   {
     id: 'together', name: 'Latihan bersama semua level', description: 'Setiap Rabu', order_index: 2, is_active: true, used: 0,
     kind: 'regular', level_ids: ['swift', 'c1'],
-    slots: [{ id: 's6', weekday: 2, start_time: '18:30:00', end_time: '20:30:00', venue_id: 'tsm', class_level_id: null }],
+    slots: [{ id: 's6', weekday: 2, start_time: '18:30:00', end_time: '20:30:00', venue_id: 'tsm', class_level_id: null, is_active: true }],
   },
 ]
 
@@ -103,6 +106,9 @@ for (const w of WIDTHS) {
       await expect(weekly.getByRole('button', { name: /Reguler Weekday · Semua level/ }).first()).toBeVisible()
       await expect(weekly.getByRole('button', { name: /Reguler Weekend · Swift/ })).toBeVisible()
       await expect(page.locator('.tp-week__legend-item', { hasText: 'Lucky Square Lt. 5' })).toBeVisible()
+      // Sabotage: an inactive slot (program schedule changed after sessions
+      // existed, kontrak §0 upsert-in-place) must stay hidden from the calendar.
+      await expect(weekly.getByRole('button', { name: /09:00–10:00/ })).toHaveCount(0)
       await noOverflow(page)
       await page.locator('.tp-week').scrollIntoViewIfNeeded()
       await page.screenshot({ path: shot(`tp-weekly-${w.name}`) })

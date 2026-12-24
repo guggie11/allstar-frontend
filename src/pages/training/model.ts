@@ -79,6 +79,7 @@ export function weeklySlots(
     if (!p.is_active) continue
     if (filter.programId && p.id !== filter.programId) continue
     for (const s of p.slots) {
+      if (!s.is_active) continue
       if (filter.venueId && s.venue_id !== filter.venueId) continue
       days[s.weekday]?.push({
         programId: p.id,
