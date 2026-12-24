@@ -120,3 +120,14 @@ describe('TarifPage — "Beri tahu orang tua"', () => {
     expect(scheduleBodies[0].notify_parents).toBe(false)
   })
 })
+
+describe('TarifPage — hanya baca (tanpa finance.update)', () => {
+  it('shows prices but cannot edit or schedule', async () => {
+    login(['finance.read'])
+    renderPage()
+    const input = await screen.findByRole('textbox', { name: 'Iuran Swift Reguler Weekday per bulan' })
+    expect(input).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Jadwalkan tarif baru' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Beri tahu orang tua' })).not.toBeInTheDocument()
+  })
+})
