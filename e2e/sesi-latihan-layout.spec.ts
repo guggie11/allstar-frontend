@@ -66,17 +66,23 @@ function detail(overrides: Record<string, unknown> = {}) {
 // otherwise the week-grid silently renders 7 empty columns while the hero
 // card still shows a stale "today" session found by id alone. Build dates
 // relative to actual today so the mock can't drift from that invariant.
+// B3: "today" means Asia/Jakarta (WIB), matching mondayOf/weekGrid in the
+// app itself — not whatever timezone happens to run this test.
 function isoDate(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
 }
 function mondayOf(d: Date): string {
-  const day = d.getDay()
-  const diff = day === 0 ? -6 : 1 - day
-  return isoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff))
+  const [y, m, day] = isoDate(d).split('-').map(Number)
+  const noon = new Date(Date.UTC(y, m - 1, day, 12))
+  const dow = noon.getUTCDay()
+  const diff = dow === 0 ? -6 : 1 - dow
+  const mon = new Date(Date.UTC(y, m - 1, day + diff, 12))
+  return `${mon.getUTCFullYear()}-${String(mon.getUTCMonth() + 1).padStart(2, '0')}-${String(mon.getUTCDate()).padStart(2, '0')}`
 }
 function addDays(mondayIso: string, days: number): string {
   const [y, m, d] = mondayIso.split('-').map(Number)
-  return isoDate(new Date(y, m - 1, d + days))
+  const shifted = new Date(Date.UTC(y, m - 1, d + days, 12))
+  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}-${String(shifted.getUTCDate()).padStart(2, '0')}`
 }
 const TODAY = new Date()
 const MONDAY = mondayOf(TODAY)
@@ -238,3 +244,83 @@ for (const w of WIDTHS) {
     })
   })
 }
+
+test.describe('B1 — optimistic UI (deferred mock, rollback on error)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('check-in shows HADIR before the server responds, then settles', async ({ page }) => {
+    await mockBackend(page)
+    await page.goto('/sesi-latihan?sesi=sab19')
+    let releaseResponse: (() => void) | null = null
+    await page.route('**/api/v1/sessions/sab19/athletes/at2/checkin', async (route) => {
+      await new Promise<void>((resolve) => { releaseResponse = resolve })
+      await route.fulfill({ json: { data: detail({ athletes: detail().athletes.map((a) => (a.athlete_id === 'at2' ? { ...a, status: 'hadir', checked_in_at: '2026-12-19T10:05:00', checked_in_by_name: 'Coach Dani' } : a)) }), message: 'OK' } })
+    })
+
+    const row = page.locator('.sl-row', { hasText: 'Raka Pratama' })
+    await row.getByRole('button', { name: 'Check-in manual' }).click()
+    await page.getByRole('button', { name: 'Hadir' }).click()
+
+    // Optimistic: the row already shows HADIR while the mocked request is
+    // still deliberately held open (releaseResponse not called yet).
+    await expect(row.getByText(/^HADIR/)).toBeVisible()
+
+    releaseResponse!()
+    await expect(row.getByText('CHECK-IN COACH DANI')).toBeVisible()
+  })
+
+  test('sabotage: rolls back to BELUM CHECK-IN on a 409 from the server', async ({ page }) => {
+    await mockBackend(page)
+    await page.goto('/sesi-latihan?sesi=sab19')
+    await page.route('**/api/v1/sessions/sab19/athletes/at2/checkin', async (route) => {
+      await new Promise((r) => setTimeout(r, 150)) // small delay so the optimistic paint is observable before rollback
+      await route.fulfill({ status: 409, json: { error: { code: 'SESSION_LOCKED', message: 'Sesi sudah dikunci.', details: [], request_id: 'r1' } } })
+    })
+
+    const row = page.locator('.sl-row', { hasText: 'Raka Pratama' })
+    await row.getByRole('button', { name: 'Check-in manual' }).click()
+    await page.getByRole('button', { name: 'Hadir' }).click()
+    await expect(row.getByText(/^HADIR/)).toBeVisible() // optimistic, briefly
+    await expect(row.getByText('BELUM CHECK-IN')).toBeVisible() // rolled back
+    await expect(page.getByRole('alert')).toContainText('Sesi sudah dikunci')
+  })
+})
+
+test.describe('B2 — rapid-tap safety (one in-flight request per athlete)', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('two fast clicks on Hadir send exactly one check-in request', async ({ page }) => {
+    await mockBackend(page)
+    await page.goto('/sesi-latihan?sesi=sab19')
+    let hits = 0
+    await page.route('**/api/v1/sessions/sab19/athletes/at2/checkin', async (route) => {
+      hits += 1
+      await new Promise((r) => setTimeout(r, 200)) // hold it open long enough for a second tap to land first
+      await route.fulfill({ json: { data: detail({ athletes: detail().athletes.map((a) => (a.athlete_id === 'at2' ? { ...a, status: 'hadir' } : a)) }), message: 'OK' } })
+    })
+
+    const row = page.locator('.sl-row', { hasText: 'Raka Pratama' })
+    await row.getByRole('button', { name: 'Check-in manual' }).click()
+    const hadirBtn = page.getByRole('button', { name: 'Hadir' })
+    await Promise.all([hadirBtn.click(), hadirBtn.click()]) // two fast taps, same frame-ish
+
+    await expect(row.getByText(/^HADIR/)).toBeVisible()
+    expect(hits).toBe(1)
+  })
+
+  test('the second tap is a no-op while the first is still in flight (button disabled)', async ({ page }) => {
+    await mockBackend(page)
+    await page.goto('/sesi-latihan?sesi=sab19')
+    await page.route('**/api/v1/sessions/sab19/athletes/at2/checkin', async (route) => {
+      await new Promise((r) => setTimeout(r, 200))
+      await route.fulfill({ json: { data: detail({ athletes: detail().athletes.map((a) => (a.athlete_id === 'at2' ? { ...a, status: 'hadir' } : a)) }), message: 'OK' } })
+    })
+
+    const row = page.locator('.sl-row', { hasText: 'Raka Pratama' })
+    await row.getByRole('button', { name: 'Check-in manual' }).click()
+    const hadirBtn = page.getByRole('button', { name: 'Hadir' })
+    await hadirBtn.click()
+    // The panel's own buttons disable immediately once pendingRows has the athlete.
+    await expect(hadirBtn).toBeDisabled()
+  })
+})

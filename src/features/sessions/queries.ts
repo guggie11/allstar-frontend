@@ -173,27 +173,79 @@ function useApplyDetail(sessionId: string) {
   }
 }
 
+/** Patch one athlete row in the cached detail; no-op if the detail isn't cached yet. */
+function patchAthlete(detail: SessionDetail, athleteId: string, patch: (a: SessionAthlete) => SessionAthlete): SessionDetail {
+  return { ...detail, athletes: detail.athletes.map((a) => (a.athlete_id === athleteId ? patch(a) : a)) }
+}
+
+interface OptimisticContext {
+  previous: SessionDetail | undefined
+}
+
+/**
+ * Shared optimistic-update plumbing (B1, contract): cancel the in-flight
+ * detail query first (otherwise its 20s refetchInterval could land mid-flight
+ * and clobber the optimistic write with stale data), snapshot the previous
+ * detail to roll back to on error, and let the caller supply the actual
+ * patch. `onSettled` re-applies the server's own detail on success (the
+ * source of truth replaces the optimistic guess) or invalidates on failure
+ * (the rollback already restored the snapshot, so this just re-syncs in the
+ * background in case something else changed server-side meanwhile).
+ */
+function useOptimisticMutation<TVars>(sessionId: string, patch: (detail: SessionDetail, vars: TVars) => SessionDetail) {
+  const qc = useQueryClient()
+  const detailKey = [...ROOT, 'detail', sessionId]
+  return {
+    onMutate: async (vars: TVars): Promise<OptimisticContext> => {
+      await qc.cancelQueries({ queryKey: detailKey })
+      const previous = qc.getQueryData<SessionDetail>(detailKey)
+      if (previous) qc.setQueryData(detailKey, patch(previous, vars))
+      return { previous }
+    },
+    onError: (_err: unknown, _vars: TVars, context: OptimisticContext | undefined) => {
+      if (context?.previous) qc.setQueryData(detailKey, context.previous)
+    },
+    onSettled: (data: SessionDetail | undefined, error: unknown) => {
+      if (data) qc.setQueryData(detailKey, data)
+      void qc.invalidateQueries({ queryKey: [...ROOT, 'week'] })
+      void qc.invalidateQueries({ queryKey: ['sessions', 'dashboard'] })
+      if (error) void qc.invalidateQueries({ queryKey: detailKey })
+    },
+  }
+}
+
 export function useCheckIn(sessionId: string) {
-  const apply = useApplyDetail(sessionId)
+  const optimistic = useOptimisticMutation<{ athlete_id: string; status: CheckinStatus }>(sessionId, (detail, vars) =>
+    patchAthlete(detail, vars.athlete_id, (a) => ({
+      ...a,
+      status: vars.status,
+      checked_in_at: new Date().toISOString(),
+      checked_in_by_name: a.checked_in_by_name ?? 'Anda',
+    })),
+  )
   return useMutation({
     mutationFn: async (body: { athlete_id: string; status: CheckinStatus }) =>
       (await apiClient.post<ApiSuccess<SessionDetail>>(`/sessions/${sessionId}/athletes/${body.athlete_id}/checkin`, { status: body.status }))
         .data.data,
-    onSuccess: apply,
+    ...optimistic,
   })
 }
 
 export function useUndoCheckIn(sessionId: string) {
-  const apply = useApplyDetail(sessionId)
+  const optimistic = useOptimisticMutation<string>(sessionId, (detail, athleteId) =>
+    patchAthlete(detail, athleteId, (a) => ({ ...a, status: 'belum', checked_in_at: null, checked_in_by_name: null })),
+  )
   return useMutation({
     mutationFn: async (athleteId: string) =>
       (await apiClient.post<ApiSuccess<SessionDetail>>(`/sessions/${sessionId}/athletes/${athleteId}/checkin/undo`)).data.data,
-    onSuccess: apply,
+    ...optimistic,
   })
 }
 
 export function useIzin(sessionId: string) {
-  const apply = useApplyDetail(sessionId)
+  const optimistic = useOptimisticMutation<{ athlete_id: string; reason: string }>(sessionId, (detail, vars) =>
+    patchAthlete(detail, vars.athlete_id, (a) => ({ ...a, status: 'izin', izin_reason: vars.reason || null })),
+  )
   return useMutation({
     mutationFn: async (body: { athlete_id: string; reason: string }) =>
       (
@@ -201,12 +253,19 @@ export function useIzin(sessionId: string) {
           reason: body.reason || null,
         })
       ).data.data,
-    onSuccess: apply,
+    ...optimistic,
   })
 }
 
 export function useScoreUpsert(sessionId: string) {
-  const apply = useApplyDetail(sessionId)
+  const optimistic = useOptimisticMutation<{ athlete_id: string; material_id: string; score: number }>(sessionId, (detail, vars) =>
+    patchAthlete(detail, vars.athlete_id, (a) => ({
+      ...a,
+      scores: a.scores.some((s) => s.material_id === vars.material_id)
+        ? a.scores.map((s) => (s.material_id === vars.material_id ? { ...s, score: vars.score } : s))
+        : [...a.scores, { material_id: vars.material_id, score: vars.score, prev_score: null }],
+    })),
+  )
   return useMutation({
     mutationFn: async (body: { athlete_id: string; material_id: string; score: number }) =>
       (
@@ -214,7 +273,7 @@ export function useScoreUpsert(sessionId: string) {
           scores: [{ material_id: body.material_id, score: body.score }],
         })
       ).data.data,
-    onSuccess: apply,
+    ...optimistic,
   })
 }
 

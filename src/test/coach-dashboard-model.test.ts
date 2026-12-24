@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { DashboardScheduleItem } from '@/features/sessions/queries'
 import { dateNum, dayName, fullDateMono, hm, isSameDate, mondayOf, weekGrid } from '@/pages/coach-dashboard/model'
+import { dateISOInTimeZone } from '@/shared/lib/timezone'
 
 describe('coach dashboard model', () => {
   it('dayName / dateNum', () => {
@@ -17,8 +18,8 @@ describe('coach dashboard model', () => {
     expect(isSameDate('2026-12-19', new Date(2026, 11, 19))).toBe(true)
     expect(isSameDate('2026-12-19', new Date(2026, 11, 20))).toBe(false)
   })
-  it('mondayOf matches the sesi-latihan helper', () => {
-    expect(mondayOf(new Date(2026, 11, 19))).toBe('2026-12-14')
+  it('mondayOf matches the sesi-latihan helper (B3: WIB, noon-UTC instant for determinism)', () => {
+    expect(mondayOf(new Date('2026-12-19T12:00:00Z'))).toBe('2026-12-14')
   })
 })
 
@@ -28,7 +29,7 @@ describe('weekGrid', () => {
       { session_id: 's1', date: '2026-12-16', start_time: '18:30:00', end_time: '20:30:00', class_level_name: 'Semua level', program_name: 'Latihan bersama', venue_name: 'Parkir P2', status: 'terjadwal', is_today: false },
       { session_id: 's2', date: '2026-12-19', start_time: '10:00:00', end_time: '12:00:00', class_level_name: 'Swift', program_name: 'Reguler Weekend', venue_name: 'Lucky Square', status: 'terjadwal', is_today: true },
     ]
-    const grid = weekGrid(schedule, new Date(2026, 11, 19)) // Saturday 19 Dec -> week of Mon 14 Dec
+    const grid = weekGrid(schedule, new Date('2026-12-19T12:00:00Z')) // Saturday 19 Dec -> week of Mon 14 Dec
     expect(grid).toHaveLength(7)
     expect(grid[0].date).toBe('2026-12-14')
     const wed = grid.find((d) => d.date === '2026-12-16')
@@ -44,9 +45,11 @@ describe('weekGrid', () => {
     // requesting week, with is_today flagging the matching row — so a mock
     // (or dashboard caller) must keep `now` and the schedule dates in the
     // same week, or the grid silently renders 7 empty columns while a stale
-    // "today" session still shows in the hero card by id alone.
+    // "today" session still shows in the hero card by id alone. "Today" is
+    // the club's WIB calendar day (B3), matching what the backend means by
+    // `is_today` — not the test runner's local day.
     const now = new Date() // real wall-clock "today", like the live dashboard page uses
-    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    const todayIso = dateISOInTimeZone(now)
     const schedule: DashboardScheduleItem[] = [
       { session_id: 'today', date: todayIso, start_time: '18:30:00', end_time: '20:30:00', class_level_name: 'Semua level', program_name: 'Latihan bersama', venue_name: 'Parkir P2', status: 'terjadwal', is_today: true },
     ]

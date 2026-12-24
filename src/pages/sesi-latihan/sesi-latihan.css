@@ -124,6 +124,7 @@
 .sl-switch__dot { width: 16px; height: 16px; border-radius: 50%; background: #ffffff; }
 .sl-incident-note { font-size: 11px; color: #c0402a; }
 .sl-send__text { font-size: 12px; line-height: 1.5; }
+.sl-send__details { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6; color: #b53a22; }
 .sl-send__btn { min-height: 44px; border-radius: 12px; border: 0; color: #ffffff; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 600; }
 
 @media (max-width: 720px) {

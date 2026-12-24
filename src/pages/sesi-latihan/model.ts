@@ -2,6 +2,7 @@
  * Sesi latihan (4.4): pure helpers, tested directly (no API / React).
  */
 import type { AttendanceStatus, SessionAthlete, SessionDetail, SessionStatus, SessionWeekItem } from '@/features/sessions/queries'
+import { dateISOInTimeZone } from '@/shared/lib/timezone'
 
 const DAY_SHORT = ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB']
 const MONTH_SHORT = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES']
@@ -11,16 +12,37 @@ const parse = (iso: string) => {
   return new Date(y, m - 1, d)
 }
 
-/** Monday of the week containing `d`, as "YYYY-MM-DD". */
-export function mondayOf(d: Date): string {
-  const day = d.getDay() // 0 = Sunday
-  const diff = day === 0 ? -6 : 1 - day
-  const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff)
-  return `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, '0')}-${String(mon.getDate()).padStart(2, '0')}`
+/**
+ * Monday of the week containing the WIB calendar day `iso` ("YYYY-MM-DD"),
+ * as "YYYY-MM-DD". Pure string/UTC-noon arithmetic — no further timezone
+ * conversion, since `iso` is already the correct calendar day.
+ */
+function mondayOfISODate(iso: string): string {
+  const [y, m, day] = iso.split('-').map(Number)
+  const noon = new Date(Date.UTC(y, m - 1, day, 12))
+  const dow = noon.getUTCDay() // 0 = Sunday
+  const diff = dow === 0 ? -6 : 1 - dow
+  const mon = new Date(Date.UTC(y, m - 1, day + diff, 12))
+  return `${mon.getUTCFullYear()}-${String(mon.getUTCMonth() + 1).padStart(2, '0')}-${String(mon.getUTCDate()).padStart(2, '0')}`
+}
+
+/**
+ * Monday of the week containing `d`, as "YYYY-MM-DD" — computed from the
+ * club's WIB calendar day (B3), not the browser's local timezone. A coach
+ * whose phone is set to another timezone must still see the same week as
+ * everyone else; only `dateISOInTimeZone` touches the real clock, the rest
+ * is pure date-string arithmetic in UTC-noon to dodge DST edge cases.
+ */
+export function mondayOf(d: Date = new Date()): string {
+  return mondayOfISODate(dateISOInTimeZone(d))
 }
 export function shiftWeek(mondayIso: string, weeks: number): string {
-  const d = parse(mondayIso)
-  return mondayOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() + weeks * 7))
+  const [y, m, day] = mondayIso.split('-').map(Number)
+  const shifted = new Date(Date.UTC(y, m - 1, day + weeks * 7, 12))
+  const shiftedIso = `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}-${String(shifted.getUTCDate()).padStart(2, '0')}`
+  // Already a Monday in all real call sites, but re-anchoring is free and
+  // keeps this safe even if a non-Monday string is ever passed in.
+  return mondayOfISODate(shiftedIso)
 }
 /** "SEN 14" */
 export function dayShort(iso: string): string {
@@ -129,4 +151,15 @@ export function toStrip(sessions: SessionWeekItem[]): Array<SessionWeekItem & { 
     .slice()
     .sort((a, b) => a.date.localeCompare(b.date) || a.start_time.localeCompare(b.start_time))
     .map((s) => ({ ...s, label: `${dayShort(s.date)} DES` }))
+}
+
+/**
+ * The API error's `details` list (e.g. SESSION_NOT_READY's per-athlete
+ * missing-score reasons), scoped to one error code so a generic 500 doesn't
+ * leak an unrelated details array into the UI (M4).
+ */
+export function errorDetails(error: unknown, expectedCode: string): string[] {
+  const body = (error as { response?: { data?: { error?: { code?: string; details?: unknown[] } } } })?.response?.data?.error
+  if (!body || body.code !== expectedCode || !Array.isArray(body.details)) return []
+  return body.details.map(String)
 }

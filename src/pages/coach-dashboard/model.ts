@@ -2,6 +2,7 @@
  * Dashboard coach (4.1): pure helpers, tested directly.
  */
 import type { DashboardScheduleItem } from '@/features/sessions/queries'
+import { mondayOf } from '@/pages/sesi-latihan/model'
 
 const DAY_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 const MONTH_SHORT = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES']
@@ -25,13 +26,10 @@ export function fullDateMono(iso: string): string {
 export function isSameDate(a: string, b: Date): boolean {
   return a.slice(0, 10) === `${b.getFullYear()}-${String(b.getMonth() + 1).padStart(2, '0')}-${String(b.getDate()).padStart(2, '0')}`
 }
-/** Monday of the week containing `d`, "YYYY-MM-DD". */
-export function mondayOf(d: Date): string {
-  const day = d.getDay()
-  const diff = day === 0 ? -6 : 1 - day
-  const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diff)
-  return `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, '0')}-${String(mon.getDate()).padStart(2, '0')}`
-}
+// Re-exported so callers only need one import; the actual WIB-aware
+// implementation lives in sesi-latihan/model.ts (B3: one shared helper,
+// not a second copy of the week-boundary math).
+export { mondayOf }
 
 export interface WeekDay {
   date: string

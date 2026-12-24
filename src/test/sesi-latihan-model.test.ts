@@ -1,8 +1,9 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import type { SessionAthlete, SessionDetail, SessionWeekItem } from '@/features/sessions/queries'
 import {
   dateDes,
   dayShort,
+  errorDetails,
   gradingProgress,
   hm,
   isEditable,
@@ -63,14 +64,51 @@ function detail(overrides: Partial<SessionDetail> = {}): SessionDetail {
 }
 
 describe('mondayOf / shiftWeek', () => {
-  it('finds the Monday of the week containing a date', () => {
-    expect(mondayOf(new Date(2026, 11, 19))).toBe('2026-12-14') // Sat 19 Dec -> Mon 14 Dec
-    expect(mondayOf(new Date(2026, 11, 14))).toBe('2026-12-14') // Monday itself
-    expect(mondayOf(new Date(2026, 11, 20))).toBe('2026-12-14') // Sunday -> previous Monday
+  it('finds the Monday of the week containing a date (noon UTC instants, TZ-independent)', () => {
+    expect(mondayOf(new Date('2026-12-19T12:00:00Z'))).toBe('2026-12-14') // Sat 19 Dec -> Mon 14 Dec
+    expect(mondayOf(new Date('2026-12-14T12:00:00Z'))).toBe('2026-12-14') // Monday itself
+    expect(mondayOf(new Date('2026-12-20T12:00:00Z'))).toBe('2026-12-14') // Sunday -> previous Monday
   })
   it('shifts by whole weeks', () => {
     expect(shiftWeek('2026-12-14', 1)).toBe('2026-12-21')
     expect(shiftWeek('2026-12-14', -1)).toBe('2026-12-07')
+  })
+})
+
+describe('mondayOf — sabotage (B3): club timezone (WIB), not the browser/system timezone', () => {
+  const RealDate = Date
+  function withSystemTime(iso: string, run: () => void) {
+    vi.useFakeTimers()
+    vi.setSystemTime(new RealDate(iso))
+    try {
+      run()
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+
+  it('Sunday 17:30 UTC — already Monday 00:30 WIB — resolves to the WIB Monday under TZ=UTC', () => {
+    vi.stubEnv('TZ', 'UTC')
+    withSystemTime('2026-12-27T17:30:00Z', () => {
+      expect(mondayOf(new Date())).toBe('2026-12-28')
+    })
+    vi.unstubAllEnvs()
+  })
+
+  it('same instant resolves to the same WIB Monday under TZ=America/New_York', () => {
+    vi.stubEnv('TZ', 'America/New_York')
+    withSystemTime('2026-12-27T17:30:00Z', () => {
+      expect(mondayOf(new Date())).toBe('2026-12-28')
+    })
+    vi.unstubAllEnvs()
+  })
+
+  it('does not depend on the default parameter alone: an explicit instant behaves the same under either TZ', () => {
+    vi.stubEnv('TZ', 'UTC')
+    expect(mondayOf(new Date('2026-12-27T17:30:00Z'))).toBe('2026-12-28')
+    vi.stubEnv('TZ', 'America/New_York')
+    expect(mondayOf(new Date('2026-12-27T17:30:00Z'))).toBe('2026-12-28')
+    vi.unstubAllEnvs()
   })
 })
 
@@ -167,5 +205,27 @@ describe('toStrip', () => {
     const strip = toStrip(list)
     expect(strip.map((s) => s.id)).toEqual(['a', 'b'])
     expect(strip[0].label).toBe('SEN 14 DES')
+  })
+})
+
+describe('errorDetails — M4: SESSION_NOT_READY details surfaced in the send card', () => {
+  function axiosLikeError(code: string, details: unknown) {
+    return { response: { data: { error: { code, message: 'x', details } } } }
+  }
+  it('returns the details list for a matching error code', () => {
+    const e = axiosLikeError('SESSION_NOT_READY', ['Anda belum absen masuk.', 'Penilaian belum lengkap untuk: Kirana Dewi.'])
+    expect(errorDetails(e, 'SESSION_NOT_READY')).toEqual(['Anda belum absen masuk.', 'Penilaian belum lengkap untuk: Kirana Dewi.'])
+  })
+  it('is empty for a different error code (does not leak unrelated details)', () => {
+    const e = axiosLikeError('VALIDATION_ERROR', ['something else'])
+    expect(errorDetails(e, 'SESSION_NOT_READY')).toEqual([])
+  })
+  it('is empty when details is missing or not an array', () => {
+    expect(errorDetails(axiosLikeError('SESSION_NOT_READY', undefined), 'SESSION_NOT_READY')).toEqual([])
+    expect(errorDetails(axiosLikeError('SESSION_NOT_READY', 'not-an-array'), 'SESSION_NOT_READY')).toEqual([])
+  })
+  it('is empty for a non-axios error (network failure, plain Error, ...)', () => {
+    expect(errorDetails(new Error('network down'), 'SESSION_NOT_READY')).toEqual([])
+    expect(errorDetails(undefined, 'SESSION_NOT_READY')).toEqual([])
   })
 })

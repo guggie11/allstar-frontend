@@ -19,6 +19,7 @@ import {
   ATTENDANCE_PILL,
   STATUS_PILL,
   dateDes,
+  errorDetails,
   gradingProgress,
   hm,
   initials,
@@ -36,6 +37,9 @@ import './sesi-latihan.css'
 type Step = 'absen' | 'nilai'
 type Panel = { mode: 'manual' | 'cancel' | 'izin'; athleteId: string; name: string } | null
 
+/** Key for the per-athlete(+material) rapid-tap guard (B2). */
+const scoreKey = (athleteId: string, materialId: string) => `${athleteId}:${materialId}`
+
 export function SesiLatihanPage() {
   const [params, setParams] = useSearchParams()
   const [week, setWeek] = useState(() => mondayOf(new Date()))
@@ -45,8 +49,16 @@ export function SesiLatihanPage() {
   const [izinReason, setIzinReason] = useState('')
   const [flash, setFlash] = useState('')
   const [error, setError] = useState('')
+  const [sendDetails, setSendDetails] = useState<string[]>([])
   const [cancelReason, setCancelReason] = useState('')
   const [showCancelDialog, setShowCancelDialog] = useState(false)
+  // Rapid-tap safety (B2): an athlete_id (or athlete_id:material_id for
+  // scores) stays in these sets for exactly as long as its own mutation is
+  // in flight. Checked *and* set synchronously before the async call starts,
+  // so a second tap in the same frame (before React re-renders the disabled
+  // button) is still a no-op — not just visually, but functionally.
+  const [pendingRows, setPendingRows] = useState<Set<string>>(new Set())
+  const [pendingScores, setPendingScores] = useState<Set<string>>(new Set())
 
   const selId = params.get('sesi')
   const weekQuery = useWeekSessions(week, true)
@@ -81,51 +93,79 @@ export function SesiLatihanPage() {
     setParams((p) => { p.set('sesi', id); return p }, { replace: true })
     setFlash('')
     setError('')
+    setSendDetails([])
     setPanel(null)
   }
 
-  async function doCheckIn(athleteId: string, status: 'hadir' | 'telat') {
-    try {
-      await checkIn.mutateAsync({ athlete_id: athleteId, status })
-      setPanel(null)
-      setFlash('Check-in dicatat.')
-    } catch (e) {
-      setError(apiMessage(e, 'Check-in gagal disimpan.'))
-    }
+  function withRowGuard(athleteId: string, run: () => Promise<void>) {
+    if (pendingRows.has(athleteId)) return // B2: a request for this athlete is already in flight — ignore the extra tap.
+    setPendingRows((s) => new Set(s).add(athleteId))
+    void run().finally(() => setPendingRows((s) => { const n = new Set(s); n.delete(athleteId); return n }))
   }
-  async function doUndo(athleteId: string) {
-    try {
-      await undoCheckIn.mutateAsync(athleteId)
-      setPanel(null)
-      setFlash('Check-in dibatalkan.')
-    } catch (e) {
-      setError(apiMessage(e, 'Gagal membatalkan check-in.'))
-    }
+  function withScoreGuard(athleteId: string, materialId: string, run: () => Promise<void>) {
+    const key = scoreKey(athleteId, materialId)
+    if (pendingScores.has(key)) return // B2: same athlete+material already saving — ignore.
+    setPendingScores((s) => new Set(s).add(key))
+    void run().finally(() => setPendingScores((s) => { const n = new Set(s); n.delete(key); return n }))
   }
-  async function doIzin(athleteId: string) {
-    try {
-      await izin.mutateAsync({ athlete_id: athleteId, reason: izinReason })
-      setPanel(null)
-      setIzinReason('')
-      setFlash('Izin dicatat.')
-    } catch (e) {
-      setError(apiMessage(e, 'Izin gagal disimpan.'))
-    }
+
+  function doCheckIn(athleteId: string, status: 'hadir' | 'telat') {
+    withRowGuard(athleteId, async () => {
+      try {
+        await checkIn.mutateAsync({ athlete_id: athleteId, status })
+        setPanel(null)
+        setFlash('Check-in dicatat.')
+      } catch (e) {
+        setError(apiMessage(e, 'Check-in gagal disimpan.'))
+      }
+    })
   }
-  async function doScore(athleteId: string, materialId: string, score: number) {
-    try {
-      await scoreUpsert.mutateAsync({ athlete_id: athleteId, material_id: materialId, score })
-    } catch (e) {
-      setError(apiMessage(e, 'Nilai gagal disimpan.'))
-    }
+  function doUndo(athleteId: string) {
+    withRowGuard(athleteId, async () => {
+      try {
+        await undoCheckIn.mutateAsync(athleteId)
+        setPanel(null)
+        setFlash('Check-in dibatalkan.')
+      } catch (e) {
+        setError(apiMessage(e, 'Gagal membatalkan check-in.'))
+      }
+    })
+  }
+  function doIzin(athleteId: string) {
+    withRowGuard(athleteId, async () => {
+      try {
+        await izin.mutateAsync({ athlete_id: athleteId, reason: izinReason })
+        setPanel(null)
+        setIzinReason('')
+        setFlash('Izin dicatat.')
+      } catch (e) {
+        setError(apiMessage(e, 'Izin gagal disimpan.'))
+      }
+    })
+  }
+  function doScore(athleteId: string, materialId: string, score: number) {
+    withScoreGuard(athleteId, materialId, async () => {
+      try {
+        await scoreUpsert.mutateAsync({ athlete_id: athleteId, material_id: materialId, score })
+      } catch (e) {
+        setError(apiMessage(e, 'Nilai gagal disimpan.'))
+      }
+    })
   }
   async function doSend() {
     if (!readiness?.ready || !editable) return
     try {
       await sendReport.mutateAsync()
       setFlash('Laporan sesi terkirim.')
+      setSendDetails([])
     } catch (e) {
+      // M4: SESSION_NOT_READY carries a fresh, specific reason list (e.g. a
+      // concurrent edit changed what's missing since this page last loaded)
+      // — show that instead of just the summary message, and refetch so the
+      // can_send/missing state on screen matches the server's right now.
       setError(apiMessage(e, 'Laporan gagal dikirim.'))
+      setSendDetails(errorDetails(e, 'SESSION_NOT_READY'))
+      void detailQuery.refetch()
     }
   }
   async function doCancel() {
@@ -300,7 +340,7 @@ export function SesiLatihanPage() {
             )}
 
             {panel && (
-              <div role="group" aria-label="Aksi check-in" className="sl-panel">
+              <div role="group" aria-label="Aksi check-in" className="sl-panel" aria-busy={pendingRows.has(panel.athleteId) || undefined}>
                 <div className="sl-panel__head">
                   <span className="sl-panel__title">
                     {panel.mode === 'manual' ? `Check-in manual · ${panel.name}` : panel.mode === 'izin' ? `Izin · ${panel.name}` : `Batalkan check-in ${panel.name}?`}
@@ -316,15 +356,15 @@ export function SesiLatihanPage() {
                   <button type="button" className="sl-btn" onClick={() => { setPanel(null); setIzinReason('') }}>Batal</button>
                   {panel.mode === 'manual' && (
                     <>
-                      <button type="button" className="sl-btn" onClick={() => void doCheckIn(panel.athleteId, 'hadir')}>Hadir</button>
-                      <button type="button" className="sl-btn sl-btn--dark" onClick={() => void doCheckIn(panel.athleteId, 'telat')}>Telat</button>
+                      <button type="button" className="sl-btn" disabled={pendingRows.has(panel.athleteId)} onClick={() => doCheckIn(panel.athleteId, 'hadir')}>Hadir</button>
+                      <button type="button" className="sl-btn sl-btn--dark" disabled={pendingRows.has(panel.athleteId)} onClick={() => doCheckIn(panel.athleteId, 'telat')}>Telat</button>
                     </>
                   )}
                   {panel.mode === 'izin' && (
-                    <button type="button" className="sl-btn sl-btn--dark" onClick={() => void doIzin(panel.athleteId)}>Simpan izin</button>
+                    <button type="button" className="sl-btn sl-btn--dark" disabled={pendingRows.has(panel.athleteId)} onClick={() => doIzin(panel.athleteId)}>Simpan izin</button>
                   )}
                   {panel.mode === 'cancel' && (
-                    <button type="button" className="sl-btn sl-btn--danger" onClick={() => void doUndo(panel.athleteId)}>Batalkan check-in</button>
+                    <button type="button" className="sl-btn sl-btn--danger" disabled={pendingRows.has(panel.athleteId)} onClick={() => doUndo(panel.athleteId)}>Batalkan check-in</button>
                   )}
                 </div>
               </div>
@@ -342,10 +382,12 @@ export function SesiLatihanPage() {
                   editable={editable}
                   future={!!future}
                   matSel={matSel}
+                  rowPending={pendingRows.has(a.athlete_id)}
+                  scorePending={!!matSel && pendingScores.has(scoreKey(a.athlete_id, matSel.material_id))}
                   onCheckIn={() => setPanel({ mode: 'manual', athleteId: a.athlete_id, name: a.name })}
                   onIzin={() => setPanel({ mode: 'izin', athleteId: a.athlete_id, name: a.name })}
                   onCancel={() => setPanel({ mode: 'cancel', athleteId: a.athlete_id, name: a.name })}
-                  onScore={(score) => matSel && void doScore(a.athlete_id, matSel.material_id, score)}
+                  onScore={(score) => matSel && doScore(a.athlete_id, matSel.material_id, score)}
                 />
               ))}
               {!detail.athletes.length && <div className="sl-roster__empty">Belum ada atlet terdaftar.</div>}
@@ -435,6 +477,11 @@ export function SesiLatihanPage() {
                 </>
               )}
               {readiness && <div className="sl-send__text" style={{ color: readiness.ready || detail.status === 'terkirim' ? '#1f7d52' : '#6c6e70' }}>{readiness.text}</div>}
+              {sendDetails.length > 0 && (
+                <ul role="alert" className="sl-send__details">
+                  {sendDetails.map((d, i) => <li key={i}>{d}</li>)}
+                </ul>
+              )}
               {editable && (
                 <button
                   type="button"
@@ -523,13 +570,15 @@ function CoachMasukCard({ detail, onMasuk, onPulang }: { detail: NonNullable<Ret
 }
 
 function RosterRowView({
-  row, step, editable, future, matSel, onCheckIn, onIzin, onCancel, onScore,
+  row, step, editable, future, matSel, rowPending, scorePending, onCheckIn, onIzin, onCancel, onScore,
 }: {
   row: SessionAthlete
   step: Step
   editable: boolean
   future: boolean
   matSel: { material_id: string } | null
+  rowPending: boolean
+  scorePending: boolean
   onCheckIn: () => void
   onIzin: () => void
   onCancel: () => void
@@ -549,30 +598,36 @@ function RosterRowView({
         </div>
       </div>
       {step === 'absen' ? (
-        <div className="sl-row__att">
+        <div className="sl-row__att" aria-busy={rowPending || undefined}>
           <span className="sl-mono sl-pill" style={{ background: pill.bg, color: pill.fg }}>
             {pill.label}{row.checked_in_at ? ` ${hm(row.checked_in_at.slice(11))}` : ''}
           </span>
           {editable && !present && row.status === 'belum' && (
             <div className="sl-row__actions">
-              <button type="button" className="sl-actbtn" onClick={onCheckIn}>Check-in manual</button>
-              <button type="button" className="sl-actbtn" onClick={onIzin}>Izin</button>
+              <button type="button" className="sl-actbtn" disabled={rowPending} aria-busy={rowPending || undefined} onClick={onCheckIn}>Check-in manual</button>
+              <button type="button" className="sl-actbtn" disabled={rowPending} aria-busy={rowPending || undefined} onClick={onIzin}>Izin</button>
             </div>
           )}
           {editable && present && (
-            <button type="button" className="sl-actbtn sl-actbtn--danger" onClick={onCancel}>Batalkan</button>
+            <button type="button" className="sl-actbtn sl-actbtn--danger" disabled={rowPending} aria-busy={rowPending || undefined} onClick={onCancel}>Batalkan</button>
           )}
         </div>
       ) : (
         <div className="sl-row__rate">
           {present && matSel ? (
             <>
-              <div role="radiogroup" aria-label={`Nilai ${row.name}`} className="sl-scores">
+              {/*
+                M5: radiogroup + aria-checked (not aria-pressed toggle buttons)
+                is the deliberate pattern here — exactly one score (1-5) can
+                be selected per athlete+material, which is what a radio group
+                models; screen readers announce it as "1 of 5" style choices.
+              */}
+              <div role="radiogroup" aria-label={`Nilai ${row.name}`} aria-busy={scorePending || undefined} className="sl-scores">
                 {[1, 2, 3, 4, 5].map((n) => {
                   const on = scoreEntry?.score === n
                   const bg = !on ? '#ffffff' : n <= 2 ? '#c0402a' : n === 3 ? '#1b1c1e' : '#1f7d52'
                   return (
-                    <button key={n} type="button" role="radio" aria-checked={on} aria-label={`Nilai ${n}`} disabled={!editable}
+                    <button key={n} type="button" role="radio" aria-checked={on} aria-label={`Nilai ${n}`} disabled={!editable || scorePending}
                       className="sl-score" style={{ background: bg, color: on ? '#ffffff' : '#4a4c4e', borderColor: on ? 'transparent' : '#dcdddd' }}
                       onClick={() => onScore(n)}>
                       {n}
