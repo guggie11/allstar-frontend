@@ -121,6 +121,21 @@ export const router = createBrowserRouter([
       }
     },
   },
+  // Pembayaran (orang tua), kontrak pembayaran.md, desain Pembayaran.dc.html.
+  // Sama kerangka (sidebar atlet) dengan /profil-anak dkk.
+  {
+    path: '/pembayaran',
+    lazy: async () => {
+      const { PembayaranPage } = await import('../pages/pembayaran')
+      return {
+        Component: () => (
+          <ProtectedRoute>
+            <PembayaranPage />
+          </ProtectedRoute>
+        ),
+      }
+    },
+  },
   {
     path: '/forgot-password',
     lazy: async () => {

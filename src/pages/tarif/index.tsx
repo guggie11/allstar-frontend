@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { usePermission } from '@/features/auth/usePermission'
 import { classLevels, programs as programApi, tiers as tierApi } from '@/features/training/queries'
-import { EMPTY_FEES, useCancelTariff, useScheduleTariff, useTariffs } from '@/features/finance/queries'
+import { EMPTY_FEES, useBankAccount, useCancelTariff, useScheduleTariff, useTariffs, useUpdateBankAccount } from '@/features/finance/queries'
 import { apiMessage } from '@/pages/curriculum/model'
 import {
   type Draft,
@@ -26,6 +26,15 @@ export function TarifPage() {
   const { data: progs = [] } = programApi.useList()
   const schedule = useScheduleTariff()
   const cancel = useCancelTariff()
+  const { data: bankAccount } = useBankAccount()
+  const updateBank = useUpdateBankAccount()
+  const [bankDraft, setBankDraft] = useState({ bank_name: '', account_number: '', account_holder: '' })
+  const [bankEditing, setBankEditing] = useState(false)
+  const [bankError, setBankError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (bankAccount && !bankEditing) setBankDraft(bankAccount)
+  }, [bankAccount, bankEditing])
 
   const ladder = useMemo(() => [...levels].sort((a, b) => a.order_index - b.order_index), [levels])
   const activeLevels = ladder.filter((l) => l.is_active)
@@ -97,6 +106,19 @@ export function TarifPage() {
     void run(async () => {
       await cancel.mutateAsync(id)
       setFlash(`Jadwal tarif ${date} dibatalkan. Tarif sekarang tetap berlaku.`)
+    })
+  }
+
+  const doSaveBank = () => {
+    setBankError(null)
+    if (!bankDraft.bank_name.trim() || !bankDraft.account_number.trim() || !bankDraft.account_holder.trim()) {
+      setBankError('Semua kolom rekening wajib diisi.')
+      return
+    }
+    void run(async () => {
+      await updateBank.mutateAsync(bankDraft)
+      setBankEditing(false)
+      setFlash('Rekening pembayaran disimpan.')
     })
   }
 
@@ -300,6 +322,53 @@ export function TarifPage() {
                 <span className="tf-fee__note">{f.note}</span>
               </div>
             ))}
+          </section>
+
+          <section className="tf-card">
+            <h2>Rekening pembayaran</h2>
+            <p className="tf-muted">Ditampilkan ke orang tua di halaman Pembayaran sebagai tujuan transfer iuran.</p>
+            {bankError && <p role="alert" style={{ margin: 0, fontSize: 12, color: '#c0402a' }}>{bankError}</p>}
+            {bankEditing ? (
+              <>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+                  Nama bank
+                  <input className="tf-bank-fld" value={bankDraft.bank_name} onChange={(e) => setBankDraft((d) => ({ ...d, bank_name: e.target.value }))} />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+                  Nomor rekening
+                  <input className="tf-bank-fld" value={bankDraft.account_number} onChange={(e) => setBankDraft((d) => ({ ...d, account_number: e.target.value }))} />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+                  Nama pemilik rekening
+                  <input className="tf-bank-fld" value={bankDraft.account_holder} onChange={(e) => setBankDraft((d) => ({ ...d, account_holder: e.target.value }))} />
+                </label>
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                  <button type="button" className="tf-btn" onClick={() => { setBankEditing(false); setBankError(null); if (bankAccount) setBankDraft(bankAccount) }}>Batal</button>
+                  <button type="button" className="tf-btn tf-btn--red" disabled={updateBank.isPending} onClick={doSaveBank}>Simpan</button>
+                </div>
+              </>
+            ) : bankAccount ? (
+              <>
+                <div className="tf-bank-box">
+                  <span style={{ fontSize: 14, fontWeight: 600 }}>{bankAccount.bank_name} · {bankAccount.account_number}</span>
+                  <span className="tf-muted">a.n. {bankAccount.account_holder}</span>
+                </div>
+                {canUpdate && (
+                  <button type="button" className="tf-btn tf-btn--sm" style={{ alignSelf: 'flex-start' }} onClick={() => setBankEditing(true)}>
+                    Ubah rekening
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="tf-muted">Belum diatur. Orang tua belum bisa mengirim bukti transfer sampai rekening ini diisi.</p>
+                {canUpdate && (
+                  <button type="button" className="tf-btn tf-btn--red" style={{ alignSelf: 'flex-start' }} onClick={() => setBankEditing(true)}>
+                    Atur rekening
+                  </button>
+                )}
+              </>
+            )}
           </section>
 
           <section className="tf-card">

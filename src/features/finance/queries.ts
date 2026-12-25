@@ -150,6 +150,10 @@ export interface InvoiceRow {
    *  "Jatuh tempo {tgl}". */
   note: string
   last_reminded_at: string | null
+  /** Ada submission bukti transfer `menunggu` untuk tagihan ini — kontrak
+   *  pembayaran.md: admin tidak boleh ubah status manual sampai submission
+   *  itu direview (409 "review the proof first"). Null bila tidak ada. */
+  pending_submission_id: string | null
 }
 
 /** Satu baris "Tunggakan" (schemas.finance.ArrearsRowOut). `months` sudah
@@ -193,6 +197,8 @@ export interface InvoiceSummary {
   due_date: string
   arrears: InvoiceArrearRow[]
   monthly_rates: InvoiceMonthlyRate[]
+  /** Jumlah tagihan dengan submission `menunggu` bulan ini. */
+  pending_count: number
 }
 
 /** schemas.finance.InvoiceListOut — months/status_counts hidup di level atas
@@ -342,5 +348,289 @@ export function useIssueInvoices() {
     mutationFn: async (month: string) =>
       (await apiClient.post<ApiSuccess<IssueInvoicesResult>>('/finance/invoices/issue', { month })).data.data,
     onSuccess: invalidate,
+  })
+}
+
+/**
+ * Keuangan Tahap 3 — Pembayaran orang tua (kontrak pembayaran.md, design
+ * Pembayaran.dc.html / IuranManagement.dc.html dropzone "BUKTI TRANSFER").
+ * Shapes verified field-by-field against pb-backend commit a3d43b5
+ * (schemas/finance.py: ParentPaymentsPageOut, PaymentQueueOut,
+ * PaymentDetailOut; api/v1/family/router.py + api/v1/finance/router.py).
+ */
+export type PaymentSubmissionStatus = 'menunggu' | 'diterima' | 'ditolak'
+
+export interface BankAccount {
+  bank_name: string
+  account_number: string
+  account_holder: string
+}
+
+/** schemas.finance.PaymentKidOut. */
+export interface PaymentKid {
+  athlete_id: string
+  name: string
+  initials: string
+  color: string
+  class_text: string | null
+  fee_month: number | null
+  status: 'lunas' | 'menunggu' | 'terlambat' | 'belum' | 'dispensasi' | 'none'
+}
+
+/** schemas.finance.PaymentSummaryOut. */
+export interface PaymentSummary {
+  total_unpaid: number
+  late_text: string
+  pending_count: number
+  pending_amount: number
+  next_due: string | null
+}
+
+/** schemas.finance.ActiveBillOut — `status` itself encodes locked (`menunggu`)
+ *  vs overdue (`terlambat`), no separate booleans. */
+export interface ActiveBill {
+  invoice_id: string
+  athlete_id: string
+  athlete_name: string
+  athlete_initials: string
+  color: string
+  title: string
+  program_level_text: string
+  due_date: string
+  amount: number
+  status: 'belum' | 'menunggu' | 'terlambat'
+  reject_reason: string | null
+}
+
+/** schemas.finance.PaymentHistoryItemOut — `kids_text` is a ready-to-display
+ *  joined string (backend builds it); `kid_ids` is the real filter key for
+ *  "show only this kid's history" (owner follow-up: drop the substring hack). */
+export interface PaymentHistoryItem {
+  submission_id: string
+  date: string
+  title: string
+  kids_text: string
+  kid_ids: string[]
+  amount: number
+  status: PaymentSubmissionStatus
+  reject_reason: string | null
+  receipt_available: boolean
+}
+
+export interface RulePrice {
+  program_name: string
+  class_level_name: string
+  amount: number
+}
+
+/** schemas.finance.PaymentRulesOut. */
+export interface PaymentRules {
+  due_day: number
+  prices: RulePrice[]
+  no_late_fee: boolean
+  no_sibling_discount: boolean
+}
+
+/** schemas.finance.ParentPaymentsPageOut (`GET /family/payments`). */
+export interface ParentPaymentsPage {
+  kids: PaymentKid[]
+  summary: PaymentSummary
+  active_bills: ActiveBill[]
+  history: PaymentHistoryItem[]
+  rules: PaymentRules
+  bank_account: BankAccount | null
+  sender_name_default: string
+}
+
+const FAMILY_PAYMENTS_KEY = ['family', 'payments']
+
+export function useFamilyPayments() {
+  return useQuery({
+    queryKey: FAMILY_PAYMENTS_KEY,
+    queryFn: async () => (await apiClient.get<ApiSuccess<ParentPaymentsPage>>('/family/payments')).data.data,
+  })
+}
+
+export interface SubmitPaymentInput {
+  invoiceIds: string[]
+  senderName: string
+  transferDate: string
+  file: File
+}
+
+/** schemas.finance.SubmitPaymentOut. */
+export interface SubmitPaymentResult {
+  id: string
+  status: PaymentSubmissionStatus
+  reference: string
+  total_amount: number
+}
+
+export function useSubmitPayment() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ invoiceIds, senderName, transferDate, file }: SubmitPaymentInput) => {
+      const form = new FormData()
+      // FastAPI `invoice_ids: list[uuid.UUID] = Form(...)` wants repeated
+      // plain `invoice_ids` fields, not the `invoice_ids[]` bracket convention.
+      invoiceIds.forEach((id) => form.append('invoice_ids', id))
+      form.append('sender_name', senderName)
+      form.append('transfer_date', transferDate)
+      form.append('file', file)
+      const res = await apiClient.post<ApiSuccess<SubmitPaymentResult>>('/family/payments', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      return res.data.data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: FAMILY_PAYMENTS_KEY }),
+  })
+}
+
+export function useRequestDispensation() {
+  return useMutation({
+    mutationFn: async (body: { athlete_id?: string; note?: string }) => {
+      await apiClient.post('/family/payments/dispensation-request', body)
+    },
+  })
+}
+
+export function familyReceiptUrl(submissionId: string): string {
+  return `/family/payments/${submissionId}/receipt.pdf`
+}
+
+// --- Admin: verifikasi bukti transfer + kuitansi -------------------------
+
+/** schemas.finance.PaymentQueueLineOut. */
+export interface PaymentQueueLine {
+  invoice_id: string
+  athlete_name: string
+  period_month: string
+  amount: number
+}
+
+/** schemas.finance.PaymentQueueItemOut. */
+export interface PaymentQueueItem {
+  id: string
+  family_root_user_id: string
+  sender_name: string
+  transfer_date: string
+  total_amount: number
+  reference: string
+  status: PaymentSubmissionStatus
+  created_at: string
+  lines: PaymentQueueLine[]
+}
+
+/** schemas.finance.PaymentQueueOut (`GET /finance/payments`). */
+export interface PaymentQueueResponse {
+  rows: PaymentQueueItem[]
+  pending_count: number
+}
+
+/** schemas.finance.PaymentDetailOut (PaymentQueueItemOut + review fields). */
+export interface PaymentDetail extends PaymentQueueItem {
+  reject_reason: string | null
+  reviewed_at: string | null
+  receipt_no: string | null
+  proof_content_type: string
+}
+
+const ADMIN_PAYMENTS_KEY = ['finance', 'payments']
+
+export function usePaymentsQueue(status?: PaymentSubmissionStatus) {
+  return useQuery({
+    queryKey: [...ADMIN_PAYMENTS_KEY, 'queue', status ?? 'all'],
+    queryFn: async () =>
+      (await apiClient.get<ApiSuccess<PaymentQueueResponse>>('/finance/payments', { params: { status } })).data.data,
+  })
+}
+
+export function usePaymentDetail(id: string | null) {
+  return useQuery({
+    queryKey: [...ADMIN_PAYMENTS_KEY, 'detail', id],
+    enabled: Boolean(id),
+    queryFn: async () => (await apiClient.get<ApiSuccess<PaymentDetail>>(`/finance/payments/${id}`)).data.data,
+  })
+}
+
+export function paymentProofUrl(id: string): string {
+  return `/finance/payments/${id}/proof`
+}
+
+export function paymentReceiptUrl(id: string): string {
+  return `/finance/payments/${id}/receipt.pdf`
+}
+
+function useInvalidatePayments() {
+  const qc = useQueryClient()
+  return () => {
+    void qc.invalidateQueries({ queryKey: ADMIN_PAYMENTS_KEY })
+    void qc.invalidateQueries({ queryKey: INVOICES_KEY })
+  }
+}
+
+export function useAcceptPayment() {
+  const invalidate = useInvalidatePayments()
+  return useMutation({
+    mutationFn: async (id: string) =>
+      (await apiClient.post<ApiSuccess<PaymentDetail>>(`/finance/payments/${id}/accept`)).data.data,
+    onSuccess: invalidate,
+  })
+}
+
+export function useRejectPayment() {
+  const invalidate = useInvalidatePayments()
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) =>
+      (await apiClient.post<ApiSuccess<PaymentDetail>>(`/finance/payments/${id}/reject`, { reason })).data.data,
+    onSuccess: invalidate,
+  })
+}
+
+export interface AttachProofInput {
+  invoiceId: string
+  senderName: string
+  transferDate: string
+  file: File
+}
+
+/** Admin menempel bukti (mis. dikirim via WhatsApp) untuk satu tagihan — dropzone "BUKTI TRANSFER {BLN}" di panel detail. */
+export function useAttachInvoiceProof() {
+  const invalidate = useInvalidatePayments()
+  return useMutation({
+    mutationFn: async ({ invoiceId, senderName, transferDate, file }: AttachProofInput) => {
+      const form = new FormData()
+      form.append('sender_name', senderName)
+      form.append('transfer_date', transferDate)
+      form.append('file', file)
+      const res = await apiClient.post<ApiSuccess<PaymentDetail>>(`/finance/invoices/${invoiceId}/proof`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      return res.data.data
+    },
+    onSuccess: invalidate,
+  })
+}
+
+// --- Rekening pembayaran (bank account), diedit di halaman Tarif ---------
+
+const BANK_ACCOUNT_KEY = ['finance', 'bank-account']
+
+export function useBankAccount() {
+  return useQuery({
+    queryKey: BANK_ACCOUNT_KEY,
+    queryFn: async () => (await apiClient.get<ApiSuccess<BankAccount | null>>('/finance/bank-account')).data.data,
+  })
+}
+
+export function useUpdateBankAccount() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: BankAccount) =>
+      (await apiClient.put<ApiSuccess<BankAccount>>('/finance/bank-account', body)).data.data,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: BANK_ACCOUNT_KEY })
+      void qc.invalidateQueries({ queryKey: FAMILY_PAYMENTS_KEY })
+    },
   })
 }

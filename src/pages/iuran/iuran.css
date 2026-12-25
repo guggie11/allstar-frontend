@@ -457,6 +457,10 @@
   gap: 12px;
   max-width: 360px;
   width: 100%;
+  /* Tall content (proof preview + lines + reason) must scroll inside the
+     dialog on short viewports instead of falling off-screen. */
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
 }
 .iu-dialog input {
   min-height: 44px;
@@ -481,6 +485,49 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 12px;
+}
+
+/* ── Bukti menunggu verifikasi (Tahap 3) ── */
+.iu-queue {
+  background: #fff3df;
+  border: 1px solid #f0e2bd;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.iu-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.iu-queue-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: #ffffff;
+  border: 1px solid #f0e2bd;
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  min-height: 44px;
+}
+.iu-dropzone {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  background: #f4f4f4;
+  border: 1.5px dashed #dcdddd;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: #6c6e70;
+  cursor: pointer;
+  font-family: inherit;
 }
 
 @container (max-width: 1240px) {

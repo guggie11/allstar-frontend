@@ -1,0 +1,78 @@
+/**
+ * Pembayaran (orang tua) — kelas khusus halaman (prefix `pb-`), dipakai
+ * bersama shell `.pf` dari profil-anak.css (sidebar, kartu, tombol, field).
+ */
+
+.pb-chipgroup { display: flex; gap: 4px; padding: 4px; background: #ffffff; border: 1px solid #e2e3e3; border-radius: 16px; flex-wrap: wrap; }
+.pb-chip {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 12px; border: 0;
+  background: transparent; color: #1b1c1e; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600;
+}
+.pb-chip[aria-pressed='true'] { background: #1b1c1e; color: #ffffff; }
+.pb-chip-av { width: 28px; height: 28px; border-radius: 50%; color: #ffffff; display: grid; place-items: center; font-size: 11px; flex: none; }
+
+.pb-summary { display: grid; grid-template-columns: minmax(280px, 1.3fr) repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.pb-summary-dark { background: #1b1c1e; color: #ffffff; border-radius: 20px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+.pb-kidcard {
+  background: #ffffff; border: 1px solid #e2e3e3; border-left: 6px solid #d8452a; border-radius: 20px; padding: 16px 18px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.pb-kidcard-av { width: 30px; height: 30px; border-radius: 50%; color: #ffffff; display: grid; place-items: center; font-size: 11px; font-weight: 600; }
+.pb-pill { padding: 3px 7px; border-radius: 5px; letter-spacing: 0.04em; font-size: 10px; }
+
+.pb-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.pb-card {
+  background: #ffffff; border: 1px solid #e2e3e3; border-radius: 22px; padding: 18px; display: flex;
+  flex-direction: column; gap: 12px;
+}
+.pb-bills { flex: 3 1 600px; min-width: 0; }
+.pb-pay { flex: 2 1 360px; min-width: 0; }
+.pb-history { flex: 3 1 600px; min-width: 0; overflow: hidden; }
+
+.pb-bill { border: 1px solid #e2e3e3; border-radius: 16px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; }
+.pb-check {
+  flex: none; width: 24px; height: 24px; border-radius: 7px; border: 1.5px solid #a3a5a7; color: #ffffff;
+  font-size: 13px; display: grid; place-items: center; padding: 0; font-family: inherit;
+}
+.pb-bill-av { width: 28px; height: 28px; border-radius: 50%; color: #ffffff; display: grid; place-items: center; font-size: 10px; font-weight: 600; flex: none; }
+.pb-empty { border: 1px dashed #c9cacb; border-radius: 16px; padding: 20px; text-align: center; font-size: 13px; color: #6c6e70; list-style: none; }
+.pb-bills-footer {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+  border-top: 1px solid #eeeeee; padding-top: 12px;
+}
+.pb-link { padding: 0; border: 0; background: transparent; cursor: pointer; font-family: inherit; font-size: 12px; text-decoration: underline; color: #4a4c4e; }
+
+.pb-lines { background: #f7f7f7; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.pb-bank { border: 1px solid #e2e3e3; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.pb-bank-missing { margin: 0; background: #fdece8; color: #8a2c1a; border-radius: 12px; padding: 12px 14px; font-size: 13px; }
+.pb-filebtn {
+  display: flex; align-items: center; justify-content: center; min-height: 70px; border: 1px dashed #c9cacb; border-radius: 12px;
+  background: #fafafa; cursor: pointer; font-family: inherit; font-size: 13px; color: #6c6e70; text-align: center; padding: 8px;
+}
+.pb-filebtn input[type='file'] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.pb-sent { background: #fff3df; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px; color: #6b4a00; }
+.pb-btn-outline {
+  min-height: 42px; padding: 0 14px; border-radius: 12px; border: 1px solid #dcdddd; background: #ffffff; cursor: pointer;
+  font-family: inherit; font-size: 13px; font-weight: 600;
+}
+.pb-btn-outline:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.pb-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pb-table thead tr { font-size: 10px; letter-spacing: 0.06em; color: #6c6e70; text-align: left; }
+.pb-table th { font-weight: 400; padding: 10px 18px; }
+.pb-table th:nth-child(2), .pb-table th:nth-child(3) { padding: 10px 8px; }
+.pb-table td { padding: 11px 8px; vertical-align: top; border-top: 1px solid #eeeeee; }
+.pb-table td:first-child, .pb-table td:last-child { padding: 11px 18px; }
+
+@media (max-width: 720px) {
+  .pb-summary { grid-template-columns: 1fr !important; }
+  .pb-row { flex-direction: column; align-items: stretch; }
+  .pb-bills, .pb-pay, .pb-history { width: 100%; box-sizing: border-box; }
+}
+
+/* 44px touch targets on coarse pointers (tablet/mobile) — must come after
+ * the base rules above so the cascade (equal specificity) picks it. */
+@media (pointer: coarse) {
+  .pb-check, .pb-btn-outline, .pb-chip, .pb-link { min-height: 44px; }
+  .pb-check { min-width: 44px; width: 44px; height: 44px; }
+}

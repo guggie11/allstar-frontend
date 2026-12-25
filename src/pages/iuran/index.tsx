@@ -3,14 +3,22 @@ import { usePermission } from '@/features/auth/usePermission'
 import { classLevels } from '@/features/training/queries'
 import { dateISOInTimeZone } from '@/shared/lib/timezone'
 import {
+  useAcceptPayment,
+  useAttachInvoiceProof,
   useBulkMarkPaid,
   useInvoiceAthleteDetail,
   useInvoices,
   useIssueInvoices,
   usePatchInvoice,
+  usePaymentDetail,
+  usePaymentsQueue,
+  useRejectPayment,
   useRemindInvoices,
+  paymentProofUrl,
+  paymentReceiptUrl,
   type InvoiceStatus,
 } from '@/features/finance/queries'
+import { openAuthedFileInNewTab, useAuthedBlobUrl } from '@/features/family/blob'
 import { apiMessage } from '@/pages/curriculum/model'
 import {
   buildArrears,
@@ -23,6 +31,7 @@ import {
   buildStatusFilters,
   buildTrend,
   monthLong,
+  rp,
 } from './model'
 import '../tarif/tarif.css'
 import './iuran.css'
@@ -49,6 +58,12 @@ export function IuranPage() {
   const [dispensasi, setDispensasi] = useState<{ id: string; reason: string } | null>(null)
   const [flash, setFlash] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [queueOpenId, setQueueOpenId] = useState<string | null>(null)
+  const [rejectReason, setRejectReason] = useState('')
+  const [attachOpen, setAttachOpen] = useState(false)
+  const [attachSender, setAttachSender] = useState('')
+  const [attachDate, setAttachDate] = useState(() => dateISOInTimeZone(new Date()))
+  const [attachFile, setAttachFile] = useState<File | null>(null)
 
   const { data, isLoading } = useInvoices({
     month,
@@ -74,6 +89,11 @@ export function IuranPage() {
   const bulkPaid = useBulkMarkPaid()
   const remind = useRemindInvoices()
   const issue = useIssueInvoices()
+  const paymentsQueue = usePaymentsQueue('menunggu')
+  const { data: queueDetail } = usePaymentDetail(queueOpenId)
+  const acceptPayment = useAcceptPayment()
+  const rejectPayment = useRejectPayment()
+  const attachProof = useAttachInvoiceProof()
   // Default to the first row (design: right panel is pre-populated, not
   // empty, until the admin picks a different athlete) once data has loaded.
   const detailAthleteId = selectedAthlete ?? data?.rows[0]?.athlete_id ?? null
@@ -160,6 +180,32 @@ export function IuranPage() {
       setFlash(`${res.created} tagihan diterbitkan untuk ${monthLong(month)}.`)
     })
   }
+  const doAccept = (id: string) => {
+    void run(async () => {
+      await acceptPayment.mutateAsync(id)
+      setFlash('Bukti transfer diterima, tagihan ditandai lunas.')
+      setQueueOpenId(null)
+    })
+  }
+  const doReject = (id: string) => {
+    if (!rejectReason.trim()) return
+    void run(async () => {
+      await rejectPayment.mutateAsync({ id, reason: rejectReason.trim() })
+      setFlash('Bukti transfer ditolak, orang tua diberi tahu.')
+      setQueueOpenId(null)
+      setRejectReason('')
+    })
+  }
+  const doAttachProof = () => {
+    if (!selectedRow || !attachFile || !attachSender.trim()) return
+    void run(async () => {
+      await attachProof.mutateAsync({ invoiceId: selectedRow.id, senderName: attachSender.trim(), transferDate: attachDate, file: attachFile })
+      setFlash('Bukti transfer dipasang, tagihan ditandai lunas.')
+      setAttachOpen(false)
+      setAttachFile(null)
+      setAttachSender('')
+    })
+  }
 
   const selectedForDetail = selectedAthlete ?? rows[0]?.athleteId ?? null
   const selectedRow = rows.find((r) => r.athleteId === selectedForDetail)
@@ -171,23 +217,25 @@ export function IuranPage() {
           <span className="tf-mono tf-eyebrow">KEUANGAN · IURAN BULANAN</span>
           <h1 className="tf-h1">Kelola iuran</h1>
         </div>
-        <div role="radiogroup" aria-label="Bulan" className="iu-months">
-          {monthOptions.map((m) => (
-            <button
-              key={m.value}
-              type="button"
-              role="radio"
-              aria-checked={m.value === month}
-              className="iu-month-btn"
-              onClick={() => {
-                setMonth(m.value)
-                setPicked({})
-              }}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
+        {monthOptions.length > 0 && (
+          <div role="radiogroup" aria-label="Bulan" className="iu-months">
+            {monthOptions.map((m) => (
+              <button
+                key={m.value}
+                type="button"
+                role="radio"
+                aria-checked={m.value === month}
+                className="iu-month-btn"
+                onClick={() => {
+                  setMonth(m.value)
+                  setPicked({})
+                }}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       <nav aria-label="Bagian keuangan" className="tf-tabs">
@@ -206,6 +254,26 @@ export function IuranPage() {
           <span style={{ flex: 1 }}>{error}</span>
           <button type="button" onClick={() => setError(null)} aria-label="Tutup pesan">×</button>
         </div>
+      )}
+
+      {canUpdate && (paymentsQueue.data?.rows.length ?? 0) > 0 && (
+        <section aria-label="Bukti menunggu verifikasi" className="iu-queue">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Bukti menunggu verifikasi</h2>
+            <span className="iu-mono" style={{ fontSize: 10, color: '#8a5a00' }}>{paymentsQueue.data?.pending_count} MENUNGGU</span>
+          </div>
+          <div className="iu-queue-list">
+            {paymentsQueue.data?.rows.map((q) => (
+              <button key={q.id} type="button" className="iu-queue-row" onClick={() => setQueueOpenId(q.id)}>
+                <span style={{ minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }}>{q.sender_name}</span>
+                  <span style={{ fontSize: 11, color: '#6c6e70' }}>{q.lines.map((l) => l.athlete_name).join(' & ')}</span>
+                </span>
+                <span className="iu-mono" style={{ fontSize: 12, fontWeight: 600 }}>{rp(q.total_amount)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
       )}
 
       {showEmpty ? (
@@ -449,13 +517,14 @@ export function IuranPage() {
                               type="button"
                               role="radio"
                               aria-checked={r.status === s}
-                              disabled={!canUpdate}
+                              disabled={!canUpdate || !!r.pendingSubmissionId}
+                              title={r.pendingSubmissionId ? 'Tinjau bukti transfer dulu di "Bukti menunggu verifikasi"' : undefined}
                               style={
                                 r.status === s
                                   ? { background: s === 'lunas' ? '#2e9e6b' : s === 'dispensasi' ? '#7ba7c7' : '#1b1c1e', color: '#ffffff' }
                                   : undefined
                               }
-                              onClick={() => canUpdate && doSetStatus(r.id, s)}
+                              onClick={() => canUpdate && !r.pendingSubmissionId && doSetStatus(r.id, s)}
                             >
                               {s === 'belum' ? 'Belum' : s === 'lunas' ? 'Lunas' : 'Dispensasi'}
                             </button>
@@ -516,6 +585,48 @@ export function IuranPage() {
                 {detail && detail.history.length === 0 && <p className="iu-muted">Belum ada riwayat.</p>}
                 {!detail && <p className="iu-muted">Pilih atlet untuk melihat riwayat.</p>}
               </div>
+              {canUpdate && selectedRow && selectedRow.status === 'belum' && !selectedRow.pendingSubmissionId && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <span className="iu-mono" style={{ fontSize: 10, letterSpacing: '0.08em', color: '#6c6e70' }}>
+                    BUKTI TRANSFER {monthLong(month).split(' ')[0].toUpperCase()}
+                  </span>
+                  {!attachOpen ? (
+                    <button type="button" className="iu-dropzone" onClick={() => setAttachOpen(true)}>
+                      Seret foto struk transfer ke sini
+                    </button>
+                  ) : (
+                    <div className="iu-dialog" style={{ maxWidth: 'none', padding: 12 }}>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+                        Nama pengirim (wajib)
+                        <input value={attachSender} onChange={(e) => setAttachSender(e.target.value)} placeholder="mis. dikirim lewat WhatsApp" />
+                      </label>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+                        Tanggal transfer
+                        <input type="date" value={attachDate} max={dateISOInTimeZone(new Date())} onChange={(e) => setAttachDate(e.target.value)} />
+                      </label>
+                      <label style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        Berkas
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,application/pdf"
+                          onChange={(e) => setAttachFile(e.target.files?.[0] ?? null)}
+                        />
+                      </label>
+                      <div className="iu-dialog__actions">
+                        <button type="button" className="tf-btn" onClick={() => { setAttachOpen(false); setAttachFile(null) }}>Batal</button>
+                        <button
+                          type="button"
+                          className="tf-btn tf-btn--red"
+                          disabled={!attachFile || !attachSender.trim() || attachProof.isPending}
+                          onClick={doAttachProof}
+                        >
+                          Pasang bukti &amp; tandai lunas
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </aside>
           </div>
         </>
@@ -543,6 +654,67 @@ export function IuranPage() {
           </div>
         </div>
       )}
+
+      {queueOpenId && queueDetail && (
+        <div className="iu-dialog-backdrop" role="dialog" aria-modal="true" aria-label="Verifikasi bukti transfer">
+          <div className="iu-dialog" style={{ maxWidth: 460 }}>
+            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{queueDetail.sender_name}</h2>
+            <span className="iu-mono" style={{ fontSize: 11, color: '#6c6e70' }}>
+              Transfer {queueDetail.transfer_date} · ref {queueDetail.reference}
+            </span>
+            <ProofPreview id={queueDetail.id} mime={queueDetail.proof_content_type} />
+            {queueDetail.status === 'diterima' && queueDetail.receipt_no && (
+              <button type="button" className="tf-btn" onClick={() => void openAuthedFileInNewTab(paymentReceiptUrl(queueDetail.id))}>
+                Unduh kuitansi {queueDetail.receipt_no} ↓
+              </button>
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {queueDetail.lines.map((l) => (
+                <div key={l.invoice_id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                  <span>{l.athlete_name} · {monthLong(l.period_month)}</span>
+                  <span className="iu-mono">{rp(l.amount)}</span>
+                </div>
+              ))}
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 600, borderTop: '1px solid #e2e3e3', paddingTop: 6 }}>
+                <span>Total</span>
+                <span className="iu-mono">{rp(queueDetail.total_amount)}</span>
+              </div>
+            </div>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+              Alasan tolak (wajib bila menolak)
+              <input value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} placeholder="mis. nominal kurang" />
+            </label>
+            <div className="iu-dialog__actions">
+              <button type="button" className="tf-btn" onClick={() => { setQueueOpenId(null); setRejectReason('') }}>Tutup</button>
+              <button type="button" className="tf-btn" style={{ background: '#fdece8', color: '#8a2c1a' }} disabled={!rejectReason.trim() || rejectPayment.isPending} onClick={() => doReject(queueDetail.id)}>
+                Tolak
+              </button>
+              <button type="button" className="tf-btn" style={{ background: '#2e9e6b', color: '#ffffff' }} disabled={acceptPayment.isPending} onClick={() => doAccept(queueDetail.id)}>
+                Terima
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
+}
+
+function ProofPreview({ id, mime }: { id: string; mime: string }) {
+  const isImage = mime.startsWith('image/')
+  const { url, loading, error } = useAuthedBlobUrl(isImage ? paymentProofUrl(id) : null)
+  if (!isImage) {
+    return (
+      <button
+        type="button"
+        className="tf-btn"
+        onClick={() => void openAuthedFileInNewTab(paymentProofUrl(id))}
+      >
+        Buka bukti (PDF) ↗
+      </button>
+    )
+  }
+  if (loading) return <div className="iu-dropzone" aria-hidden="true" />
+  if (error || !url) return <p className="iu-muted">Gagal memuat bukti.</p>
+  return <img src={url} alt="Bukti transfer" style={{ width: '100%', borderRadius: 12, maxHeight: 280, objectFit: 'contain', background: '#f4f4f4' }} />
 }
