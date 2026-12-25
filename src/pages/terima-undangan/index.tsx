@@ -230,14 +230,14 @@ export function TerimaUndanganPage() {
   return (
     <div className="ti">
       <main className="ti-card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#f4f4f4', borderRadius: 14, padding: '12px 14px' }}>
+        <div className="ti-invite">
           <span style={{ width: 40, height: 40, borderRadius: '50%', background: '#1b1c1e', color: '#ffffff', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 600, flex: 'none' }}>
             {initials(inv.inviter_name)}
           </span>
-          <span style={{ flex: 1, fontSize: 13, lineHeight: 1.5 }}>
+          <span className="ti-invite-text">
             <b style={{ fontWeight: 600 }}>{inv.inviter_name} ({inv.inviter_relation})</b> mengundang Anda sebagai <b style={{ fontWeight: 600 }}>{inv.relation}</b> untuk {childrenNames(inv.children)}.
           </span>
-          <span className="ti-mono" style={{ fontSize: 9.5, padding: '3px 7px', borderRadius: 5, background: '#1b1c1e', color: '#ffffff' }}>AKSES PENUH</span>
+          <span className="ti-mono ti-invite-badge">AKSES PENUH</span>
         </div>
         <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.7, color: '#4a4c4e' }}>
           <li>Hak sama dengan {inv.inviter_name.split(' ')[0]}: melihat semua, membayar, mengubah data, dan memberi persetujuan.</li>

@@ -49,6 +49,7 @@
   color: #1b1c1e;
 }
 .ai-fld:focus { border-color: #1b1c1e; outline: none; }
+.ai-fld[readonly] { background: #f4f4f4; color: #4a4c4e; }
 .ai-lbl { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #1b1c1e; }
 .ai-hint { font-size: 12px; font-weight: 400; color: #6c6e70; }
 

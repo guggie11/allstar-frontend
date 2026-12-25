@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/shared/api/client'
 import { useAuthStore } from './store'
 import { toAuthUser } from './usePermission'
@@ -71,6 +71,30 @@ export function useAcceptInvitation() {
   return useMutation({
     mutationFn: (data: { token: string; password: string }) =>
       apiClient.post('/auth/accept-invitation', data).then((r) => r.data),
+  })
+}
+
+// GET /auth/invitations/lookup?token= — publik, tanpa login (polesan-undangan
+// §3): email/nama/expires_at dari UserInvitation yang masih valid, supaya
+// /accept-invitation bisa menampilkan "Undangan untuk {email}" dan tahu
+// undangan sudah tidak berlaku SEBELUM form kata sandi disubmit.
+export interface UserInvitationLookup {
+  email: string
+  name: string
+  expires_at: string
+}
+
+export function useUserInvitationLookup(token: string | null) {
+  return useQuery({
+    queryKey: ['user-invitation', 'lookup', token],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiSuccess<UserInvitationLookup>>('/auth/invitations/lookup', {
+        params: { token },
+      })
+      return res.data.data
+    },
+    enabled: !!token,
+    retry: false,
   })
 }
 

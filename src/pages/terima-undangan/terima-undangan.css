@@ -55,6 +55,43 @@
 .ti-lbl { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #1b1c1e; }
 .ti-hint { font-size: 12px; font-weight: 400; color: #6c6e70; }
 
+/* Kartu pengundang di "Halaman undangan" (kontrak polesan-undangan §2):
+   di 1440/820 tetap satu baris seperti desain; di layar sempit badge
+   "AKSES PENUH" turun ke baris sendiri alih-alih menghimpit kalimat. */
+.ti-invite {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #f4f4f4;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.ti-invite-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ti-invite-badge {
+  flex: none;
+  font-size: 9.5px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #1b1c1e;
+  color: #ffffff;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .ti-invite {
+    flex-wrap: wrap;
+  }
+  .ti-invite-badge {
+    /* flex-basis:100% dalam container wrap selalu memulai baris baru */
+    flex-basis: 100%;
+    margin-left: 52px; /* sejajar di bawah teks, setelah avatar (40px) + gap (12px) */
+  }
+}
+
 @media (pointer: coarse) {
   .ti-fld,
   .ti button {
