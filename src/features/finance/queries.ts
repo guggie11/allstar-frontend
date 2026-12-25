@@ -227,12 +227,20 @@ export interface InvoiceHistoryItem {
   waived_reason: string | null
 }
 
+/** schemas.finance.OtherParentOut — orang tua kedua yang tertaut (kosong
+ *  bila atlet dewasa self-registered atau hanya satu orang tua). */
+export interface OtherParent {
+  name: string
+  phone: string | null
+}
+
 /** schemas.finance.InvoiceDetailOut. */
 export interface InvoiceAthleteDetail {
   athlete_id: string
   name: string
   parent_name: string | null
   phone: string | null
+  other_parents: OtherParent[]
   amount: number
   period_month: string | null
   /** 6 tagihan terakhir, terbaru dulu. */

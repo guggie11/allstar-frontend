@@ -84,7 +84,9 @@ async function mockBackend(page: Page, permissions: string[] = ['finance.read', 
     route.fulfill({
       json: {
         data: {
-          athlete_id: 'a1', name: 'Raka Pratama', parent_name: 'Budi Dewi', phone: '0812-xxxx-1200', amount: 450000,
+          athlete_id: 'a1', name: 'Raka Pratama', parent_name: 'Budi Dewi', phone: '0812-xxxx-1200',
+          other_parents: [{ name: 'Rina Dewi', phone: '0813-xxxx-1300' }],
+          amount: 450000,
           period_month: '2027-02-01',
           history: [{ id: 'h1', period_month: '2027-02-01', label: 'Februari 2027', status: 'belum', amount: 450000, paid_at: null, paid_note: null, waived_reason: null }],
         },
@@ -133,6 +135,7 @@ for (const w of WIDTHS) {
       await expect(page.getByRole('region', { name: 'Tunggakan' })).toBeVisible()
       await expect(page.getByRole('region', { name: 'Status pembayaran' })).toBeVisible()
       await expect(page.getByRole('complementary', { name: 'Detail atlet' })).toBeVisible()
+      await expect(page.getByText('Rina Dewi · 0813-xxxx-1300')).toBeVisible()
       await noOverflow(page)
       await page.screenshot({ path: shot(`iu-page-${w.name}`), fullPage: true })
     })

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { usePermission } from '@/features/auth/usePermission'
 import { classLevels } from '@/features/training/queries'
 import { dateISOInTimeZone } from '@/shared/lib/timezone'
@@ -74,7 +74,10 @@ export function IuranPage() {
   const bulkPaid = useBulkMarkPaid()
   const remind = useRemindInvoices()
   const issue = useIssueInvoices()
-  const { data: detailData } = useInvoiceAthleteDetail(selectedAthlete)
+  // Default to the first row (design: right panel is pre-populated, not
+  // empty, until the admin picks a different athlete) once data has loaded.
+  const detailAthleteId = selectedAthlete ?? data?.rows[0]?.athlete_id ?? null
+  const { data: detailData } = useInvoiceAthleteDetail(detailAthleteId)
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null)
@@ -492,6 +495,12 @@ export function IuranPage() {
               <dl className="iu-facts">
                 <dt>No. anggota</dt><dd className="iu-mono">{selectedRow?.regNo ?? '—'}</dd>
                 <dt>Orang tua/wali</dt><dd>{detail?.parentName ?? '—'}</dd>
+                {detail?.otherParents.map((p, i) => (
+                  <Fragment key={i}>
+                    <dt></dt>
+                    <dd>{p.name} · {p.phone}</dd>
+                  </Fragment>
+                ))}
                 <dt>Handphone</dt><dd>{detail?.phone ?? '—'}</dd>
                 <dt>Iuran</dt><dd className="iu-mono">{detail?.amount ?? (selectedRow ? `Rp ${selectedRow.amount}` : '—')} / BULAN</dd>
               </dl>

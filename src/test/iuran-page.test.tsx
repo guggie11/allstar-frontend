@@ -92,6 +92,7 @@ beforeEach(() => {
             name: 'Kirana Dewi',
             parent_name: 'Budi Dewi',
             phone: '0812-xxxx-1200',
+            other_parents: [{ name: 'Rina Dewi', phone: '0813-xxxx-1300' }],
             amount: 450000,
             period_month: '2027-02-01',
             history: [{ id: 'h1', period_month: '2027-02-01', label: 'Februari 2027', status: 'belum', amount: 450000, paid_at: null, paid_note: null, waived_reason: null }],
@@ -126,6 +127,14 @@ describe('IuranPage — dasar', () => {
     expect(screen.getByText('Kelola iuran')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Tunggakan' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Tingkat pelunasan per bulan' })).toBeInTheDocument()
+  })
+
+  it('shows the second linked parent under "Orang tua/wali" in the detail panel', async () => {
+    login(['finance.read', 'finance.update'])
+    renderPage()
+    await screen.findAllByText('Kirana Dewi')
+    expect(await screen.findByText('Budi Dewi')).toBeInTheDocument()
+    expect(screen.getByText('Rina Dewi · 0813-xxxx-1300')).toBeInTheDocument()
   })
 })
 

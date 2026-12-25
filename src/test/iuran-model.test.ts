@@ -173,6 +173,7 @@ describe('buildDetail', () => {
       name: 'Kirana Dewi',
       parent_name: 'Budi Dewi',
       phone: '0812-xxxx-1200',
+      other_parents: [],
       amount: 450000,
       period_month: '2027-02-01',
       history: [
@@ -188,5 +189,26 @@ describe('buildDetail', () => {
     expect(vm?.history[0].detail).toBe('Dibayar 3 Feb · transfer')
     expect(vm?.history[1].detail).toBe('Dibebaskan · disetujui admin')
     expect(vm?.history[2].detail).toBe('Belum dibayar')
+  })
+
+  it('maps other_parents (second linked parent) with phone fallback', () => {
+    const detail: InvoiceAthleteDetail = {
+      athlete_id: 'a1',
+      name: 'Kirana Dewi',
+      parent_name: 'Budi Dewi',
+      phone: '0812-xxxx-1200',
+      other_parents: [
+        { name: 'Rina Dewi', phone: '0813-xxxx-1300' },
+        { name: 'Wali Lain', phone: null },
+      ],
+      amount: 450000,
+      period_month: '2027-02-01',
+      history: [],
+    }
+    const vm = buildDetail(detail)
+    expect(vm?.otherParents).toEqual([
+      { name: 'Rina Dewi', phone: '0813-xxxx-1300' },
+      { name: 'Wali Lain', phone: '—' },
+    ])
   })
 })

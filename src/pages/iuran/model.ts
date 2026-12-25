@@ -289,9 +289,15 @@ export function buildHistory(history: InvoiceHistoryItem[]): HistoryRowVM[] {
   })
 }
 
+export interface OtherParentVM {
+  name: string
+  phone: string
+}
+
 export interface DetailVM {
   parentName: string
   phone: string
+  otherParents: OtherParentVM[]
   amount: string
   history: HistoryRowVM[]
 }
@@ -301,6 +307,7 @@ export function buildDetail(detail: InvoiceAthleteDetail | undefined): DetailVM 
   return {
     parentName: detail.parent_name ?? '—',
     phone: detail.phone ?? '—',
+    otherParents: detail.other_parents.map((p) => ({ name: p.name, phone: p.phone ?? '—' })),
     amount: rp(detail.amount),
     history: buildHistory(detail.history),
   }
