@@ -689,7 +689,7 @@ export function IuranPage() {
               <button type="button" className="tf-btn" style={{ background: '#fdece8', color: '#8a2c1a' }} disabled={!rejectReason.trim() || rejectPayment.isPending} onClick={() => doReject(queueDetail.id)}>
                 Tolak
               </button>
-              <button type="button" className="tf-btn tf-btn--red" disabled={acceptPayment.isPending} onClick={() => doAccept(queueDetail.id)}>
+              <button type="button" className="tf-btn" style={{ background: '#2e9e6b', color: '#ffffff' }} disabled={acceptPayment.isPending} onClick={() => doAccept(queueDetail.id)}>
                 Terima
               </button>
             </div>

@@ -457,6 +457,10 @@
   gap: 12px;
   max-width: 360px;
   width: 100%;
+  /* Tall content (proof preview + lines + reason) must scroll inside the
+     dialog on short viewports instead of falling off-screen. */
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
 }
 .iu-dialog input {
   min-height: 44px;
