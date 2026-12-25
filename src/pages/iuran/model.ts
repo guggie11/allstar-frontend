@@ -219,6 +219,7 @@ export interface InvoiceRowVM {
   note: string
   noteColor: string
   canRemind: boolean
+  pendingSubmissionId: string | null
 }
 
 export function buildRows(rows: InvoiceRow[]): InvoiceRowVM[] {
@@ -232,9 +233,10 @@ export function buildRows(rows: InvoiceRow[]): InvoiceRowVM[] {
     program: r.program?.name ?? '—',
     amount: rp(r.amount).replace('Rp ', ''),
     status: r.status,
-    note: r.note,
-    noteColor: r.status === 'belum' && r.overdue ? '#c0402a' : '#6c6e70',
-    canRemind: r.status === 'belum',
+    note: r.pending_submission_id ? 'Menunggu verifikasi bukti transfer' : r.note,
+    noteColor: r.pending_submission_id ? '#8a5a00' : r.status === 'belum' && r.overdue ? '#c0402a' : '#6c6e70',
+    canRemind: r.status === 'belum' && !r.pending_submission_id,
+    pendingSubmissionId: r.pending_submission_id,
   }))
 }
 
