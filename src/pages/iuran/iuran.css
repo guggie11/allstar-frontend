@@ -1,0 +1,512 @@
+/* Keuangan · Iuran anggota — design IuranManagement.dc.html (papan
+ * 5-manajemen). Only the content area: the sidebar/topbar shell is
+ * AppLayout's. Reuses the Keuangan tab bar style from tarif.css (tf-tabs,
+ * tf-flash, tf-btn) via shared class names so both pages look identical. */
+
+.iu-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  color: #1b1c1e;
+  container-type: inline-size;
+}
+.iu-mono {
+  font-family: 'Geist Mono', monospace;
+}
+.iu-muted {
+  margin: 0;
+  font-size: 12px;
+  color: #6c6e70;
+}
+
+.iu-months {
+  display: flex;
+  gap: 4px;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 12px;
+  padding: 4px;
+  flex-wrap: wrap;
+}
+.iu-month-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  background: transparent;
+  color: #4a4c4e;
+}
+.iu-month-btn[aria-checked='true'] {
+  background: #1b1c1e;
+  color: #ffffff;
+}
+
+/* ── Dashboard: dark card + KPIs ── */
+.iu-dash {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: stretch;
+}
+.iu-dark {
+  flex: 1 1 300px;
+  background: #1b1c1e;
+  color: #ffffff;
+  border-radius: 20px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.iu-dark__bar {
+  height: 10px;
+  border-radius: 999px;
+  background: #3a3b3d;
+  overflow: hidden;
+}
+.iu-kpis {
+  flex: 2 1 480px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 10px;
+}
+.iu-kpi {
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* ── Chart + arrears ── */
+.iu-charts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.iu-chart-card,
+.iu-arrears-card {
+  background: #f4f4f4;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.iu-chart-card {
+  flex: 1 1 420px;
+}
+.iu-arrears-card {
+  flex: 1 1 340px;
+}
+.iu-avg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+.iu-avg {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.iu-trend {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 14px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+  height: 150px;
+  box-sizing: border-box;
+}
+.iu-trend-bar {
+  border: 0;
+  border-radius: 10px;
+  padding: 4px 2px 2px;
+  cursor: pointer;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 100%;
+  box-sizing: border-box;
+}
+.iu-arrears-list {
+  background: #ffffff;
+  border-radius: 14px;
+  overflow-y: auto;
+  max-height: 150px;
+  box-sizing: border-box;
+}
+.iu-arrears-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 84px;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: #6c6e70;
+  border-bottom: 1px solid #efefef;
+  position: sticky;
+  top: 0;
+  background: #ffffff;
+}
+.iu-arrears-row {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid #f2f2f2;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  color: #1b1c1e;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 84px;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 12px;
+  background: transparent;
+}
+.iu-arrears-row:hover {
+  background: #fafafa;
+}
+.iu-arrears-row--on {
+  background: #fdf6f4;
+}
+
+/* ── Status table ── */
+.iu-table-section {
+  flex: 999 1 640px;
+  min-width: 0;
+  background: #f4f4f4;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.iu-split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+}
+.iu-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.iu-chips {
+  display: flex;
+  gap: 4px;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 12px;
+  padding: 4px;
+}
+.iu-chip {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  background: transparent;
+  color: #4a4c4e;
+}
+.iu-chip[aria-pressed='true'] {
+  background: #1b1c1e;
+  color: #ffffff;
+}
+.iu-fld {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid #e2e3e3;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 13px;
+  background: #ffffff;
+}
+.iu-search {
+  margin-left: auto;
+  flex: 0 1 200px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 12px;
+}
+.iu-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.iu-bulkbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: #1b1c1e;
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+.iu-bulkbar button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.iu-table-wrap {
+  background: #ffffff;
+  border-radius: 16px;
+  overflow-x: auto;
+}
+.iu-table {
+  min-width: 760px;
+}
+.iu-row-head,
+.iu-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1.8fr) minmax(0, 1fr) 110px 120px 210px 40px;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 14px;
+}
+.iu-row-head {
+  font-family: 'Geist Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: #6c6e70;
+  padding: 10px 14px;
+  border-bottom: 1px solid #efefef;
+}
+.iu-row {
+  border-bottom: 1px solid #f2f2f2;
+}
+.iu-row:hover {
+  background: #fafafa;
+}
+.iu-row--on {
+  background: #fdf6f4;
+}
+.iu-who-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  color: #1b1c1e;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.iu-avatar {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  background: #f4f4f4;
+  color: #4a4c4e;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 600;
+}
+.iu-seg {
+  display: flex;
+  gap: 2px;
+  background: #f4f4f4;
+  border-radius: 9px;
+  padding: 2px;
+  justify-self: start;
+}
+.iu-seg button {
+  min-height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  background: transparent;
+  color: #4a4c4e;
+}
+.iu-bell {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid #dcdddd;
+  background: #ffffff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.iu-bell:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+/* ── Detail panel ── */
+.iu-detail {
+  flex: 1 1 300px;
+  min-width: 0;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.iu-detail__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.iu-detail__avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #1b1c1e;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 600;
+}
+.iu-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+.iu-facts dt {
+  color: #6c6e70;
+}
+.iu-facts dd {
+  margin: 0;
+}
+.iu-history-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #f4f4f4;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+  border: 1.5px solid transparent;
+}
+.iu-history-row--on {
+  border-color: #d8452a;
+}
+
+/* ── Dialog (dispensasi reason) ── */
+.iu-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(27, 28, 30, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 50;
+}
+.iu-dialog {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 360px;
+  width: 100%;
+}
+.iu-dialog input {
+  min-height: 44px;
+  border: 1px solid #dcdddd;
+  border-radius: 10px;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 13px;
+}
+.iu-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.iu-empty {
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+@container (max-width: 1240px) {
+  .iu-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 760px) {
+  .iu-row-head,
+  .iu-row {
+    grid-template-columns: 34px minmax(0, 1.4fr) 90px 150px 36px;
+  }
+  .iu-row-head span:nth-child(3),
+  .iu-row span:nth-child(3),
+  .iu-row-head span:nth-child(4),
+  .iu-row span:nth-child(4) {
+    display: none;
+  }
+}
+
+/* 44px touch targets on coarse pointers (tablet/mobile), same pattern as
+ * every other page (anggota.css, tarif's .tf-btn is already >=44px). */
+@media (pointer: coarse) {
+  .iu-bell,
+  .iu-month-btn,
+  .iu-chip {
+    min-height: 44px;
+  }
+}

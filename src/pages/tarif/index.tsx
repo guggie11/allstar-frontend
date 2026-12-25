@@ -114,7 +114,7 @@ export function TarifPage() {
       : 'Ubah angka di tabel atau di Biaya lain, lalu jadwalkan.'
 
   const usedBy: { name: string; what: string; href: string | null }[] = [
-    { name: 'Kelola iuran', what: 'Tagihan bulanan tiap atlet dihitung dari level & program', href: null },
+    { name: 'Kelola iuran', what: 'Tagihan bulanan tiap atlet dihitung dari level & program', href: '/keuangan/iuran' },
     { name: 'Anggota', what: 'Perkiraan iuran saat pindah level atau program', href: '/anggota' },
     { name: 'Kelola pelatihan', what: 'Kartu level menampilkan rentang harga (hanya baca)', href: '/training' },
     { name: 'Proses pendaftaran', what: 'Harga yang ditawarkan setelah placement', href: '/pendaftaran' },
@@ -141,6 +141,7 @@ export function TarifPage() {
       </header>
 
       <nav aria-label="Bagian keuangan" className="tf-tabs">
+        <a href="/keuangan/iuran">Iuran anggota</a>
         <span aria-current="page">Tarif</span>
       </nav>
 

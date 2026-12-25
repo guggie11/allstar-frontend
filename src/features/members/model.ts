@@ -1,4 +1,6 @@
 import type { MemberEvent, MemberIssueKind, MemberStatus } from './queries'
+import type { MemberInvoiceStatus } from '@/features/finance/queries'
+import { dateISOInTimeZone } from '@/shared/lib/timezone'
 
 /** Inisial 1-2 huruf, mis. "Kirana Dewi" → "KD". */
 export function initials(name: string): string {
@@ -118,4 +120,30 @@ export function rangeText(page: number, pageSize: number, shown: number, total: 
   const start = (page - 1) * pageSize + 1
   const end = start + shown - 1
   return `Menampilkan ${start}–${end} dari ${total} anggota`
+}
+
+/** Header "IURAN {BLN}" (kontrak kelola-iuran.md §Frontend): bulan berjalan
+ *  singkat, huruf besar, dihitung dari "hari ini" WIB (bukan jam lokal
+ *  peramban) — mis. "DES". */
+const MONTH_SHORT_UP = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES']
+export function currentMonthShort(now: Date = new Date()): string {
+  const iso = dateISOInTimeZone(now)
+  const monthIdx = Number(iso.slice(5, 7)) - 1
+  return MONTH_SHORT_UP[monthIdx]
+}
+
+/** IURAN chip di tabel Anggota + Anggota column kontrak (AnggotaManagement.dc.html
+ *  chip: LUNAS hijau, BELUM/TERLAMBAT merah, DIBEKUKAN abu-abu, none → "—").
+ *  `dibekukan` = cuti/nonaktif (backend members/service.py invoice_status_map:
+ *  selalu dibekukan terlepas dari tagihan yang mungkin ada). */
+export const INVOICE_CHIP: Record<MemberInvoiceStatus, { label: string; bg: string; fg: string } | null> = {
+  lunas: { label: 'LUNAS', bg: '#e8f4ed', fg: '#1f7d52' },
+  belum: { label: 'BELUM', bg: '#fdece8', fg: '#c0402a' },
+  terlambat: { label: 'TERLAMBAT', bg: '#fdece8', fg: '#c0402a' },
+  // Dispensasi aktif (bukan cuti/nonaktif) tidak ada di desain Anggota
+  // (kontrak hanya menyebut LUNAS/BELUM/TERLAMBAT/DIBEKUKAN/—); dipakai
+  // warna "dispensasi" dari tabel Kelola iuran supaya tetap konsisten.
+  dispensasi: { label: 'DISPENSASI', bg: '#eaf1f7', fg: '#4a6f8c' },
+  dibekukan: { label: 'DIBEKUKAN', bg: '#e9eaea', fg: '#4a4c4e' },
+  none: null,
 }

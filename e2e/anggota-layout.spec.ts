@@ -38,8 +38,8 @@ const TIERS = [{ id: 't', name: 'Pemula', description: null, order_index: 0, is_
 const DISCS = [{ id: 'ss', name: 'Speed Slalom', description: null, order_index: 0, is_active: true, used: 0, color: null }]
 
 const MEMBERS = [
-  { id: 'm1', reg_no: 'REG-2026-00001', name: 'Kirana Dewi', age: 9, sex: 'P', is_self: false, parent_name: 'Budi Dewi', phone: '0812-xxxx-1200', level: { id: 'swift', name: 'Swift', alias: null }, program: { id: 'weekday', name: 'Reguler Weekday' }, coach: { id: 'cd', name: 'Coach Dani' }, status: 'active', since: '2026-07-01T00:00:00Z' },
-  { id: 'm2', reg_no: 'REG-2026-00002', name: 'Laras Wening', age: 12, sex: 'P', is_self: false, parent_name: 'Rina Wening', phone: '0813-xxxx-1300', level: { id: 'c1', name: 'Canopus 1', alias: 'Elite 1' }, program: null, coach: null, status: 'cuti', since: '2026-03-01T00:00:00Z' },
+  { id: 'm1', reg_no: 'REG-2026-00001', name: 'Kirana Dewi', age: 9, sex: 'P', is_self: false, parent_name: 'Budi Dewi', phone: '0812-xxxx-1200', level: { id: 'swift', name: 'Swift', alias: null }, program: { id: 'weekday', name: 'Reguler Weekday' }, coach: { id: 'cd', name: 'Coach Dani' }, status: 'active', since: '2026-07-01T00:00:00Z', invoice_status: 'lunas' },
+  { id: 'm2', reg_no: 'REG-2026-00002', name: 'Laras Wening', age: 12, sex: 'P', is_self: false, parent_name: 'Rina Wening', phone: '0813-xxxx-1300', level: { id: 'c1', name: 'Canopus 1', alias: 'Elite 1' }, program: null, coach: null, status: 'cuti', since: '2026-03-01T00:00:00Z', invoice_status: 'dibekukan' },
 ]
 
 const SUMMARY = {
@@ -174,9 +174,10 @@ for (const w of WIDTHS) {
       // over-capacity (owner round 2 + backend over_capacity now strict >).
       await expect(page.getByText('8 / 8')).toHaveCSS('color', 'rgb(74, 76, 78)')
       // Table columns match the design exactly (AnggotaManagement.dc.html
-      // L160-161): no separate Coach column, HADIR/IURAN DES/ASESMEN added.
+      // L160-161): no separate Coach column, HADIR/IURAN/ASESMEN added.
       const headers = await page.getByRole('columnheader').allTextContents()
-      expect(headers).toEqual(['ANGGOTA · ORANG TUA', 'LEVEL · PROGRAM', 'HADIR', 'IURAN DES', 'ASESMEN', 'STATUS'])
+      expect(headers).toEqual(['ANGGOTA · ORANG TUA', 'LEVEL · PROGRAM', 'HADIR', headers[3], 'ASESMEN', 'STATUS'])
+      expect(headers[3]).toMatch(/^IURAN [A-Z]{3}$/)
       await noOverflow(page)
       await page.screenshot({ path: shot(`am-list-${w.name}`), fullPage: true })
 
