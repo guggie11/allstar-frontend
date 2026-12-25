@@ -29,7 +29,9 @@ export function TarifPage() {
 
   const ladder = useMemo(() => [...levels].sort((a, b) => a.order_index - b.order_index), [levels])
   const activeLevels = ladder.filter((l) => l.is_active)
-  const activePrograms = progs.filter((p) => p.is_active)
+  // Hanya program yang ditagih iuran bulanan (backend: billed_monthly), seperti desain:
+  // Weekday, Weekend, Privat. Fun Holiday/Street Rolling ada di "Biaya lain".
+  const activePrograms = progs.filter((p) => p.is_active && p.billed_monthly !== false)
 
   const [draft, setDraft] = useState<Draft>({})
   const [feeDraft, setFeeDraft] = useState<Record<string, string>>({})

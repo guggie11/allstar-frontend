@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -28,7 +28,13 @@ const PROGRAMS: Program[] = [
     id: 'weekday', name: 'Reguler Weekday', description: null, order_index: 0, is_active: true, used: 0,
     kind: 'regular', level_ids: [], slots: [],
     schedule: { days: [0, 3], start_time: '16:00', end_time: '18:00', venue_id: null, together: true, by_appointment: false, overrides: [], text: 'x' },
-    schedule_text: 'x',
+    schedule_text: 'x', billed_monthly: true,
+  },
+  {
+    id: 'fun', name: 'Fun Holiday', description: null, order_index: 1, is_active: true, used: 0,
+    kind: 'seasonal', level_ids: [], slots: [],
+    schedule: { days: [], start_time: null, end_time: null, venue_id: null, together: true, by_appointment: false, overrides: [], text: '' },
+    schedule_text: '', billed_monthly: false,
   },
 ]
 const FEES: TariffFees = { privat_sesi: 450000, fun_holiday: 450000, street_rolling: 100000, denda: null }
@@ -129,5 +135,15 @@ describe('TarifPage — hanya baca (tanpa finance.update)', () => {
     expect(input).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Jadwalkan tarif baru' })).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Beri tahu orang tua' })).not.toBeInTheDocument()
+  })
+})
+
+describe('TarifPage — kolom program', () => {
+  it('only programs billed monthly get a column (Fun Holiday stays in Biaya lain)', async () => {
+    login(['finance.read', 'finance.update'])
+    renderPage()
+    const table = await screen.findByRole('table', { name: 'Tarif iuran per level dan program' })
+    expect(within(table).getByText('Reguler Weekday')).toBeInTheDocument()
+    expect(within(table).queryByText('Fun Holiday')).not.toBeInTheDocument()
   })
 })
