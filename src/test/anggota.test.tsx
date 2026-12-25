@@ -25,6 +25,7 @@ const member = (over: Partial<MemberListItem> = {}): MemberListItem => ({
   coach: { id: 'c1', name: 'Coach Dani' },
   status: 'active',
   since: '2026-07-01T00:00:00Z',
+  attendance_pct: null,
   ...over,
 })
 
@@ -52,6 +53,7 @@ const detail = (m: MemberListItem): MemberDetail => ({
   since: m.since,
   cuti_note: m.status === 'cuti' ? 'Cedera lutut' : null,
   nonaktif_reason: null,
+  attendance_pct: m.attendance_pct,
   history: [{ id: 'e1', kind: 'status', from_value: null, to_value: 'active', from_label: null, to_label: 'Aktif', reason: null, by_user_name: 'Admin · Rina', at: '2026-12-03T06:42:42Z' }],
 })
 
@@ -97,6 +99,8 @@ function renderPage() {
 beforeEach(() => {
   members[0].status = 'active'
   members[1].status = 'cuti'
+  members[0].attendance_pct = null
+  members[1].attendance_pct = null
   server.use(
     ...ROOTS.flatMap((root) => [
       http.get(`${root}/training/class-levels`, () => HttpResponse.json({ data: [], message: 'ok' })),
@@ -148,11 +152,53 @@ describe('AnggotaPage', () => {
     expect(screen.queryByRole('columnheader', { name: 'COACH' })).toBeNull()
     // Coach still shown, just folded into the LEVEL · PROGRAM meta line.
     expect(screen.getByText(/Reguler Weekend · Coach Dani/)).toBeInTheDocument()
-    // The three not-built-yet columns render "—" with an accessible label,
-    // not a blank/dead cell.
-    expect(screen.getAllByLabelText('Hadir: belum tersedia').length).toBeGreaterThan(0)
+    // The two not-built-yet columns (Iuran, Asesmen) render "—" with an
+    // accessible label, not a blank/dead cell; Hadir is now real (kontrak
+    // anggota-hadir.md) and both seeded members have no attendance_pct yet,
+    // so it also reads "—" but with a per-member label, not "belum tersedia".
+    expect(screen.getAllByLabelText(/^Hadir: .* —$/).length).toBeGreaterThan(0)
     expect(screen.getAllByLabelText('Iuran Desember: belum tersedia').length).toBeGreaterThan(0)
     expect(screen.getAllByLabelText('Asesmen ulang: belum tersedia').length).toBeGreaterThan(0)
+  })
+
+  it('Hadir column: NN%, red when below 80%, dark otherwise, "—" for nonaktif/null', async () => {
+    login(['members.read', 'members.update'])
+    members[0].attendance_pct = 72 // < 80 -> red
+    members[1].attendance_pct = 90 // >= 80, but cuti is not nonaktif -> still shown
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    const low = screen.getByLabelText('Hadir Kirana Dewi: 72%')
+    expect(low).toHaveClass('am-col--att-low')
+    const ok = screen.getByLabelText('Hadir Laras Wening: 90%')
+    expect(ok).not.toHaveClass('am-col--att-low')
+  })
+
+  it('Hadir column shows "—" for nonaktif members even with a computed value', async () => {
+    login(['members.read', 'members.update'])
+    members[0].status = 'nonaktif'
+    members[0].attendance_pct = 95
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    expect(screen.getByLabelText('Hadir: Kirana Dewi —')).toBeInTheDocument()
+  })
+
+  it('detail panel shows "Kehadiran" as NN% (3 bulan), red when below 80%', async () => {
+    login(['members.read', 'members.update'])
+    members[0].attendance_pct = 65
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    const value = await screen.findByText('65% (3 bulan)')
+    expect(value).toHaveClass('am-note--low')
+  })
+
+  it('detail panel shows "—" for Kehadiran when nonaktif', async () => {
+    login(['members.read', 'members.update'])
+    members[0].status = 'nonaktif'
+    members[0].attendance_pct = 95
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    const dt = await screen.findByText('Kehadiran')
+    expect(dt.nextElementSibling).toHaveTextContent('—')
   })
 
   it('opens the detail panel for the first row and shows the history tab', async () => {
