@@ -104,6 +104,8 @@ export interface Program extends Reference {
   slots: (Slot & { id: string; is_active: boolean })[]
   schedule: Schedule
   schedule_text: string
+  /** Ditagih iuran bulanan (Keuangan → Tarif). Program musiman/acara dan "Latihan bersama" = false. */
+  billed_monthly?: boolean
 }
 
 // ── Generic resource hooks ─────────────────────────────────────────────────
