@@ -16,8 +16,10 @@ import { classLevels, programs as programsApi, useCoaches } from '@/features/tra
 import { apiMessage } from '@/pages/curriculum/model'
 import {
   ISSUE_TABLE_LABEL,
+  INVOICE_CHIP,
   STATUS_LABEL,
   STATUS_LOOK,
+  currentMonthShort,
   eventLabel,
   fillLabel,
   formatDate,
@@ -354,7 +356,7 @@ export function AnggotaPage() {
                 <span role="columnheader">ANGGOTA · ORANG TUA</span>
                 <span role="columnheader">LEVEL · PROGRAM</span>
                 <span role="columnheader" className="am-col--right">HADIR</span>
-                <span role="columnheader">IURAN DES</span>
+                <span role="columnheader">{`IURAN ${currentMonthShort()}`}</span>
                 <span role="columnheader">ASESMEN</span>
                 <span role="columnheader">STATUS</span>
               </div>
@@ -477,6 +479,24 @@ function renderHadirCell(item: Pick<MemberListItem, 'status' | 'attendance_pct' 
   )
 }
 
+function renderIuranCell(item: Pick<MemberListItem, 'invoice_status' | 'name'>) {
+  const chip = INVOICE_CHIP[item.invoice_status]
+  if (!chip) {
+    return (
+      <span className="am-col--muted" title="Tidak ada tagihan" aria-label={`Iuran ${item.name}: —`}>
+        —
+      </span>
+    )
+  }
+  return (
+    <span aria-label={`Iuran ${item.name}: ${chip.label}`}>
+      <span className="am-pill" style={{ background: chip.bg, color: chip.fg }}>
+        {chip.label}
+      </span>
+    </span>
+  )
+}
+
 function MemberRow({
   item,
   selected,
@@ -530,9 +550,7 @@ function MemberRow({
         </span>
       </span>
       {renderHadirCell(item)}
-      <span className="am-col--muted" title="Belum tersedia" aria-label="Iuran Desember: belum tersedia">
-        —
-      </span>
+      {renderIuranCell(item)}
       <span className="am-col--muted" title="Belum tersedia" aria-label="Asesmen ulang: belum tersedia">
         —
       </span>
@@ -630,7 +648,17 @@ function DetailPanel({
           {m.status === 'nonaktif' || m.attendance_pct == null ? '—' : `${m.attendance_pct}% (3 bulan)`}
         </dd>
         <dt>Iuran</dt>
-        <dd className="am-note am-note--muted">Belum tersedia</dd>
+        <dd>
+          {(() => {
+            const chip = INVOICE_CHIP[m.invoice_status]
+            if (!chip) return <span className="am-note am-note--muted">Tidak ada tagihan</span>
+            return (
+              <span className="am-pill" style={{ background: chip.bg, color: chip.fg }}>
+                {chip.label}
+              </span>
+            )
+          })()}
+        </dd>
       </dl>
 
       <div role="tablist" aria-label="Kelola anggota" className="am-modes">

@@ -329,6 +329,23 @@ export const router = createBrowserRouter([
     },
   },
   {
+    // Keuangan · Iuran anggota (kontrak kelola-iuran.md, design
+    // IuranManagement.dc.html). Read-only without finance.update.
+    path: '/keuangan/iuran',
+    lazy: async () => {
+      const { IuranPage } = await import('../pages/iuran')
+      return {
+        Component: () => (
+          <WithLayout>
+            <PermissionRoute permission="finance.read">
+              <IuranPage />
+            </PermissionRoute>
+          </WithLayout>
+        ),
+      }
+    },
+  },
+  {
     // Keuangan · Tarif (kontrak tarif.md, design v4 papan 5-manajemen).
     // Read-only without finance.update (the page itself gates editing).
     path: '/keuangan/tarif',

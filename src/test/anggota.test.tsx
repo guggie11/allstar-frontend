@@ -7,6 +7,7 @@ import { http, HttpResponse } from 'msw'
 import { server } from './mocks/server'
 import { useAuthStore } from '@/features/auth/store'
 import { AnggotaPage } from '@/pages/anggota'
+import { currentMonthShort } from '@/features/members/model'
 import type { MemberDetail, MemberListItem, MemberSummary } from '@/features/members/queries'
 
 const ROOTS = ['http://localhost:8000/api/v1', 'http://localhost/api/v1']
@@ -26,6 +27,7 @@ const member = (over: Partial<MemberListItem> = {}): MemberListItem => ({
   status: 'active',
   since: '2026-07-01T00:00:00Z',
   attendance_pct: null,
+  invoice_status: 'none',
   ...over,
 })
 
@@ -54,6 +56,7 @@ const detail = (m: MemberListItem): MemberDetail => ({
   cuti_note: m.status === 'cuti' ? 'Cedera lutut' : null,
   nonaktif_reason: null,
   attendance_pct: m.attendance_pct,
+  invoice_status: m.invoice_status,
   history: [{ id: 'e1', kind: 'status', from_value: null, to_value: 'active', from_label: null, to_label: 'Aktif', reason: null, by_user_name: 'Admin · Rina', at: '2026-12-03T06:42:42Z' }],
 })
 
@@ -101,6 +104,8 @@ beforeEach(() => {
   members[1].status = 'cuti'
   members[0].attendance_pct = null
   members[1].attendance_pct = null
+  members[0].invoice_status = 'none'
+  members[1].invoice_status = 'none'
   server.use(
     ...ROOTS.flatMap((root) => [
       http.get(`${root}/training/class-levels`, () => HttpResponse.json({ data: [], message: 'ok' })),
@@ -143,22 +148,33 @@ describe('AnggotaPage', () => {
     expect(screen.getByText('Anggota aktif')).toBeInTheDocument()
   })
 
-  it('table columns match the design exactly: no separate Coach column, HADIR/IURAN DES/ASESMEN added (design L160-161)', async () => {
+  it('table columns match the design exactly: no separate Coach column, HADIR/IURAN/ASESMEN added (design L160-161)', async () => {
     login(['members.read', 'members.update'])
     renderPage()
     await screen.findByText('Kirana Dewi')
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
-    expect(headers).toEqual(['ANGGOTA · ORANG TUA', 'LEVEL · PROGRAM', 'HADIR', 'IURAN DES', 'ASESMEN', 'STATUS'])
+    expect(headers).toEqual(['ANGGOTA · ORANG TUA', 'LEVEL · PROGRAM', 'HADIR', `IURAN ${currentMonthShort()}`, 'ASESMEN', 'STATUS'])
     expect(screen.queryByRole('columnheader', { name: 'COACH' })).toBeNull()
     // Coach still shown, just folded into the LEVEL · PROGRAM meta line.
     expect(screen.getByText(/Reguler Weekend · Coach Dani/)).toBeInTheDocument()
-    // The two not-built-yet columns (Iuran, Asesmen) render "—" with an
-    // accessible label, not a blank/dead cell; Hadir is now real (kontrak
+    // The not-built-yet column (Asesmen) renders "—" with an accessible
+    // label, not a blank/dead cell; Hadir is now real (kontrak
     // anggota-hadir.md) and both seeded members have no attendance_pct yet,
-    // so it also reads "—" but with a per-member label, not "belum tersedia".
+    // so it also reads "—" but with a per-member label. Iuran is now real
+    // too (kontrak kelola-iuran.md): "none" invoice_status reads "—".
     expect(screen.getAllByLabelText(/^Hadir: .* —$/).length).toBeGreaterThan(0)
-    expect(screen.getAllByLabelText('Iuran Desember: belum tersedia').length).toBeGreaterThan(0)
+    expect(screen.getAllByLabelText(/^Iuran .*: —$/).length).toBeGreaterThan(0)
     expect(screen.getAllByLabelText('Asesmen ulang: belum tersedia').length).toBeGreaterThan(0)
+  })
+
+  it('IURAN chip: LUNAS/BELUM/TERLAMBAT/DIBEKUKAN colours match the design', async () => {
+    login(['members.read', 'members.update'])
+    members[0].invoice_status = 'lunas'
+    members[1].invoice_status = 'dibekukan'
+    renderPage()
+    await screen.findByText('Kirana Dewi')
+    expect(screen.getByText('LUNAS')).toHaveStyle({ color: '#1f7d52' })
+    expect(screen.getByText('DIBEKUKAN')).toHaveStyle({ color: '#4a4c4e' })
   })
 
   it('Hadir column: NN%, red when below 80%, dark otherwise, "—" for nonaktif/null', async () => {

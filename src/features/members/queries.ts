@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/shared/api/client'
 import type { ApiSuccess } from '@/shared/api/types'
+import type { MemberInvoiceStatus } from '@/features/finance/queries'
 
 /** Anggota (Kelas + Anggota kontrak §Anggota). Shapes match the real backend
  *  (src/app/schemas/members.py, src/app/api/v1/members/{router,service}.py,
@@ -43,6 +44,10 @@ export interface MemberListItem {
    *  the backend even for nonaktif members — this file is the one that
    *  decides to show "—" for nonaktif/null, not the backend. */
   attendance_pct: number | null
+  /** Status iuran bulan berjalan (kontrak kelola-iuran.md §Frontend):
+   *  "lunas"/"belum"/"terlambat"/"dispensasi" (cuti → chip DIBEKUKAN) or
+   *  "none" when there is no invoice yet (billing starts Feb 2027). */
+  invoice_status: MemberInvoiceStatus
 }
 
 export interface MemberListResponse {
@@ -99,6 +104,8 @@ export interface MemberDetail {
    *  there is no countable (sent) session yet. Computed for nonaktif too —
    *  the UI shows "—" for nonaktif/null, not the backend. */
   attendance_pct: number | null
+  /** Status iuran bulan berjalan (kontrak kelola-iuran.md). */
+  invoice_status: MemberInvoiceStatus
 }
 
 export interface MemberFilters {
