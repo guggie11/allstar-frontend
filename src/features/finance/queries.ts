@@ -402,13 +402,15 @@ export interface ActiveBill {
   reject_reason: string | null
 }
 
-/** schemas.finance.PaymentHistoryItemOut — `kids_text` is already a
- *  ready-to-display joined string (backend builds it), not a kid id list. */
+/** schemas.finance.PaymentHistoryItemOut — `kids_text` is a ready-to-display
+ *  joined string (backend builds it); `kid_ids` is the real filter key for
+ *  "show only this kid's history" (owner follow-up: drop the substring hack). */
 export interface PaymentHistoryItem {
   submission_id: string
   date: string
   title: string
   kids_text: string
+  kid_ids: string[]
   amount: number
   status: PaymentSubmissionStatus
   reject_reason: string | null
@@ -437,6 +439,7 @@ export interface ParentPaymentsPage {
   history: PaymentHistoryItem[]
   rules: PaymentRules
   bank_account: BankAccount | null
+  sender_name_default: string
 }
 
 const FAMILY_PAYMENTS_KEY = ['family', 'payments']

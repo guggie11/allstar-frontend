@@ -9,6 +9,7 @@ import {
   buildRates,
   buildReference,
   buildSummary,
+  currentMonthLabel,
   rp,
   validatePaymentForm,
   validateProofFile,
@@ -28,6 +29,13 @@ const BILLS: ActiveBill[] = [
 describe('rp', () => {
   it('formats rupiah with thousands separator', () => {
     expect(rp(450000)).toBe('Rp 450.000')
+  })
+})
+
+describe('currentMonthLabel', () => {
+  it('formats an ISO date as Indonesian "Bulan Tahun"', () => {
+    expect(currentMonthLabel('2026-12-25')).toBe('Desember 2026')
+    expect(currentMonthLabel('2027-01-05')).toBe('Januari 2027')
   })
 })
 
@@ -118,18 +126,17 @@ describe('buildReference', () => {
 
 describe('buildHistory', () => {
   const hist: PaymentHistoryItem[] = [
-    { submission_id: 'h1', date: '11 Des 2026', title: 'Iuran Desember 2026', kids_text: 'Rafa', amount: 400000, status: 'ditolak', reject_reason: 'Nominal kurang', receipt_available: false },
-    { submission_id: 'h2', date: '4 Des 2026', title: 'Iuran Desember 2026', kids_text: 'Medina', amount: 350000, status: 'diterima', reject_reason: null, receipt_available: true },
+    { submission_id: 'h1', date: '11 Des 2026', title: 'Iuran Desember 2026', kids_text: 'Rafa', kid_ids: ['rafa'], amount: 400000, status: 'ditolak', reject_reason: 'Nominal kurang', receipt_available: false },
+    { submission_id: 'h2', date: '4 Des 2026', title: 'Iuran Desember 2026', kids_text: 'Medina', kid_ids: ['medina'], amount: 350000, status: 'diterima', reject_reason: null, receipt_available: true },
   ]
-  const firstNameOf = { medina: 'Medina', rafa: 'Rafa' }
-  it('filters by shown kid (substring match on kids_text) and maps status labels', () => {
-    const rows = buildHistory(hist, new Set(['medina']), KIDS, firstNameOf)
+  it('filters by shown kid using the backend kid_ids and maps status labels', () => {
+    const rows = buildHistory(hist, new Set(['medina']), KIDS)
     expect(rows).toHaveLength(1)
     expect(rows[0].status).toBe('TERVERIFIKASI')
     expect(rows[0].receiptDisplay).toBe(true)
   })
   it('rejected rows show the reason, others do not', () => {
-    const rows = buildHistory(hist, new Set(), KIDS, firstNameOf)
+    const rows = buildHistory(hist, new Set(), KIDS)
     const rejected = rows.find((r) => r.id === 'h1')!
     expect(rejected.reasonDisplay).toBe(true)
     expect(rejected.reason).toBe('Nominal kurang')
@@ -141,6 +148,10 @@ describe('buildRates', () => {
   it('maps program/level rows to rupiah', () => {
     const rows = buildRates([{ program_name: 'Reguler', class_level_name: 'Weekday', amount: 350000 }])
     expect(rows[0]).toEqual({ label: 'Reguler Weekday', amount: 'Rp 350.000' })
+  })
+  it('skips the level when empty (no trailing space, e.g. Privat)', () => {
+    const rows = buildRates([{ program_name: 'Privat', class_level_name: '', amount: 900000 }])
+    expect(rows[0]).toEqual({ label: 'Privat', amount: 'Rp 900.000' })
   })
 })
 

@@ -5,8 +5,10 @@
  * anak pada satu waktu): chip "anak" di sini memfilter tampilan, bukan
  * berpindah halaman.
  *
- * Shapes diverifikasi field-demi-field terhadap pb-backend commit a3d43b5
- * (schemas/finance.py ParentPaymentsPageOut dkk, api/v1/family/router.py).
+ * Shapes diverifikasi field-demi-field terhadap pb-backend commit 46e55d9
+ * (schemas/finance.py ParentPaymentsPageOut dkk, api/v1/family/router.py);
+ * `kid_ids` dan `sender_name_default` ditambahkan backend menyusul follow-up
+ * owner (commit a3d43b5 -> 46e55d9) dan sudah dipakai di sini.
  *
  * Penyimpangan dari desain (dicatat di laporan tugas):
  * 1. Kalimat "Iuran yang lewat tanggal 10 ... menutup check-in latihan"
@@ -15,12 +17,6 @@
  * 2. "Ajukan dispensasi" tidak membuka form "menu Pesan" (tidak ada) —
  *    tombol langsung mengirim notifikasi in-app ke finance.update dan
  *    menampilkan "Admin akan menghubungi Anda."
- * 3. Backend tidak mengirim nama pengirim default (tidak ada
- *    `sender_name_default`) — kolom "Nama pengirim" dimulai kosong,
- *    bukan terisi nama akun seperti pada desain contoh.
- * 4. Riwayat difilter per anak lewat substring cocok pada `kids_text`
- *    (string siap-tampil dari backend, bukan daftar id) — lihat catatan di
- *    model.ts buildHistory.
  */
 import { useState } from 'react'
 import { Sidebar, apiMessage } from '@/features/family/shell'
@@ -42,6 +38,7 @@ import {
   buildRates,
   buildReference,
   buildSummary,
+  currentMonthLabel,
   validatePaymentForm,
   validateProofFile,
 } from './model'
@@ -103,8 +100,7 @@ export function PembayaranPage() {
   const summary = buildSummary(data.summary)
   const billRows = buildBills(data.active_bills, shownKids, data.kids, picked)
   const rates = buildRates(data.rules.prices)
-  const firstNameOf = Object.fromEntries(data.kids.map((k) => [k.athlete_id, k.name.split(' ')[0]]))
-  const history = buildHistory(data.history, shownKids, data.kids, firstNameOf)
+  const history = buildHistory(data.history, shownKids, data.kids)
 
   const chosen: ActiveBill[] = data.active_bills.filter((b) => picked[b.invoice_id] && b.status !== 'menunggu')
   const pick = buildPickSummary(chosen, ACCENT)
@@ -130,6 +126,10 @@ export function PembayaranPage() {
     if (!chosen.length) return
     setStep('form')
     setError('')
+    // Prefill with the logged-in user's own name (contract: still editable —
+    // the sender may not be the account holder, e.g. a grandparent
+    // transferring on the parent's behalf) — only if the field is untouched.
+    setSender((s) => (s.trim() ? s : data.sender_name_default))
   }
   const cancelPay = () => {
     setStep('idle')
@@ -218,7 +218,7 @@ export function PembayaranPage() {
                   <span className="pf-mono" style={{ fontSize: 13, fontWeight: 600 }}>{k.fee}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontSize: 12, color: '#6c6e70' }}>Bulan ini</span>
+                  <span style={{ fontSize: 12, color: '#6c6e70' }}>{currentMonthLabel(dateISOInTimeZone(new Date()))}</span>
                   <span className="pf-mono pb-pill" style={{ background: k.stBg, color: k.stFg }}>{k.status}</span>
                 </div>
               </div>
@@ -277,7 +277,7 @@ export function PembayaranPage() {
                   <span style={{ fontSize: 13, lineHeight: 1.55, color: '#4a4c4e' }}>
                     Pilih satu atau beberapa tagihan di kiri, lalu tekan <b style={{ fontWeight: 600 }}>Bayar</b>. Tagihan untuk beberapa anak boleh digabung dalam satu transfer.
                   </span>
-                  <ol style={{ margin: 0, padding: '0 0 0 18px', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: '#1b1c1e' }}>
+                  <ol style={{ margin: 0, padding: '0 0 0 18px', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: '#1b1c1e', listStyleType: 'decimal' }}>
                     <li>Transfer sesuai total ke rekening Allstar.</li>
                     <li>Unggah foto bukti transfer.</li>
                     <li>Admin mengecek dan menandai lunas, biasanya 1×24 jam hari kerja.</li>
@@ -405,10 +405,10 @@ export function PembayaranPage() {
             <div style={{ flex: '2 1 360px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
               <section aria-labelledby="pb-at-h" className="pb-card">
                 <h2 id="pb-at-h" style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Aturan iuran</h2>
-                <ul style={{ margin: 0, padding: '0 0 0 18px', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, lineHeight: 1.5 }}>
+                <ul style={{ margin: 0, padding: '0 0 0 18px', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, lineHeight: 1.5, listStyleType: 'disc' }}>
                   <li>Iuran dibayar per bulan, jatuh tempo tanggal <b style={{ fontWeight: 600 }}>{data.rules.due_day}</b> setiap bulan.</li>
                   {rates.map((r) => (
-                    <li key={r.label}>{r.label}: {r.amount} per bulan.</li>
+                    <li key={r.label}>{r.label} {r.amount} per bulan.</li>
                   ))}
                   <li>Pendaftaran gratis, tidak ada biaya pendaftaran.</li>
                   <li>Izin dan libur klub tidak mengurangi iuran bulan berjalan.</li>

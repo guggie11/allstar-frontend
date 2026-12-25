@@ -8,6 +8,17 @@ import type { ActiveBill, PaymentHistoryItem, PaymentKid, PaymentSummary, RulePr
 
 export const rp = (v: number): string => 'Rp ' + Math.round(v).toLocaleString('id-ID')
 
+const MONTHS_LONG = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+]
+
+/** "2026-12-25" (WIB "today" ISO) -> "Desember 2026", untuk label kartu anak
+ *  (desain: "Desember 2026" di tempat "Bulan ini"). */
+export function currentMonthLabel(todayISO: string): string {
+  const [y, m] = todayISO.split('-').map(Number)
+  return `${MONTHS_LONG[m - 1]} ${y}`
+}
+
 const STATUS_LOOK: Record<PaymentKid['status'], [string, string, string] | null> = {
   lunas: ['LUNAS', '#e8f5ee', '#1f7d52'],
   menunggu: ['MENUNGGU VERIFIKASI', '#fff3df', '#8a5a00'],
@@ -181,14 +192,14 @@ const HIST_LOOK: Record<string, [string, string, string]> = {
 }
 
 /**
- * `kids_text` is backend-built plain text (e.g. "Medina & Rafa"), not an id
- * list, so per-kid filtering here is a best-effort substring match on the
- * shown kid's first name — documented deviation (contract gives no ids).
+ * Per-kid filter uses the backend's real `kid_ids` (owner follow-up: this
+ * replaces an earlier best-effort substring match on `kids_text`, which had
+ * no stable id to filter on before the backend added one).
  */
-export function buildHistory(history: PaymentHistoryItem[], shownKids: Set<string>, kidsAll: PaymentKid[], firstNameOf: Record<string, string>): HistoryRowVM[] {
+export function buildHistory(history: PaymentHistoryItem[], shownKids: Set<string>, kidsAll: PaymentKid[]): HistoryRowVM[] {
   const all = shownKids.size === 0 || kidsAll.every((k) => shownKids.has(k.athlete_id))
   return history
-    .filter((h) => all || [...shownKids].some((id) => firstNameOf[id] && h.kids_text.includes(firstNameOf[id])))
+    .filter((h) => all || h.kid_ids.some((id) => shownKids.has(id)))
     .map((h) => {
       const [label, bg, fg] = HIST_LOOK[h.status] ?? HIST_LOOK.menunggu!
       return {
@@ -213,7 +224,7 @@ export interface RateRowVM {
 }
 
 export function buildRates(prices: RulePrice[]): RateRowVM[] {
-  return prices.map((r) => ({ label: `${r.program_name} ${r.class_level_name}`, amount: rp(r.amount) }))
+  return prices.map((r) => ({ label: r.class_level_name ? `${r.program_name} ${r.class_level_name}` : r.program_name, amount: rp(r.amount) }))
 }
 
 /** Validasi form bayar — pesan Indonesia, mis. kontrak §Domain "Rules". */

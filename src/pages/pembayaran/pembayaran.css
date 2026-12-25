@@ -18,7 +18,7 @@
   display: flex; flex-direction: column; gap: 8px;
 }
 .pb-kidcard-av { width: 30px; height: 30px; border-radius: 50%; color: #ffffff; display: grid; place-items: center; font-size: 11px; font-weight: 600; }
-.pb-pill { padding: 3px 7px; border-radius: 5px; letter-spacing: 0.04em; }
+.pb-pill { padding: 3px 7px; border-radius: 5px; letter-spacing: 0.04em; font-size: 10px; }
 
 .pb-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .pb-card {
