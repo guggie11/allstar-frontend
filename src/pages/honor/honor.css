@@ -1,0 +1,109 @@
+.hn-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.hn-mono {
+  font-family: 'Geist Mono', monospace;
+}
+.hn-rule {
+  background: #f4f4f4;
+  border: 1px solid #e2e3e3;
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+.hn-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 14px 18px;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 18px;
+}
+.hn-seg {
+  display: flex;
+  gap: 4px;
+  background: #f4f4f4;
+  border-radius: 12px;
+  padding: 4px;
+}
+.hn-seg button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.hn-field-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #4a4c4e;
+}
+.hn-select {
+  min-height: 34px;
+  border-radius: 9px;
+  border: 1px solid #dcdddd;
+  padding: 0 8px;
+  font-family: inherit;
+  font-size: 13px;
+  background: #ffffff;
+}
+.hn-tbl {
+  display: flex;
+  flex-direction: column;
+  min-width: 720px;
+}
+.hn-tbl__head {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) 96px 180px minmax(100px, 1fr) 90px;
+  gap: 10px;
+  padding: 8px 4px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: #6c6e70;
+  border-bottom: 1px solid #e9eaea;
+}
+.hn-tbl__row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) 96px 180px minmax(100px, 1fr) 90px;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 4px;
+  border-bottom: 1px solid #f2f2f2;
+}
+.hn-money {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid #e2e3e3;
+  border-radius: 9px;
+  background: #ffffff;
+}
+.hn-money input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+}
+.hn-money input:focus {
+  outline: none;
+}
+@media (pointer: coarse) {
+  .hn-seg button,
+  .hn-select {
+    min-height: 44px;
+  }
+}

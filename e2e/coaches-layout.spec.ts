@@ -45,10 +45,39 @@ const STAFF = [
     work_hours: 'Sen–Sab · 07.00–12.00', status: 'active', joined_year: 2024, note: null, documents: [], account: null },
 ]
 
-async function mockBackend(page: Page, overrides: { coaches?: typeof COACHES } = {}) {
+const PAYROLL_COMPONENTS = [
+  { code: 'gp', name: 'Gaji pokok', type: 'TETAP', unit: null, source: 'Per orang', audience: 'both', default_rate: null, order_index: 0, used_count: 2 },
+  { code: 's3', name: 'Sesi reguler 3 jam', type: 'SATUAN', unit: '/sesi', source: 'Tarif bawaan', audience: 'coach', default_rate: 125000, order_index: 3, used_count: 1 },
+  { code: 'tr', name: 'Uang transport', type: 'SATUAN', unit: '/hadir', source: 'Tarif bawaan', audience: 'both', default_rate: 20000, order_index: 7, used_count: 1 },
+]
+const CONTRACT_HC = {
+  person_type: 'coach', person_id: 'hc', name: 'Rina Head',
+  current: {
+    id: 'c-hc', kind: 'tetap', contract_until: '2027-12-31', bank_name: 'BCA', bank_account_holder: 'Rina Head',
+    bank_account_number: '····4321', note: null, effective_from: '2026-01-01', scheme: 'CAMPURAN',
+    components: [
+      { code: 'gp', name: 'Gaji pokok', type: 'TETAP', unit: null, audience: 'both', amount: 2500000, source: 'khusus' },
+      { code: 's3', name: 'Sesi reguler 3 jam', type: 'SATUAN', unit: '/sesi', audience: 'coach', amount: 125000, source: 'tarif bawaan' },
+    ],
+  },
+  scheduled: null, next_period_start: '2027-01-26', is_first: false,
+}
+const CONTRACT_STAFF = {
+  person_type: 'staff', person_id: 'rina-adm', name: 'Rina Admin',
+  current: {
+    id: 'c-rina', kind: 'tetap', contract_until: '2027-12-31', bank_name: 'BRI', bank_account_holder: 'Rina Admin',
+    bank_account_number: '····7777', note: null, effective_from: '2026-01-01', scheme: 'GAJI TETAP',
+    components: [{ code: 'gp', name: 'Gaji pokok', type: 'TETAP', unit: null, audience: 'both', amount: 3500000, source: 'khusus' }],
+  },
+  scheduled: null, next_period_start: '2027-01-26', is_first: false,
+}
+const CONTRACT_EMPTY = { person_type: 'coach', person_id: 'x', name: 'X', current: null, scheduled: null, next_period_start: '2027-01-26', is_first: true }
+
+
+async function mockBackend(page: Page, overrides: { coaches?: typeof COACHES; permissions?: string[] } = {}) {
   await page.route('**/api/v1/auth/refresh', (route) => route.fulfill({ json: { data: { access_token: 'test-token' }, message: 'OK' } }))
   await page.route('**/api/v1/auth/me', (route) =>
-    route.fulfill({ json: { data: { id: 'u1', name: 'Admin', email: 'admin@test.com', status: 'active', roles: [{ slug: 'super-admin', name: 'Super Admin' }], permissions: ['training.read', 'training.create', 'training.update', 'training.delete'] }, message: 'OK' } }),
+    route.fulfill({ json: { data: { id: 'u1', name: 'Admin', email: 'admin@test.com', status: 'active', roles: [{ slug: 'super-admin', name: 'Super Admin' }], permissions: overrides.permissions ?? ['training.read', 'training.create', 'training.update', 'training.delete', 'payroll.read', 'payroll.update'] }, message: 'OK' } }),
   )
   await page.route('**/api/v1/settings/public', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
   await page.route('**/api/v1/menus/my-menu**', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
@@ -61,6 +90,12 @@ async function mockBackend(page: Page, overrides: { coaches?: typeof COACHES } =
   await page.route('**/api/v1/training/programs', (route) => route.fulfill({ json: { data: PROGRAMS, message: 'OK' } }))
   await page.route('**/api/v1/training/venues', (route) => route.fulfill({ json: { data: VENUES, message: 'OK' } }))
   await page.route('**/api/v1/training/disciplines', (route) => route.fulfill({ json: { data: DISCS, message: 'OK' } }))
+
+  await page.route('**/api/v1/payroll/components', (route) => route.fulfill({ json: { data: PAYROLL_COMPONENTS, message: 'OK' } }))
+  await page.route('**/api/v1/payroll/contracts/coach/hc', (route) => route.fulfill({ json: { data: CONTRACT_HC, message: 'OK' } }))
+  await page.route('**/api/v1/payroll/contracts/coach/vk', (route) => route.fulfill({ json: { data: CONTRACT_EMPTY, message: 'OK' } }))
+  await page.route('**/api/v1/payroll/contracts/staff/rina-adm', (route) => route.fulfill({ json: { data: CONTRACT_STAFF, message: 'OK' } }))
+  await page.route('**/api/v1/payroll/contracts/staff/bersih', (route) => route.fulfill({ json: { data: CONTRACT_EMPTY, message: 'OK' } }))
 }
 
 async function noOverflow(page: Page) {
@@ -118,7 +153,8 @@ for (const w of WIDTHS) {
       await expect(page.getByRole('article', { name: 'Rina Head' })).toBeVisible()
       await expect(page.getByText('LEVEL YANG DIPEGANG')).toBeVisible()
       await expect(page.getByText('Akun aplikasi: Head coach')).toBeVisible()
-      await expect(page.getByText('Diatur setelah fitur Honor & gaji tersedia.')).toBeVisible()
+      await expect(page.getByText('Kontrak & honor')).toBeVisible()
+      await expect(page.getByText('CAMPURAN')).toBeVisible()
       await expect(page.getByText('Muncul setelah absensi & penilaian berjalan.')).toBeVisible()
       await noOverflow(page)
       await cardScreenshot(page, `cp-coach-detail-${w.name}`)

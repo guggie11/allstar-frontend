@@ -477,12 +477,15 @@ describe('CoachesPage', () => {
     expect(staffPatches[0].body.account_email).toBe('')
   })
 
-  it('Kontrak & honor and Kinerja are static placeholders with no numbers or buttons', async () => {
+  it('Kinerja is a static placeholder; Kontrak & honor is now the live payroll card', async () => {
     login(MANAGE)
     renderPage()
     const card = await screen.findByRole('article', { name: 'Rina Head' })
-    expect(within(card).getByText('Diatur setelah fitur Honor & gaji tersedia.')).toBeInTheDocument()
     expect(within(card).getByText('Muncul setelah absensi & penilaian berjalan.')).toBeInTheDocument()
+    // MANAGE (training.*) does not include payroll.read, and this login is
+    // not the person themselves: the Kontrak & honor card is hidden, not a
+    // placeholder (honor-tahap1.md: "visible with payroll.read or self").
+    expect(within(card).queryByText('Kontrak & honor')).not.toBeInTheDocument()
     expect(screen.queryByText(/Honor & gaji Desember/)).toBeNull()
   })
 
