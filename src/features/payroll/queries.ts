@@ -49,9 +49,10 @@ export interface PayrollSettingsInput {
 
 const SETTINGS_KEY = ['payroll', 'settings']
 
-export function usePayrollSettings() {
+export function usePayrollSettings(enabled = true) {
   return useQuery({
     queryKey: SETTINGS_KEY,
+    enabled,
     queryFn: async () => (await apiClient.get<ApiSuccess<PayrollSettingsResponse>>('/payroll/settings')).data.data,
   })
 }
@@ -159,11 +160,13 @@ export interface PayrollContractInput {
   contract_until: string | null
   bank_name: string | null
   bank_account_holder: string | null
-  /** Full replace, same as every other field here (PUT always creates a
-   *  new version row) — null clears the number, there is no "omit to
-   *  keep unchanged". If the viewer cannot see the full number they must
-   *  re-type it to keep it (contract §Frontend). */
-  bank_account_number: string | null
+  /** Full replace like every other field here (PUT always creates a new
+   *  version row) — EXCEPT this one key: omit it entirely to keep the
+   *  existing stored number unchanged (the server fills it in from the
+   *  latest existing version). Send `null` to explicitly clear it, or a
+   *  value to replace it. Only omittable when the viewer cannot see the
+   *  full number (ContractCard; contract §Frontend review fix). */
+  bank_account_number?: string | null
   note: string | null
   components: PayrollContractComponentInput[]
 }

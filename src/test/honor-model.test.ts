@@ -25,6 +25,9 @@ describe('buildComponentRows', () => {
   it('shows "Belum diatur" styling markers when default_rate is null', () => {
     const rows = buildComponentRows([comp({ code: 'tj', default_rate: null })], {})
     expect(rows[0].val).toBe('')
+    expect(rows[0].unset).toBe(true)
+    expect(rows[0].border).toBe('#c99a2e')
+    expect(rows[0].bg).toBe('#fbf3dd')
   })
 
   it('gp and ks are not rate-editable (gp is per-contract, ks is manual)', () => {
@@ -33,12 +36,21 @@ describe('buildComponentRows', () => {
       {},
     )
     expect(rows.every((r) => !r.editable)).toBe(true)
+    // gp/ks are never rate-editable, so "unset" (the empty-rate amber hint
+    // for editable inputs) does not apply to them.
+    expect(rows.every((r) => !r.unset)).toBe(true)
   })
 
   it('flags a changed rate against the catalog default', () => {
     const rows = buildComponentRows([comp({ default_rate: 125000 })], { s3: '150000' })
     expect(rows[0].changed).toBe(true)
     expect(rows[0].val).toBe('150.000')
+    expect(rows[0].unset).toBe(false)
+  })
+
+  it('carries the catalog SUMBER ANGKA (source) field through', () => {
+    const rows = buildComponentRows([comp({ source: 'Absensi coach' })], {})
+    expect(rows[0].source).toBe('Absensi coach')
   })
 
   it('percent components show % as unit/prefix', () => {

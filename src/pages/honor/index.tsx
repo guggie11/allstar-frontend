@@ -112,8 +112,8 @@ export function HonorPage() {
       <div className="hn-rule" role="note">
         <span className="hn-mono" style={{ fontSize: 10, letterSpacing: '0.08em', color: '#6c6e70' }}>ATURAN HONOR</span>
         <p style={{ margin: '4px 0 0', fontSize: 13, lineHeight: 1.5, color: '#4a4c4e' }}>
-          Honor dihitung dari absensi dan data yang sudah diverifikasi. Rincian gaji hanya terlihat oleh Owner, Admin
-          keuangan, dan orang yang bersangkutan.
+          Honor dihitung dari absensi dan data yang sudah diverifikasi. Rincian gaji hanya terlihat oleh pengguna
+          dengan izin Honor &amp; gaji (atur di Roles &amp; Permissions) dan orang yang bersangkutan.
         </p>
       </div>
 
@@ -199,7 +199,7 @@ export function HonorPage() {
               <span role="columnheader">KOMPONEN</span>
               <span role="columnheader">JENIS</span>
               <span role="columnheader">TARIF BAWAAN</span>
-              <span role="columnheader">SATUAN</span>
+              <span role="columnheader">SUMBER ANGKA</span>
               <span role="columnheader" style={{ textAlign: 'right' }}>DIPAKAI</span>
             </div>
             {rows.map((r) => (
@@ -210,12 +210,13 @@ export function HonorPage() {
                 </span>
                 <span>
                   {r.editable && canUpdate ? (
-                    <label className="hn-money" style={{ borderColor: r.border, background: r.bg }}>
+                    <label className={`hn-money${r.unset ? ' hn-money--empty' : ''}`} style={{ borderColor: r.border, background: r.bg }}>
                       <span className="hn-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{r.prefix}</span>
                       <input
                         inputMode="numeric"
                         aria-label={`Tarif ${r.name}`}
                         value={r.val}
+                        placeholder={r.unset ? 'Belum diatur' : undefined}
                         onChange={(e) => setRate(r.code, e.target.value)}
                         onBlur={() => saveRate(r.code)}
                       />
@@ -229,7 +230,7 @@ export function HonorPage() {
                     <span style={{ fontSize: 12, color: '#4a4c4e' }}>{r.fixedText}</span>
                   )}
                 </span>
-                <span style={{ fontSize: 12, color: '#6c6e70' }}>{r.unit}</span>
+                <span style={{ fontSize: 12, color: '#6c6e70' }}>{r.source}</span>
                 <span className="hn-mono" style={{ fontSize: 11, textAlign: 'right', color: '#4a4c4e' }}>{r.used} ORANG</span>
               </div>
             ))}

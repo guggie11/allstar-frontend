@@ -19,6 +19,7 @@ import {
   type PersonType,
   usePayrollComponents,
   usePayrollContract,
+  usePayrollSettings,
   useUpdatePayrollContract,
 } from '@/features/payroll/queries'
 import { apiMessage } from '@/pages/curriculum/model'
@@ -90,6 +91,7 @@ export function ContractCard({
 
   const { data, isLoading } = usePayrollContract(personType, canRead || isSelf ? personId : null)
   const { data: catalog = [] } = usePayrollComponents(canRead || isSelf)
+  const { data: settings } = usePayrollSettings(canUpdate)
   const update = useUpdatePayrollContract(personType, personId)
 
   const [editing, setEditing] = useState(false)
@@ -147,16 +149,21 @@ export function ContractCard({
       return { code: c.code, amount: c.amount.trim() ? v : null }
     })
     // PUT always creates a brand-new version row (no partial update): every
-    // field is resent, including bank_account_number — null clears it, so a
-    // masked value the viewer cannot see must be re-typed to survive a save.
+    // field is resent, including bank_account_number — EXCEPT when the
+    // viewer cannot see the full number: then an empty field means "leave
+    // it as-is", so the key is omitted entirely rather than sent as null
+    // (which would clear it) — the server fills it back in from the
+    // existing version (contract §Frontend review fix).
     const body: PayrollContractInput = {
       kind: draft.kind,
       contract_until: draft.until || null,
       bank_name: draft.bankName.trim() || null,
       bank_account_holder: draft.bankHolder.trim() || null,
-      bank_account_number: draft.bankNumber.trim() || null,
       note: draft.note.trim() || null,
       components,
+    }
+    if (seeBank || draft.bankNumber.trim()) {
+      body.bank_account_number = draft.bankNumber.trim() || null
     }
     update.mutate(body, {
       onSuccess: () => {
@@ -172,7 +179,7 @@ export function ContractCard({
   const nextLabel = monthLabel(data.next_period_start)
   const noteText = editing
     ? data.is_first
-      ? 'Kontrak baru berlaku mulai periode ini.'
+      ? `Kontrak baru berlaku mulai periode ini${settings ? ` (${monthLabel(settings.current_period.start)})` : ''}.`
       : `Perubahan kontrak berlaku mulai periode honor berikutnya (${nextLabel}). Tarif satuan mengikuti tarif bawaan di Honor & gaji.`
     : isCoach
       ? 'Jumlah sesi, privat, dan asesmen diambil dari absensi coach dan Kelas & jadwal. Bonus juara dari riwayat lomba terverifikasi.'
@@ -252,12 +259,12 @@ export function ContractCard({
                 className="cm-fi"
                 aria-label="Nomor rekening gaji"
                 value={draft.bankNumber}
-                placeholder={seeBank ? '' : 'Masukkan ulang untuk mengubah'}
+                placeholder={seeBank ? '' : 'Kosongkan untuk tetap memakai nomor ····1234'}
                 onChange={(e) => setDraft({ ...draft, bankNumber: e.target.value.replace(/[^0-9]/g, '') })}
               />
               {!seeBank && (
                 <span className="cm-muted" style={{ fontSize: 11 }}>
-                  Nomor disembunyikan dari Anda. Kosongkan akan menghapus nomor rekening tersimpan — masukkan ulang untuk mengubah atau mempertahankannya.
+                  Kosongkan untuk tetap memakai nomor ····1234
                 </span>
               )}
             </label>

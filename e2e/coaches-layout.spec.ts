@@ -72,12 +72,18 @@ const CONTRACT_STAFF = {
   scheduled: null, next_period_start: '2027-01-26', is_first: false,
 }
 const CONTRACT_EMPTY = { person_type: 'coach', person_id: 'x', name: 'X', current: null, scheduled: null, next_period_start: '2027-01-26', is_first: true }
+const PAYROLL_SETTINGS = {
+  current: { id: 'v1', cycle: 'bulanan', cutoff: 'tgl25', payday: 'tgl31', effective_from: '2026-11-26', created_at: '2020-01-01T00:00:00Z' },
+  scheduled: null,
+  current_period: { start: '2026-11-26', end: '2026-12-25', payday: '2026-12-31' },
+  next_period_start: '2026-12-26',
+}
 
 
-async function mockBackend(page: Page, overrides: { coaches?: typeof COACHES; permissions?: string[] } = {}) {
+async function mockBackend(page: Page, overrides: { coaches?: typeof COACHES; permissions?: string[]; roles?: Array<{ slug: string; name: string }> } = {}) {
   await page.route('**/api/v1/auth/refresh', (route) => route.fulfill({ json: { data: { access_token: 'test-token' }, message: 'OK' } }))
   await page.route('**/api/v1/auth/me', (route) =>
-    route.fulfill({ json: { data: { id: 'u1', name: 'Admin', email: 'admin@test.com', status: 'active', roles: [{ slug: 'super-admin', name: 'Super Admin' }], permissions: overrides.permissions ?? ['training.read', 'training.create', 'training.update', 'training.delete', 'payroll.read', 'payroll.update'] }, message: 'OK' } }),
+    route.fulfill({ json: { data: { id: 'u1', name: 'Admin', email: 'admin@test.com', status: 'active', roles: overrides.roles ?? [{ slug: 'super-admin', name: 'Super Admin' }], permissions: overrides.permissions ?? ['training.read', 'training.create', 'training.update', 'training.delete', 'payroll.read', 'payroll.update'] }, message: 'OK' } }),
   )
   await page.route('**/api/v1/settings/public', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
   await page.route('**/api/v1/menus/my-menu**', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
@@ -92,6 +98,7 @@ async function mockBackend(page: Page, overrides: { coaches?: typeof COACHES; pe
   await page.route('**/api/v1/training/disciplines', (route) => route.fulfill({ json: { data: DISCS, message: 'OK' } }))
 
   await page.route('**/api/v1/payroll/components', (route) => route.fulfill({ json: { data: PAYROLL_COMPONENTS, message: 'OK' } }))
+  await page.route('**/api/v1/payroll/settings', (route) => route.fulfill({ json: { data: PAYROLL_SETTINGS, message: 'OK' } }))
   await page.route('**/api/v1/payroll/contracts/coach/hc', (route) => route.fulfill({ json: { data: CONTRACT_HC, message: 'OK' } }))
   await page.route('**/api/v1/payroll/contracts/coach/vk', (route) => route.fulfill({ json: { data: CONTRACT_EMPTY, message: 'OK' } }))
   await page.route('**/api/v1/payroll/contracts/staff/rina-adm', (route) => route.fulfill({ json: { data: CONTRACT_STAFF, message: 'OK' } }))
@@ -276,6 +283,32 @@ for (const w of WIDTHS) {
       await expect(toggle).toHaveAttribute('title', 'Akun sudah dihapus')
       await noOverflow(page)
       await cardScreenshot(page, 'cp-account-deleted-1440')
+    })
+
+    test('ubah kontrak: nomor rekening tersembunyi dikosongkan, bukan diisi ulang (1440)', async ({ page }) => {
+      test.skip(w.name !== '1440', 'cukup satu lebar, review fix bank_account_number')
+      await mockBackend(page, { roles: [{ slug: 'payroll-editor', name: 'Payroll Editor' }], permissions: ['training.read', 'training.create', 'training.update', 'training.delete', 'payroll.read', 'payroll.update'] })
+      await page.goto('/coaches')
+      await expect(page.getByRole('article', { name: 'Rina Head' })).toBeVisible()
+      await page.getByRole('button', { name: 'Ubah kontrak' }).click()
+      await expect(page.getByText('Kosongkan untuk tetap memakai nomor ····1234')).toBeVisible()
+      await expect(page.getByLabel('Nomor rekening gaji')).toHaveValue('')
+      await expect(page.getByText(/berlaku mulai periode honor berikutnya/)).toBeVisible()
+      await noOverflow(page)
+      await page.getByText(/berlaku mulai periode honor berikutnya/).scrollIntoViewIfNeeded()
+      await page.screenshot({ path: shot('cp-contract-edit-1440'), fullPage: true })
+
+      let putBody: Record<string, unknown> | null = null
+      await page.route('**/api/v1/payroll/contracts/coach/hc', async (route) => {
+        if (route.request().method() === 'PUT') {
+          putBody = JSON.parse(route.request().postData() ?? '{}')
+          return route.fulfill({ json: { data: CONTRACT_HC, message: 'OK' } })
+        }
+        return route.fulfill({ json: { data: CONTRACT_HC, message: 'OK' } })
+      })
+      await page.getByRole('button', { name: 'Selesai' }).click()
+      await expect.poll(() => putBody !== null).toBe(true)
+      expect(putBody && 'bank_account_number' in putBody).toBe(false)
     })
 
     test(`akun dihapus + undangan masih pending: hanya AKUN DIHAPUS yang tampil (${w.name})`, async ({ page }) => {

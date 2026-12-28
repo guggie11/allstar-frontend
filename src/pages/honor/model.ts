@@ -67,6 +67,13 @@ export interface ComponentRowVM {
   bg: string
   changed: boolean
   used: number
+  /** SUMBER ANGKA column (design HonorManagement.dc.html): where the
+   *  amount comes from, e.g. "Absensi coach", "Input manual". */
+  source: string
+  /** No default rate set at all (ignoring any in-progress draft) — render
+   *  the amber "Belum diatur" state, in both read-only AND edit mode
+   *  (review fix: the edit-mode input used to show no hint at all). */
+  unset: boolean
 }
 
 const TYPE_LOOK: Record<PayrollComponent['type'], [string, string]> = {
@@ -89,6 +96,7 @@ export function buildComponentRows(components: PayrollComponent[], draft: Record
       const hasDraft = draftVal !== undefined
       const shown = hasDraft ? draftVal : c.default_rate != null ? String(c.default_rate) : ''
       const changed = editable && hasDraft && parseAmount(draftVal) !== c.default_rate
+      const unset = editable && c.default_rate == null
       return {
         code: c.code,
         name: c.name,
@@ -100,10 +108,12 @@ export function buildComponentRows(components: PayrollComponent[], draft: Record
         prefix: c.type === 'PERSEN' ? '' : 'Rp',
         unit: c.type === 'PERSEN' ? '%' : c.unit ?? '',
         val: shown === '' ? '' : fmtInput(shown),
-        border: changed ? '#c99a2e' : '#e2e3e3',
-        bg: changed ? '#fbf3dd' : '#ffffff',
+        border: changed ? '#c99a2e' : unset ? '#c99a2e' : '#e2e3e3',
+        bg: changed ? '#fbf3dd' : unset ? '#fbf3dd' : '#ffffff',
         changed,
         used: c.used_count,
+        source: c.source,
+        unset,
       }
     })
 }

@@ -63,17 +63,31 @@ for (const w of WIDTHS) {
       await page.goto('/keuangan/honor')
       await expect(page.getByRole('heading', { name: 'Honor & gaji' })).toBeVisible()
       await expect(page.getByText('ATURAN HONOR')).toBeVisible()
+      await expect(
+        page.getByText('Rincian gaji hanya terlihat oleh pengguna dengan izin Honor & gaji (atur di Roles & Permissions) dan orang yang bersangkutan.'),
+      ).toBeVisible()
       await expect(page.getByText('Komponen honor', { exact: true })).toBeVisible()
+      await expect(page.getByRole('columnheader', { name: 'SUMBER ANGKA' })).toBeVisible()
+      await expect(page.getByRole('columnheader', { name: 'SATUAN' })).toHaveCount(0)
       await expect(page.getByText('4 ORANG')).toBeVisible()
       await noOverflow(page)
       await page.screenshot({ path: shot(`hn-page-${w.name}`), fullPage: true })
     })
 
-    test(`tarif belum diatur tampil amber saat hanya baca (${w.name})`, async ({ page }) => {
+    test(`tarif belum diatur tampil amber baik saat baca maupun saat edit (${w.name})`, async ({ page }) => {
       await mockBackend(page, ['payroll.read'])
       await page.goto('/keuangan/honor')
       await expect(page.getByText('Komponen honor', { exact: true })).toBeVisible()
       await expect(page.getByText('Belum diatur')).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`tarif belum diatur: input "Lembur" juga tampil hint amber saat edit (${w.name})`, async ({ page }) => {
+      await mockBackend(page, ['payroll.read', 'payroll.update'])
+      await page.goto('/keuangan/honor')
+      await expect(page.getByText('Komponen honor', { exact: true })).toBeVisible()
+      const lemburInput = page.getByRole('textbox', { name: 'Tarif Lembur' })
+      await expect(lemburInput).toHaveAttribute('placeholder', 'Belum diatur')
       await noOverflow(page)
     })
 

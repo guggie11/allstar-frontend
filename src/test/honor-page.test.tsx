@@ -71,6 +71,21 @@ describe('HonorPage — komponen honor', () => {
     expect(await screen.findByText('Belum diatur')).toBeInTheDocument()
   })
 
+  it('with payroll.update, an unset rate still shows the amber "Belum diatur" hint in the edit input', async () => {
+    login(['payroll.read', 'payroll.update'])
+    renderPage()
+    const input = await screen.findByRole('textbox', { name: 'Tarif Tunjangan Head Coach' })
+    expect(input).toHaveAttribute('placeholder', 'Belum diatur')
+  })
+
+  it('shows the SUMBER ANGKA column instead of SATUAN, with the catalog source text', async () => {
+    login(['payroll.read'])
+    renderPage()
+    expect(await screen.findByText('SUMBER ANGKA')).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'SATUAN' })).not.toBeInTheDocument()
+    expect(screen.getAllByText('Tarif bawaan').length).toBeGreaterThan(0)
+  })
+
   it('shows DIPAKAI n ORANG per component', async () => {
     login(['payroll.read'])
     renderPage()
