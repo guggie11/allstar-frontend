@@ -378,6 +378,25 @@ export const router = createBrowserRouter([
     },
   },
   {
+    // Keuangan · Honor & gaji Tahap 1 (kontrak honor-tahap1.md, design
+    // HonorManagement.dc.html). Gated on payroll.read — intentionally not
+    // finance.read, so a coach/head-coach holding only payroll.read (and
+    // not finance.read) can still reach the contract/cycle settings.
+    path: '/keuangan/honor',
+    lazy: async () => {
+      const { HonorPage } = await import('../pages/honor')
+      return {
+        Component: () => (
+          <WithLayout>
+            <PermissionRoute permission="payroll.read">
+              <HonorPage />
+            </PermissionRoute>
+          </WithLayout>
+        ),
+      }
+    },
+  },
+  {
     // Pengaturan · data acuan (PRD v1.4 F-31). Management only.
     path: '/master-data',
     lazy: async () => {

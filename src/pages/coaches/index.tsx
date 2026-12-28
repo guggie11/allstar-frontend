@@ -26,6 +26,7 @@ import {
 import { classLevels, disciplines as disciplineApi, programs as programApi, venues as venueApi } from '@/features/training/queries'
 import { formatPhoneDisplay } from '@/features/family/model'
 import { apiMessage } from '@/pages/curriculum/model'
+import { ContractCard } from './ContractCard'
 import {
   CERT_LOOK,
   DAYS,
@@ -1101,7 +1102,7 @@ function CoachDetail(p: CoachDetailProps) {
         </div>
       </section>
 
-      <PlaceholderCard title="Kontrak & honor" text="Diatur setelah fitur Honor & gaji tersedia." />
+      <ContractCard personType="coach" personId={sel.id} isCoach isHeadCoach={sel.position === 'head_coach'} selfUserId={sel.user_id} />
 
       <div className="cm-two">
         <DocList
@@ -1275,7 +1276,7 @@ function StaffDetail(p: StaffDetailProps) {
         </section>
       </div>
 
-      <PlaceholderCard title="Kontrak & honor" text="Diatur setelah fitur Honor & gaji tersedia." />
+      <ContractCard personType="staff" personId={sel.id} isCoach={false} isHeadCoach={false} selfUserId={sel.account?.user_id ?? null} />
 
       <div className="cm-two">
         <DocList
