@@ -25,6 +25,9 @@ const COMPONENTS = [
   { code: 's3', name: 'Sesi reguler 3 jam', type: 'SATUAN', unit: '/sesi', source: 'Tarif bawaan', audience: 'coach', default_rate: 125000, order_index: 3, used_count: 4 },
   { code: 'pv', name: 'Bagi hasil privat', type: 'PERSEN', unit: '%', source: '% dari iuran', audience: 'coach', default_rate: 35, order_index: 5, used_count: 3 },
   { code: 'lm', name: 'Lembur', type: 'SATUAN', unit: '/jam', source: 'Manual', audience: 'both', default_rate: null, order_index: 9, used_count: 0 },
+  { code: 'as', name: 'Penilaian / asesmen ulang', type: 'SATUAN', unit: '/atlet', source: 'Asesmen ulang', audience: 'coach', default_rate: null, order_index: 6, used_count: 0 },
+  { code: 'tr', name: 'Uang transport', type: 'SATUAN', unit: '/hadir', source: 'Absensi', audience: 'both', default_rate: null, order_index: 7, used_count: 0 },
+  { code: 'emas', name: 'Bonus juara · emas', type: 'BONUS', unit: '/medali', source: 'Riwayat lomba terverifikasi', audience: 'coach', default_rate: null, order_index: 10, used_count: 0 },
   { code: 'ks', name: 'Kasbon', type: 'POTONGAN', unit: null, source: 'Manual', audience: 'both', default_rate: null, order_index: 14, used_count: 0 },
 ]
 
@@ -78,7 +81,7 @@ for (const w of WIDTHS) {
       await mockBackend(page, ['payroll.read'])
       await page.goto('/keuangan/honor')
       await expect(page.getByText('Komponen honor', { exact: true })).toBeVisible()
-      await expect(page.getByText('Belum diatur')).toBeVisible()
+      await expect(page.getByText('Belum diatur').first()).toBeVisible()
       await noOverflow(page)
     })
 
@@ -88,6 +91,18 @@ for (const w of WIDTHS) {
       await expect(page.getByText('Komponen honor', { exact: true })).toBeVisible()
       const lemburInput = page.getByRole('textbox', { name: 'Tarif Lembur' })
       await expect(lemburInput).toHaveAttribute('placeholder', 'Belum diatur')
+      // The placeholder must not be clipped (was "Belum diatu" at 820px).
+      const clipped = await page.evaluate(() => {
+        const ctx = document.createElement('canvas').getContext('2d')!
+        return [...document.querySelectorAll<HTMLInputElement>('input[placeholder="Belum diatur"]')]
+          .filter((el) => {
+            const cs = getComputedStyle(el, '::placeholder')
+            ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`
+            return ctx.measureText(el.placeholder).width > el.clientWidth
+          })
+          .map((el) => el.getAttribute('aria-label'))
+      })
+      expect(clipped).toEqual([])
       await noOverflow(page)
     })
 
