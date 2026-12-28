@@ -1,11 +1,24 @@
 import { useEffect, useState } from 'react'
+import { useAuthStore } from '@/features/auth/store'
 import { usePermission } from '@/features/auth/usePermission'
+import { openAuthedFileInNewTab } from '@/features/family/blob'
 import {
+  payrollSlipPdfUrl,
   type Cutoff,
+  type ManualLineKind,
   type PayCycle,
   type Payday,
+  type PersonType,
+  useAddManualLine,
+  useApprovePeriod,
+  useDeleteManualLine,
   usePayrollComponents,
+  usePayrollPeriod,
+  usePayrollPeriodsList,
+  usePayrollPersonDetail,
   usePayrollSettings,
+  useReturnPeriod,
+  useSubmitPeriod,
   useUpdateComponentRate,
   useUpdatePayrollSettings,
 } from '@/features/payroll/queries'
@@ -13,18 +26,39 @@ import { apiMessage } from '@/pages/curriculum/model'
 import {
   buildComponentRows,
   buildCycleCard,
+  buildGroupTabs,
+  buildKpis,
+  buildManualLines,
+  buildPeopleRows,
+  buildSessionNote,
+  buildSlipLines,
+  buildStage,
   cutoffOptions,
   cycleLabel,
   defaultsForCycle,
   digits,
+  EMPTY_MANUAL_FORM,
+  filterPeople,
+  manualFormToInput,
+  MANUAL_KIND_OPTIONS,
+  monthLabel,
   parseAmount,
+  paydayLabel,
   paydayOptions,
+  rp,
+  validateManualForm,
+  type ManualFormState,
 } from './model'
 import '../tarif/tarif.css'
 import './honor.css'
 
+type Group = 'semua' | 'coach' | 'staff'
+
 export function HonorPage() {
   const canUpdate = usePermission('payroll.update')
+  const canApprove = usePermission('payroll.approve')
+  const canReadBank = usePermission('payroll.bank.read')
+  const authUser = useAuthStore((s) => s.user) as { id?: string } | null
   const { data: settings, isLoading: loadingSettings } = usePayrollSettings()
   const { data: components = [], isLoading: loadingComponents } = usePayrollComponents()
   const updateSettings = useUpdatePayrollSettings()
@@ -37,12 +71,42 @@ export function HonorPage() {
   const [flash, setFlash] = useState('')
   const [error, setError] = useState<string | null>(null)
 
+  // Tahap 2: periode berjalan (default) atau periode lama dipilih lewat selector read-only.
+  const [periodStart, setPeriodStart] = useState<string | null>(null)
+  const [group, setGroup] = useState<Group>('semua')
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [manualForm, setManualForm] = useState<ManualFormState>(EMPTY_MANUAL_FORM)
+  const [manualError, setManualError] = useState<string | null>(null)
+  const [returnOpen, setReturnOpen] = useState(false)
+  const [returnNote, setReturnNote] = useState('')
+
   useEffect(() => {
     if (!settings) return
     setCycle(settings.current.cycle)
     setCutoff(settings.current.cutoff)
     setPayday(settings.current.payday)
+    setPeriodStart((p) => p ?? settings.current_period.start)
   }, [settings])
+
+  const effectivePeriod = periodStart ?? settings?.current_period.start ?? ''
+  const { data: periodView, isLoading: loadingPeriod } = usePayrollPeriod(effectivePeriod)
+  const { data: periodsList = [] } = usePayrollPeriodsList(12)
+
+  const peopleRows = periodView ? buildPeopleRows(periodView.people, selectedKey) : []
+  const filteredRows = filterPeople(peopleRows, group)
+  const selectedRow = peopleRows.find((r) => r.key === selectedKey) ?? filteredRows[0] ?? peopleRows[0] ?? null
+  const selectedType: PersonType | null = selectedRow?.personType ?? null
+  const selectedId: string | null = selectedRow?.id ?? null
+
+  const { data: detail } = usePayrollPersonDetail(effectivePeriod, selectedType ?? 'coach', selectedType ? selectedId : null)
+  const isSelf = !!(selectedId && authUser?.id && detail && detail.id === selectedId)
+  const locked = detail ? detail.locked : (periodView?.status ?? 'draf') !== 'draf'
+
+  const addManual = useAddManualLine(effectivePeriod, selectedType ?? 'coach', selectedId ?? '')
+  const deleteManual = useDeleteManualLine(effectivePeriod, selectedType ?? 'coach', selectedId ?? '')
+  const submitPeriod = useSubmitPeriod(effectivePeriod)
+  const approvePeriod = useApprovePeriod(effectivePeriod)
+  const returnPeriod = useReturnPeriod(effectivePeriod)
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null)
@@ -94,6 +158,66 @@ export function HonorPage() {
     })
   }
 
+  const pickPerson = (key: string) => {
+    setSelectedKey(key)
+    setManualForm(EMPTY_MANUAL_FORM)
+    setManualError(null)
+  }
+
+  const stage = periodView
+    ? buildStage(periodView.status, periodView.can_submit, periodView.submit_reason, canUpdate, canApprove, paydayLabel(settings.current.payday))
+    : null
+
+  const doSubmitPeriod = () => {
+    void run(async () => {
+      await submitPeriod.mutateAsync()
+      setFlash(`Rekap honor ${cycleCard.periodLabel} diajukan ke Owner.`)
+    })
+  }
+  const doApprovePeriod = () => {
+    void run(async () => {
+      await approvePeriod.mutateAsync()
+      setFlash('Disetujui. Slip terkirim ke akun masing-masing penerima.')
+    })
+  }
+  const doReturnPeriod = () => {
+    if (!returnNote.trim()) return
+    void run(async () => {
+      await returnPeriod.mutateAsync(returnNote.trim())
+      setReturnOpen(false)
+      setReturnNote('')
+      setFlash('Periode dikembalikan ke draf.')
+    })
+  }
+
+  const stagePrimaryAction = () => {
+    if (!stage) return
+    if (periodView?.status === 'diajukan') doApprovePeriod()
+    else if (periodView?.status === 'draf') doSubmitPeriod()
+  }
+
+  const submitManual = () => {
+    const err = validateManualForm(manualForm)
+    setManualError(err)
+    if (err || !selectedId || !selectedType) return
+    void run(async () => {
+      await addManual.mutateAsync(manualFormToInput(manualForm))
+      setManualForm(EMPTY_MANUAL_FORM)
+      setFlash(`Baris ditambahkan ke slip ${selectedRow?.name ?? ''}.`)
+    })
+  }
+
+  const kpis = periodView ? buildKpis(periodView.kpis, periodView.people.length, peopleRows.filter((p) => p.personType === 'coach').length, peopleRows.filter((p) => p.personType === 'staff').length) : []
+  const groupTabs = periodView ? buildGroupTabs(periodView.people, group) : []
+  const catalogByCode = Object.fromEntries(components.map((c) => [c.code, c.type]))
+  const catalogNameByCode = Object.fromEntries(components.map((c) => [c.code, c.name]))
+  const slipLines = detail ? buildSlipLines(detail.lines, catalogByCode) : []
+  const manualLines = detail ? buildManualLines(detail.manual_lines, catalogNameByCode) : []
+  const sessionNote = detail ? buildSessionNote(detail.sessions) : null
+  const manualPlaceholder = MANUAL_KIND_OPTIONS.find((o) => o.value === manualForm.kind)?.placeholder ?? 'Rp'
+  // Owner decision 3 + period_service.KOMPONEN_CODES: selectable "Komponen lain" codes.
+  const componentCodes = ['pv', 'as', 'emas', 'perak', 'perunggu', 'pa', 'tr', 'ev']
+
   return (
     <div className="hn-page">
       <header className="tf-head">
@@ -101,6 +225,27 @@ export function HonorPage() {
           <span className="tf-mono tf-eyebrow">KEUANGAN · HONOR COACH &amp; GAJI PEGAWAI</span>
           <h1 className="tf-h1">Honor &amp; gaji</h1>
         </div>
+        {stage && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+            <span className="hn-mono" style={{ fontSize: 11, padding: '8px 12px', borderRadius: 999, background: stage.badgeBg, color: stage.badgeFg }}>
+              {stage.badgeText}
+            </span>
+            {stage.showReturn && (
+              <button type="button" className="tf-btn" onClick={() => setReturnOpen(true)} disabled={returnPeriod.isPending}>
+                Kembalikan
+              </button>
+            )}
+            <button
+              type="button"
+              className={`tf-btn${stage.primaryVariant === 'red' ? ' tf-btn--red' : stage.primaryVariant === 'green' ? ' tf-btn--green' : ''}`}
+              onClick={stagePrimaryAction}
+              disabled={stage.primaryDisabled || submitPeriod.isPending || approvePeriod.isPending}
+              aria-disabled={stage.primaryDisabled}
+            >
+              {stage.primaryLabel}
+            </button>
+          </div>
+        )}
       </header>
 
       <nav aria-label="Bagian keuangan" className="tf-tabs">
@@ -129,6 +274,27 @@ export function HonorPage() {
           <button type="button" onClick={() => setError(null)} aria-label="Tutup pesan">×</button>
         </div>
       )}
+      {stage?.reasonText && (
+        <div role="note" className="hn-mono" style={{ fontSize: 11, color: '#96731a', background: '#fbf3dd', borderRadius: 10, padding: '8px 10px' }}>
+          {stage.reasonText}
+        </div>
+      )}
+
+      {returnOpen && (
+        <div role="dialog" aria-label="Kembalikan ke draf" className="hn-dialog">
+          <h3 style={{ margin: 0, fontSize: 15 }}>Kembalikan ke draf</h3>
+          <label className="hn-field-label" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+            Catatan (wajib)
+            <textarea className="tf-fld" rows={3} value={returnNote} onChange={(e) => setReturnNote(e.target.value)} aria-label="Catatan pengembalian" />
+          </label>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <button type="button" className="tf-btn" onClick={() => setReturnOpen(false)}>Batal</button>
+            <button type="button" className="tf-btn tf-btn--red" onClick={doReturnPeriod} disabled={!returnNote.trim() || returnPeriod.isPending}>
+              Kembalikan
+            </button>
+          </div>
+        </div>
+      )}
 
       <section aria-label="Periode" className="hn-period">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
@@ -136,6 +302,27 @@ export function HonorPage() {
           <span style={{ fontSize: 16, fontWeight: 600 }}>{cycleCard.periodLabel}</span>
           <span style={{ fontSize: 12, color: '#6c6e70' }}>{cycleCard.periodSub}</span>
         </div>
+
+        {periodsList.length > 0 && (
+          <label className="hn-field-label">
+            Lihat periode
+            <select
+              className="hn-select"
+              aria-label="Pilih periode"
+              value={effectivePeriod}
+              onChange={(e) => {
+                setPeriodStart(e.target.value)
+                setSelectedKey(null)
+              }}
+            >
+              {periodsList.map((p) => (
+                <option key={p.start} value={p.start}>
+                  {monthLabel(p.start)} – {monthLabel(p.end)} · {p.status.toUpperCase()}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         {canUpdate ? (
           <>
@@ -183,6 +370,224 @@ export function HonorPage() {
           </div>
         )}
       </section>
+
+      {loadingPeriod || !periodView ? (
+        <p className="tf-muted">Memuat periode…</p>
+      ) : (
+        <>
+          <section aria-label="Ringkasan honor" className="hn-kpi">
+            {kpis.map((k) => (
+              <div key={k.label} style={{ border: `1px solid ${k.border}`, background: k.bg, borderRadius: 18, padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+                <span style={{ fontSize: 13, color: k.labelFg }}>{k.label}</span>
+                <span style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-0.02em', whiteSpace: 'nowrap', color: k.fg }}>{k.value}</span>
+                <span className="hn-mono" style={{ fontSize: 10, letterSpacing: '0.04em', color: k.subFg }}>{k.sub}</span>
+              </div>
+            ))}
+          </section>
+
+          <div className="hn-split">
+            <section aria-label="Penerima honor" className="hn-penerima">
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                <h2 style={{ margin: '0 6px 0 4px', fontSize: 16, fontWeight: 600 }}>Penerima</h2>
+                <div role="tablist" aria-label="Kelompok" className="hn-seg">
+                  {groupTabs.map((g) => (
+                    <button key={g.key} type="button" role="tab" aria-selected={g.selected} onClick={() => setGroup(g.key)} style={{ background: g.selected ? '#ffffff' : 'transparent', color: g.selected ? '#1b1c1e' : '#4a4c4e', boxShadow: g.selected ? '0 1px 2px rgba(27,28,30,0.08)' : 'none' }}>
+                      {g.label} <span className="hn-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{g.count}</span>
+                    </button>
+                  ))}
+                </div>
+                <a href="/coaches" className="hn-mono" style={{ marginLeft: 'auto', fontSize: 10, color: '#2f5f85', textDecoration: 'underline' }}>
+                  DATA COACH &amp; PEGAWAI ↗
+                </a>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <div role="table" aria-label="Penerima honor" className="hn-people-tbl">
+                  <div role="row" className="hn-mono hn-people-tbl__head">
+                    <span role="columnheader">NAMA · PERAN</span>
+                    <span role="columnheader">SKEMA</span>
+                    <span role="columnheader">KOMPONEN</span>
+                    <span role="columnheader" style={{ textAlign: 'right' }}>TOTAL</span>
+                    <span role="columnheader">STATUS</span>
+                  </div>
+                  {filteredRows.map((p) => (
+                    <div
+                      role="row"
+                      key={p.key}
+                      className="hn-people-tbl__row"
+                      aria-selected={p.selected}
+                      onClick={() => pickPerson(p.key)}
+                      style={{ background: p.selected ? '#fdf6f4' : 'transparent', boxShadow: p.selected ? 'inset 3px 0 0 #d8452a' : 'none', cursor: 'pointer' }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                        <span aria-hidden="true" className="hn-avatar" style={{ background: p.av }}>{p.init}</span>
+                        <span style={{ minWidth: 0 }}>
+                          <span style={{ display: 'block', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</span>
+                          <span style={{ display: 'block', fontSize: 11, color: '#6c6e70', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.role}</span>
+                        </span>
+                      </span>
+                      <span><span className="hn-mono" style={{ fontSize: 10, padding: '3px 7px', borderRadius: 6, background: p.schemeBg, color: p.schemeFg }}>{p.scheme}</span></span>
+                      <span style={{ fontSize: 11, color: '#4a4c4e', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.compText}</span>
+                      <span style={{ textAlign: 'right' }}>
+                        <span style={{ display: 'block', fontSize: 14, fontWeight: 600 }}>{p.total}</span>
+                        {p.noCheckinText && <span className="hn-mono" style={{ display: 'block', fontSize: 10, color: '#96731a' }}>{p.noCheckinText}</span>}
+                      </span>
+                      <span><span className="hn-mono" style={{ fontSize: 10, padding: '3px 7px', borderRadius: 6, background: p.stBg, color: p.stFg }}>{p.st}</span></span>
+                    </div>
+                  ))}
+                  {filteredRows.length === 0 && <p className="tf-muted" style={{ padding: 10 }}>Tidak ada penerima pada kelompok ini.</p>}
+                </div>
+              </div>
+            </section>
+
+            <aside aria-label="Slip honor" className="hn-slip">
+              {!selectedRow ? (
+                <p className="tf-muted">Pilih penerima untuk melihat slip.</p>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span aria-hidden="true" className="hn-avatar" style={{ width: 48, height: 48, fontSize: 15, background: selectedRow.av }}>{selectedRow.init}</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <h2 style={{ margin: 0, fontSize: 19, fontWeight: 600 }}>{selectedRow.name}</h2>
+                      <div style={{ fontSize: 12, color: '#6c6e70' }}>{selectedRow.role}</div>
+                    </div>
+                    <span className="hn-mono" style={{ fontSize: 10, padding: '4px 8px', borderRadius: 6, background: selectedRow.stBg, color: selectedRow.stFg }}>{selectedRow.st}</span>
+                  </div>
+
+                  {sessionNote && (
+                    <div role="status" className="hn-amber-note">{sessionNote}</div>
+                  )}
+
+                  {detail && (canReadBank || isSelf) && (
+                    <div className="hn-mono" style={{ fontSize: 11, color: '#6c6e70', background: '#f4f4f4', borderRadius: 10, padding: '8px 10px' }}>
+                      REKENING: {detail.bank_name ?? '—'} {detail.bank_account_number ?? '—'}
+                    </div>
+                  )}
+
+                  <div role="table" aria-label="Rincian slip" style={{ display: 'flex', flexDirection: 'column' }}>
+                    {slipLines.map((l) => (
+                      <div role="row" key={l.key} className="hn-slip-line">
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                          <span className="hn-mono" style={{ fontSize: 9, padding: '2px 5px', borderRadius: 4, background: l.typeBg, color: l.typeFg, flex: 'none' }}>{l.type}</span>
+                          <span style={{ fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.name}</span>
+                        </span>
+                        <span style={{ fontSize: 13, fontWeight: 600, textAlign: 'right', color: l.fg }}>{l.amount}</span>
+                        <span style={{ gridColumn: '1 / -1', fontSize: 11, color: '#6c6e70' }}>{l.calc}</span>
+                      </div>
+                    ))}
+                    {manualLines.map((l) => (
+                      <div role="row" key={l.id} className="hn-slip-line">
+                        <span style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                          <span className="hn-mono" style={{ fontSize: 9, padding: '2px 5px', borderRadius: 4, background: '#fbf3dd', color: '#96731a', flex: 'none' }}>MANUAL</span>
+                          <span style={{ fontSize: 13, fontWeight: 500 }}>{l.name}</span>
+                        </span>
+                        <span style={{ fontSize: 13, fontWeight: 600, textAlign: 'right', color: l.fg }}>{l.amount}</span>
+                        <span style={{ gridColumn: '1 / -1', fontSize: 11, color: '#6c6e70', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          {l.note}
+                          {!locked && (
+                            <button type="button" className="hn-x" aria-label={`Hapus baris ${l.name}`} onClick={() => void run(() => deleteManual.mutateAsync(l.id))}>
+                              ✕
+                            </button>
+                          )}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                    <span style={{ fontSize: 13, color: '#4a4c4e' }}>Diterima bersih</span>
+                    <span style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.02em' }}>{detail ? rp(detail.total) : '—'}</span>
+                  </div>
+
+                  {!locked && canUpdate && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: '#f4f4f4', borderRadius: 12 }}>
+                      <span className="hn-mono" style={{ fontSize: 10, letterSpacing: '0.06em', color: '#6c6e70' }}>TAMBAH BARIS MANUAL</span>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 110px', gap: 6 }}>
+                        <select
+                          className="tf-fld"
+                          aria-label="Jenis baris"
+                          value={manualForm.kind}
+                          onChange={(e) => setManualForm((f) => ({ ...f, kind: e.target.value as ManualLineKind, code: '' }))}
+                        >
+                          {MANUAL_KIND_OPTIONS.map((o) => (
+                            <option key={o.value} value={o.value}>{o.label}</option>
+                          ))}
+                        </select>
+                        <input
+                          className="tf-fld"
+                          inputMode="numeric"
+                          aria-label="Jumlah"
+                          value={manualForm.val}
+                          onChange={(e) => setManualForm((f) => ({ ...f, val: digits(e.target.value) }))}
+                          placeholder={manualPlaceholder}
+                        />
+                      </div>
+                      {manualForm.kind === 'komponen' && (
+                        <select
+                          className="tf-fld"
+                          aria-label="Pilih komponen"
+                          value={manualForm.code}
+                          onChange={(e) => setManualForm((f) => ({ ...f, code: e.target.value }))}
+                        >
+                          <option value="">Pilih komponen…</option>
+                          {componentCodes.map((code) => {
+                            const c = components.find((x) => x.code === code)
+                            return (
+                              <option key={code} value={code}>{c?.name ?? code}</option>
+                            )
+                          })}
+                        </select>
+                      )}
+                      {manualForm.kind === 'komponen' && manualForm.code === 'pv' && (
+                        <input
+                          className="tf-fld"
+                          inputMode="numeric"
+                          aria-label="Dasar perhitungan (Rp)"
+                          value={manualForm.base}
+                          onChange={(e) => setManualForm((f) => ({ ...f, base: digits(e.target.value) }))}
+                          placeholder="Dasar (Rp)"
+                        />
+                      )}
+                      <input
+                        className="tf-fld"
+                        aria-label="Keterangan"
+                        value={manualForm.note}
+                        onChange={(e) => setManualForm((f) => ({ ...f, note: e.target.value }))}
+                        placeholder="Keterangan (wajib)"
+                      />
+                      {manualError && <span role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{manualError}</span>}
+                      <button type="button" className="tf-btn" style={{ minHeight: 34, fontSize: 12 }} onClick={submitManual} disabled={addManual.isPending}>
+                        Tambah ke slip
+                      </button>
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#4a4c4e' }}>
+                    <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: '#1f7d52' }} />
+                    {isSelf
+                      ? `${selectedRow.name} bisa melihat slip ini setelah disetujui Owner.`
+                      : `${selectedRow.name} menerima slip lewat akun masing-masing setelah disetujui.`}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="tf-btn"
+                      style={{ flex: 1, minHeight: 36, fontSize: 12 }}
+                      onClick={() =>
+                        selectedType && selectedId
+                          ? openAuthedFileInNewTab(payrollSlipPdfUrl(effectivePeriod, selectedType, selectedId)).catch(() => setError('Gagal membuka slip PDF.'))
+                          : undefined
+                      }
+                    >
+                      Unduh slip PDF
+                    </button>
+                  </div>
+                </>
+              )}
+            </aside>
+          </div>
+        </>
+      )}
 
       <section aria-label="Komponen honor" className="tf-card" style={{ background: '#ffffff' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>

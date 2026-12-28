@@ -217,3 +217,216 @@ export function usePayrollContractsSummary(personType: PersonType) {
       ).data.data,
   })
 }
+
+// ── Periode honor — Tahap 2 (hitung, baris manual, ajukan, setujui, slip) ──
+//
+// Shapes follow the contract (honor-tahap2.md §API) ahead of the real
+// backend router; re-verify against hp-backend's committed
+// schemas/payroll.py + api/v1/payroll/router.py before Tahap 2 ships and
+// adjust here if the real field names differ.
+
+export type PayrollRunStatus = 'draf' | 'diajukan' | 'disetujui'
+/** Mirrors the run's status at the time of calc; "BELUM DIATUR" when the
+ *  person has no contract yet (Owner decision 3, contract honor-tahap2.md). */
+export type PayrollPersonStatus = PayrollRunStatus | 'BELUM DIATUR'
+
+export interface PayrollKPIs {
+  total: number
+  honor_coach: number
+  gaji_pegawai: number
+  bonus: number
+  potongan: number
+}
+
+export interface PayrollPersonRow {
+  person_type: PersonType
+  id: string
+  name: string
+  role: string
+  scheme: PayrollScheme
+  /** e.g. "6 komponen · gaji pokok, sesi, lembur" */
+  component_summary: string
+  total: number
+  status: PayrollPersonStatus
+  no_checkin_count: number
+}
+
+export interface PayrollPeriodView {
+  period: PayrollPeriod
+  status: PayrollRunStatus
+  kpis: PayrollKPIs
+  people: PayrollPersonRow[]
+  can_submit: boolean
+  /** Indonesian reason why can_submit is false, e.g. "Periode belum selesai (tutup hitung 25 Des)". */
+  submit_reason: string | null
+  /** Set after "Kembalikan" until the run is re-submitted. */
+  returned_note: string | null
+}
+
+/** Component code (gp/tj/jam/lb/ev/tr/pv/…) — look up the catalog (payroll.components) for its category/label. */
+export type PayrollLineType = string
+
+export interface PayrollSlipLine {
+  type: PayrollLineType
+  code: string | null
+  name: string
+  qty: number | null
+  rate: number | null
+  amount: number
+  calc: string
+  no_checkin: boolean
+}
+
+export type ManualLineKind = 'lembur' | 'bonus' | 'kasbon' | 'potongan' | 'komponen'
+
+export interface PayrollManualLine {
+  id: string
+  kind: ManualLineKind
+  /** Component code when kind === 'komponen' (pv/as/emas/perak/perunggu/pa/tr/ev). */
+  code: string | null
+  qty: number | null
+  base_amount: number | null
+  amount: number
+  note: string
+  calc: string
+  created_at: string
+}
+
+export interface PayrollSessionRow {
+  date: string
+  program: string
+  duration_minutes: number | null
+  no_checkin: boolean
+}
+
+export interface PayrollPersonDetail {
+  person_type: PersonType
+  id: string
+  name: string
+  role: string
+  scheme: PayrollScheme
+  status: PayrollPersonStatus
+  lines: PayrollSlipLine[]
+  manual_lines: PayrollManualLine[]
+  total: number
+  no_checkin_count: number
+  sessions: PayrollSessionRow[]
+  bank_name: string | null
+  /** Masked unless payroll.bank.read or self (server decides, same as contract card). */
+  bank_account_number: string | null
+  bank_account_holder: string | null
+  /** True once the run is no longer draf (frozen slip — manual lines can't change). */
+  locked: boolean
+}
+
+export interface ManualLineInput {
+  kind: ManualLineKind
+  note: string
+  /** Required for every kind: jam (lembur), rupiah (bonus/kasbon/potongan), or quantity (komponen). */
+  qty?: number
+  /** komponen only: one of pv/as/emas/perak/perunggu/pa/tr/ev. */
+  code?: string
+  /** komponen 'pv' only: rupiah base the percent is applied to. */
+  base_amount?: number
+}
+
+export interface PayrollPeriodSummary {
+  start: string
+  end: string
+  status: PayrollRunStatus
+  total: number | null
+}
+
+function periodKey(periodStart: string) {
+  return ['payroll', 'periods', periodStart]
+}
+function personKey(periodStart: string, personType: PersonType, id: string) {
+  return ['payroll', 'periods', periodStart, 'people', personType, id]
+}
+
+export function usePayrollPeriod(periodStart: string) {
+  return useQuery({
+    queryKey: periodKey(periodStart),
+    queryFn: async () => (await apiClient.get<ApiSuccess<PayrollPeriodView>>(`/payroll/periods/${periodStart}`)).data.data,
+  })
+}
+
+export function usePayrollPeriodsList(limit = 12) {
+  return useQuery({
+    queryKey: ['payroll', 'periods', 'list', limit],
+    queryFn: async () => (await apiClient.get<ApiSuccess<PayrollPeriodSummary[]>>('/payroll/periods', { params: { limit } })).data.data,
+  })
+}
+
+export function usePayrollPersonDetail(periodStart: string, personType: PersonType, id: string | null) {
+  return useQuery({
+    queryKey: id ? personKey(periodStart, personType, id) : personKey(periodStart, personType, 'none'),
+    enabled: Boolean(id),
+    queryFn: async () =>
+      (await apiClient.get<ApiSuccess<PayrollPersonDetail>>(`/payroll/periods/${periodStart}/people/${personType}/${id}`)).data.data,
+  })
+}
+
+function useInvalidatePeriod(periodStart: string, personType: PersonType, id: string) {
+  const qc = useQueryClient()
+  return () => {
+    void qc.invalidateQueries({ queryKey: periodKey(periodStart) })
+    void qc.invalidateQueries({ queryKey: personKey(periodStart, personType, id) })
+  }
+}
+
+export function useAddManualLine(periodStart: string, personType: PersonType, id: string) {
+  const invalidate = useInvalidatePeriod(periodStart, personType, id)
+  return useMutation({
+    mutationFn: async (body: ManualLineInput) =>
+      (
+        await apiClient.post<ApiSuccess<PayrollManualLine>>(
+          `/payroll/periods/${periodStart}/people/${personType}/${id}/manual-lines`,
+          body,
+        )
+      ).data.data,
+    onSuccess: invalidate,
+  })
+}
+
+export function useDeleteManualLine(periodStart: string, personType: PersonType, id: string) {
+  const invalidate = useInvalidatePeriod(periodStart, personType, id)
+  return useMutation({
+    mutationFn: async (lineId: string) =>
+      (
+        await apiClient.delete<ApiSuccess<null>>(
+          `/payroll/periods/${periodStart}/people/${personType}/${id}/manual-lines/${lineId}`,
+        )
+      ).data.data,
+    onSuccess: invalidate,
+  })
+}
+
+export function useSubmitPeriod(periodStart: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => (await apiClient.post<ApiSuccess<PayrollPeriodView>>(`/payroll/periods/${periodStart}/submit`)).data.data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: periodKey(periodStart) }),
+  })
+}
+
+export function useApprovePeriod(periodStart: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => (await apiClient.post<ApiSuccess<PayrollPeriodView>>(`/payroll/periods/${periodStart}/approve`)).data.data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: periodKey(periodStart) }),
+  })
+}
+
+export function useReturnPeriod(periodStart: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (note: string) =>
+      (await apiClient.post<ApiSuccess<PayrollPeriodView>>(`/payroll/periods/${periodStart}/return`, { note })).data.data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: periodKey(periodStart) }),
+  })
+}
+
+export function payrollSlipPdfUrl(periodStart: string, personType: PersonType, id: string): string {
+  return `/payroll/periods/${periodStart}/people/${personType}/${id}/slip.pdf`
+}

@@ -112,3 +112,146 @@
     min-height: 44px;
   }
 }
+
+/* ── Tahap 2: KPI strip, Penerima list, slip panel, manual line form ── */
+.hn-kpi {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+.hn-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 16px;
+  align-items: start;
+}
+.hn-penerima {
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.hn-slip {
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: sticky;
+  top: 16px;
+}
+.hn-people-tbl {
+  display: flex;
+  flex-direction: column;
+  min-width: 720px;
+}
+.hn-people-tbl__head {
+  display: grid;
+  grid-template-columns: minmax(170px, 1.6fr) 104px minmax(120px, 1.2fr) 118px 96px;
+  gap: 10px;
+  padding: 8px 10px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: #6c6e70;
+  border-bottom: 1px solid #e9eaea;
+}
+.hn-people-tbl__row {
+  display: grid;
+  grid-template-columns: minmax(170px, 1.6fr) 104px minmax(120px, 1.2fr) 118px 96px;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  border-bottom: 1px solid #f2f2f2;
+  border-radius: 10px;
+}
+.hn-avatar {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 600;
+}
+.hn-slip-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #f2f2f2;
+}
+.hn-amber-note {
+  border: 1px solid #f0e2bd;
+  border-left: 4px solid #c99a2e;
+  background: #fffbf0;
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 13px;
+  color: #6c5116;
+}
+.hn-x {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 11px;
+  color: #c0402a;
+  padding: 2px 4px;
+}
+.hn-dialog {
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+@media (max-width: 1240px) {
+  .hn-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hn-kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .hn-people-tbl {
+    min-width: 640px;
+  }
+}
+@media (pointer: coarse) {
+  .hn-x {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+.tf-btn--green {
+  background: #1f7d52;
+  border-color: #1f7d52;
+  color: #ffffff;
+}
+.tf-fld {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #e2e3e3;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  background: #ffffff;
+  color: #1b1c1e;
+  box-sizing: border-box;
+  width: 100%;
+}
+@media (pointer: coarse) {
+  .tf-fld {
+    min-height: 44px;
+  }
+}
