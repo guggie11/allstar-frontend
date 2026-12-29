@@ -21,9 +21,9 @@ import type {
   PayrollManualLine,
   PayrollRunStatus,
 } from '@/features/payroll/queries'
-import { monthLabel, rp } from '../coaches/payroll-model'
+import { monthLabel, periodName, rp } from '../coaches/payroll-model'
 
-export { rp, monthLabel }
+export { rp, monthLabel, periodName }
 
 // ── KPI strip ──────────────────────────────────────────────────────────────
 
@@ -63,7 +63,7 @@ export interface PeriodPillVM {
 export function buildPeriodPills(periods: PayrollMePeriodSummary[], selected: string): PeriodPillVM[] {
   return periods.map((p) => ({
     start: p.start,
-    label: monthLabel(p.start),
+    label: periodName(p.start, p.end, 'short'),
     bg: p.start === selected ? '#ffffff' : 'transparent',
     fg: p.start === selected ? '#1b1c1e' : '#6c6e70',
   }))
@@ -93,7 +93,10 @@ export function buildSlipHeader(
 ): SlipHeaderVM {
   const [st, stBg, stFg] = STATUS_LOOK[status]
   if (status === 'draf') {
-    return { st, stBg, stFg, info: `Hitung ${monthLabel(period.start)}–${monthLabel(period.end)} · dibayar ${monthLabel(payday)} · menunggu persetujuan Owner` }
+    return {
+      st, stBg, stFg,
+      info: `Hitung ${monthLabel(period.start)}–${monthLabel(period.end)} · dibayar ${monthLabel(payday)} · angka sementara, masih bisa berubah`,
+    }
   }
   if (status === 'diajukan') {
     return { st, stBg, stFg, info: `Diajukan ke Owner · hitung ${monthLabel(period.start)}–${monthLabel(period.end)}` }
@@ -208,17 +211,16 @@ export function buildCorrections(corrections: PayrollCorrection[]): CorrectionVM
 }
 
 export interface CorrectionFormState {
-  /** Chosen session's display label (e.g. "12 Des · Canopus 3"), or '' for
-   *  "Lainnya / tanpa sesi" — the backend's session list for this endpoint
-   *  (SessionRowOut) carries no id to reference, so the picker is for
-   *  context only: the label is folded into `text` on submit and
-   *  `session_id` is always sent as null (deviation, see report). */
-  sessionLabel: string
+  /** Id of the chosen session (from the real sessions list of this period),
+   *  or null for "Lainnya / tanpa sesi" — sent to the backend as-is
+   *  (kontrak honor-tahap3.md §Corrections: "FE correction form sends the
+   *  real session_id of the picked session"). */
+  sessionId: string | null
   kind: PayrollCorrectionKind
   text: string
 }
 
-export const EMPTY_CORRECTION_FORM: CorrectionFormState = { sessionLabel: '', kind: 'tidak_tercatat', text: '' }
+export const EMPTY_CORRECTION_FORM: CorrectionFormState = { sessionId: null, kind: 'tidak_tercatat', text: '' }
 
 /** Validates the correction form; returns an Indonesian error, or null if ready to submit. */
 export function validateCorrectionForm(form: CorrectionFormState): string | null {
@@ -226,10 +228,9 @@ export function validateCorrectionForm(form: CorrectionFormState): string | null
   return null
 }
 
-/** `session_id` is always null (see `CorrectionFormState.sessionLabel` doc);
- *  the chosen session's label is folded into `text` so the admin still has
- *  the context to match it against absensi. */
-export function correctionFormToInput(form: CorrectionFormState): { session_id: null; kind: PayrollCorrectionKind; text: string } {
-  const prefix = form.sessionLabel ? `${form.sessionLabel} · ` : ''
-  return { session_id: null, kind: form.kind, text: `${prefix}${form.text.trim()}` }
+/** The real picked `session_id` (null for "Lainnya / tanpa sesi") — the
+ *  session's label is for the picker/history only and is never folded
+ *  into `text` anymore (the backend renders it from `session_id`). */
+export function correctionFormToInput(form: CorrectionFormState): { session_id: string | null; kind: PayrollCorrectionKind; text: string } {
+  return { session_id: form.sessionId, kind: form.kind, text: form.text.trim() }
 }

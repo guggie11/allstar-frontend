@@ -39,12 +39,13 @@ const DRAFT_DETAIL = {
   total: 2120000,
   no_checkin_count: 0,
   sessions: [
-    { date: '2026-12-12', program: 'Canopus 3', duration_minutes: 180, no_checkin: false },
+    { session_id: 's1', date: '2026-12-12', program: 'Canopus 3', duration_minutes: 180, no_checkin: false },
   ],
   corrections: [
     {
-      id: 'kor1', session_id: null, session_label: 'Sab 12 Des · Canopus 3', kind: 'menggantikan',
-      text: 'Sab 12 Des · Canopus 3 · Menggantikan Coach Helmi yang sakit.', status: 'menunggu', admin_note: null,
+      id: 'kor1', session_id: 's1', session_label: 'Sab 12 Des · Canopus 3',
+      session_date: '2026-12-12', session_program: 'Canopus 3', kind: 'menggantikan',
+      text: 'Menggantikan Coach Helmi yang sakit.', status: 'menunggu', admin_note: null,
       manual_line_id: null, created_at: '2026-12-15T02:00:00Z', resolved_at: null, person_name: 'Dani',
     },
   ],
@@ -111,13 +112,17 @@ describe('HonorSayaPage — slip', () => {
     expect(await screen.findByText('Sesi reguler 3 jam')).toBeInTheDocument()
     expect(screen.getByText('DRAF')).toBeInTheDocument()
     expect(screen.getAllByText('Rp 2.120.000').length).toBeGreaterThan(0)
+    // Draft is never "awaiting Owner approval" — it's still editable numbers
+    // (kontrak honor-tahap3.md: "angka sementara, masih bisa berubah").
+    expect(screen.getByText(/angka sementara, masih bisa berubah/)).toBeInTheDocument()
+    expect(screen.queryByText(/menunggu persetujuan Owner/)).not.toBeInTheDocument()
   })
 
   it('switching to a previous period shows the DISETUJUI slip', async () => {
     login()
     renderPage()
     await screen.findByText('Sesi reguler 3 jam')
-    await userEvent.click(screen.getByRole('button', { name: '26 Okt 2026' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Nov 2026' }))
     expect((await screen.findAllByText('DISETUJUI')).length).toBeGreaterThan(0)
   })
 
@@ -165,7 +170,7 @@ describe('HonorSayaPage — koreksi', () => {
     expect(createdCorrections).toHaveLength(0)
   })
 
-  it('submitting a correction POSTs to /payroll/me/periods/{start}/corrections with session_id null and the label folded into text', async () => {
+  it('submitting a correction POSTs the real session_id (no label folded into text)', async () => {
     login()
     renderPage()
     await userEvent.click(await screen.findByRole('button', { name: 'Ajukan koreksi' }))
@@ -174,16 +179,28 @@ describe('HonorSayaPage — koreksi', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Kirim ke admin' }))
     await waitFor(() => expect(createdCorrections).toHaveLength(1))
     expect(createdCorrections[0]).toEqual({
-      session_id: null, kind: 'tidak_tercatat', text: '12 Des 2026 · Canopus 3 · saya absen masuk tapi aplikasi error',
+      session_id: 's1', kind: 'tidak_tercatat', text: 'saya absen masuk tapi aplikasi error',
     })
     expect(await screen.findByText('Koreksi terkirim ke admin.')).toBeInTheDocument()
+  })
+
+  it('"Lainnya / tanpa sesi" POSTs session_id null', async () => {
+    login()
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajukan koreksi' }))
+    await userEvent.type(screen.getByLabelText('Keterangan'), 'tidak terkait sesi tertentu')
+    await userEvent.click(screen.getByRole('button', { name: 'Kirim ke admin' }))
+    await waitFor(() => expect(createdCorrections).toHaveLength(1))
+    expect(createdCorrections[0]).toEqual({
+      session_id: null, kind: 'tidak_tercatat', text: 'tidak terkait sesi tertentu',
+    })
   })
 
   it('the koreksi form is not offered once the slip is DISETUJUI (no longer draf)', async () => {
     login()
     renderPage()
     await screen.findByText('Sesi reguler 3 jam')
-    await userEvent.click(screen.getByRole('button', { name: '26 Okt 2026' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Nov 2026' }))
     await screen.findAllByText('DISETUJUI')
     expect(screen.queryByRole('button', { name: 'Ajukan koreksi' })).not.toBeInTheDocument()
   })

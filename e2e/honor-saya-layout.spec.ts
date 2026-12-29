@@ -41,11 +41,12 @@ const DRAFT_DETAIL = {
   manual_lines: [],
   total: 2120000,
   no_checkin_count: 0,
-  sessions: [{ date: '2026-12-12', program: 'Canopus 3', duration_minutes: 180, no_checkin: false }],
+  sessions: [{ session_id: 's1', date: '2026-12-12', program: 'Canopus 3', duration_minutes: 180, no_checkin: false }],
   corrections: [
     {
-      id: 'kor1', session_id: null, session_label: 'Sab 12 Des · Canopus 3', kind: 'menggantikan',
-      text: 'Sab 12 Des · Canopus 3 · Menggantikan Coach Helmi yang sakit.', status: 'menunggu', admin_note: null,
+      id: 'kor1', session_id: 's1', session_label: 'Sab 12 Des · Canopus 3',
+      session_date: '2026-12-12', session_program: 'Canopus 3', kind: 'menggantikan',
+      text: 'Menggantikan Coach Helmi yang sakit.', status: 'menunggu', admin_note: null,
       manual_line_id: null, created_at: '2026-12-15T02:00:00Z', resolved_at: null, person_name: 'Dani',
     },
   ],
@@ -99,6 +100,12 @@ for (const w of WIDTHS) {
       await expect(page.getByText(/Menggantikan Coach Helmi yang sakit/)).toBeVisible()
       await expect(page.getByText('MENUNGGU ADMIN')).toBeVisible()
       await noOverflow(page)
+      if (w.name === '1440' || w.name === '390') {
+        // Never a raw ISO date anywhere on the page (was "CAIR 2026-12-31" —
+        // kontrak honor-tahap3.md §Frontend: human labels via periodName/monthLabel).
+        const bodyText = await page.locator('body').innerText()
+        expect(bodyText).not.toMatch(/\d{4}-\d{2}-\d{2}/)
+      }
       await page.screenshot({ path: shot(`hs-draf-${w.name}`), fullPage: true })
     })
 
@@ -133,7 +140,7 @@ for (const w of WIDTHS) {
       await mockBackend(page, ['dashboard.read'])
       await page.goto('/honor-saya')
       await expect(page.getByText('Sesi reguler 3 jam').first()).toBeVisible()
-      await page.getByRole('button', { name: '26 Okt 2026' }).click()
+      await page.getByRole('button', { name: 'Nov 2026' }).click()
       await expect(page.getByText('Dibayar 30 Nov 2026 ke rekening BCA ····1234')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Ajukan koreksi' })).toHaveCount(0)
       await noOverflow(page)

@@ -295,6 +295,7 @@ export interface PayrollManualLine {
 }
 
 export interface PayrollSessionRow {
+  session_id: string
   date: string
   program: string
   duration_minutes: number | null
@@ -450,6 +451,11 @@ export interface PayrollCorrection {
   session_id: string | null
   /** Short label for the referenced session, e.g. "12 Des · Canopus 3"; null when no session was picked. */
   session_label: string | null
+  /** Honor Tahap 3: date + program of the correction's session, split out
+   *  so the admin KOREKSI block can render them without re-parsing
+   *  `session_label` — both null when no session was picked. */
+  session_date?: string | null
+  session_program?: string | null
   kind: PayrollCorrectionKind
   text: string
   status: PayrollCorrectionStatus

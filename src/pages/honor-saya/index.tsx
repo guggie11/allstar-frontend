@@ -25,7 +25,7 @@ import {
   CORRECTION_KIND_OPTIONS,
   correctionFormToInput,
   EMPTY_CORRECTION_FORM,
-  monthLabel,
+  periodName,
   NO_SESSION_OPTION,
   rp,
   sessionOptionLabel,
@@ -152,7 +152,7 @@ export function HonorSayaPage() {
   }
 
   const periodPills = buildPeriodPills(me.periods, effectivePeriod ?? currentPeriod.start)
-  const kpis = buildMeKpis(me.kpis, monthLabel(currentPeriod.start), isCurrent ? currentPeriod.payday : null, currentPeriod.status)
+  const kpis = buildMeKpis(me.kpis, periodName(currentPeriod.start, currentPeriod.end, 'full'), isCurrent ? currentPeriod.payday : null, currentPeriod.status)
 
   const slipHeader = detail
     ? buildSlipHeader(detail.status, effectivePeriodRow, effectivePeriodRow.payday, detail.bank_name, detail.bank_account_number)
@@ -315,16 +315,13 @@ export function HonorSayaPage() {
                         <select
                           className="tf-fld"
                           aria-label="Sesi"
-                          value={korForm.sessionLabel}
-                          onChange={(e) => setKorForm((f) => ({ ...f, sessionLabel: e.target.value }))}
+                          value={korForm.sessionId ?? ''}
+                          onChange={(e) => setKorForm((f) => ({ ...f, sessionId: e.target.value || null }))}
                         >
                           <option value="">{NO_SESSION_OPTION}</option>
-                          {sessions.map((s, i) => {
-                            const label = sessionOptionLabel(s)
-                            return (
-                              <option key={`${s.date}-${i}`} value={label}>{label}</option>
-                            )
-                          })}
+                          {sessions.map((s) => (
+                            <option key={s.session_id} value={s.session_id}>{sessionOptionLabel(s)}</option>
+                          ))}
                         </select>
                       </label>
                       <label className="lb" style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: '#4a4c4e' }}>
