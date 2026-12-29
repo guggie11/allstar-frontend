@@ -31,6 +31,37 @@ const COMPONENTS = [
   { code: 'ks', name: 'Kasbon', type: 'POTONGAN', unit: null, source: 'Manual', audience: 'both', default_rate: null, order_index: 14, used_count: 0 },
 ]
 
+const PERIOD_START = '2026-11-26'
+const PERIOD_VIEW = {
+  period: { start: PERIOD_START, end: '2026-12-25', payday: '2026-12-31' },
+  status: 'draf',
+  kpis: { total: 14500000, honor_coach: 10000000, gaji_pegawai: 4500000, bonus: 300000, potongan: 500000 },
+  people: [
+    { person_type: 'coach', id: 'kres', name: 'Kresnadea Saraga', role: 'Head Coach · Sirius', scheme: 'CAMPURAN', component_summary: '6 komponen · gaji pokok, sesi, lembur', total: 4500000, status: 'draf', no_checkin_count: 0 },
+    { person_type: 'coach', id: 'dani', name: 'Dani', role: 'Coach · Swift', scheme: 'PER SESI', component_summary: '3 komponen · sesi, transport', total: 2200000, status: 'draf', no_checkin_count: 2 },
+    { person_type: 'staff', id: 'rina', name: 'Rina', role: 'Admin operasional', scheme: 'GAJI TETAP', component_summary: '2 komponen · gaji pokok, lembur', total: 3850000, status: 'draf', no_checkin_count: 0 },
+  ],
+  can_submit: false,
+  submit_reason: 'Periode belum selesai (tutup hitung 25 Des)',
+  returned_note: null,
+}
+const PERSON_DETAIL = {
+  person_type: 'coach', id: 'kres', name: 'Kresnadea Saraga', role: 'Head Coach · Sirius', scheme: 'CAMPURAN', status: 'draf',
+  lines: [
+    // Consistent fixture (review fix): lines must sum to the Penerima row's
+    // total (Rp 4.500.000 below) — was 2.500.000 + 1.000.000 = 3.500.000,
+    // mismatched against the row's 4.500.000.
+    { type: 'gp', code: 'gp', name: 'Gaji pokok', qty: null, rate: 3500000, amount: 3500000, calc: 'Gaji bulanan sesuai kontrak', no_checkin: false },
+    { type: 's3', code: 's3', name: 'Sesi reguler 3 jam', qty: 8, rate: 125000, amount: 1000000, calc: '8 sesi · 27 jam × Rp 45.000/jam', no_checkin: false },
+  ],
+  manual_lines: [],
+  total: 4500000,
+  no_checkin_count: 0,
+  sessions: [{ date: '2026-12-01', program: 'Reguler', duration_minutes: 180, no_checkin: false }],
+  bank_name: 'BCA', bank_account_number: '····1234', bank_account_holder: 'Kresnadea Saraga',
+  locked: false,
+}
+
 async function mockBackend(page: Page, permissions: string[]) {
   await page.route('**/api/v1/auth/refresh', (route) => route.fulfill({ json: { data: { access_token: 'test-token' }, message: 'OK' } }))
   await page.route('**/api/v1/auth/me', (route) =>
@@ -46,6 +77,9 @@ async function mockBackend(page: Page, permissions: string[]) {
   })
   await page.route('**/api/v1/payroll/components', (route) => route.fulfill({ json: { data: COMPONENTS, message: 'OK' } }))
   await page.route('**/api/v1/payroll/components/*', (route) => route.fulfill({ json: { data: COMPONENTS[2], message: 'OK' } }))
+  await page.route('**/api/v1/payroll/periods', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
+  await page.route(`**/api/v1/payroll/periods/${PERIOD_START}`, (route) => route.fulfill({ json: { data: PERIOD_VIEW, message: 'OK' } }))
+  await page.route(`**/api/v1/payroll/periods/${PERIOD_START}/people/*/*`, (route) => route.fulfill({ json: { data: PERSON_DETAIL, message: 'OK' } }))
 }
 
 async function noOverflow(page: Page) {
@@ -127,6 +161,71 @@ for (const w of WIDTHS) {
         expect(box).not.toBeNull()
         if (box) expect(box.height).toBeGreaterThanOrEqual(44)
       }
+    })
+
+    // ── Tahap 2: KPI, Penerima, slip, baris manual, tahap persetujuan ──
+    test(`KPI + Penerima + slip (${w.name})`, async ({ page }) => {
+      await mockBackend(page, ['payroll.read', 'payroll.update'])
+      await page.goto('/keuangan/honor')
+      await expect(page.getByText('3 PENERIMA')).toBeVisible()
+      await expect(page.getByText('Rp 14,5 jt')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Kresnadea Saraga' })).toBeVisible()
+      await expect(page.getByText('Diterima bersih')).toBeVisible()
+      await expect(page.getByText('TAMBAH BARIS MANUAL')).toBeVisible()
+      await expect(page.getByText('DRAF').first()).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Ajukan ke Owner' })).toBeVisible()
+      await expect(page.getByText('BARIS MANUAL', { exact: true })).toBeVisible()
+      await noOverflow(page)
+      if (w.width === 390) {
+        // Mobile: TOTAL dan STATUS baris pertama Penerima harus tetap di dalam viewport (tanpa scroll).
+        const firstRow = page.locator('.hn-people-tbl__row').first()
+        const totalBox = await firstRow.getByText('Rp 4.500.000').boundingBox()
+        const statusBox = await firstRow.getByText('DRAF').boundingBox()
+        expect(totalBox).not.toBeNull()
+        expect(statusBox).not.toBeNull()
+        if (totalBox) expect(totalBox.x + totalBox.width).toBeLessThanOrEqual(w.width)
+        if (statusBox) expect(statusBox.x + statusBox.width).toBeLessThanOrEqual(w.width)
+      }
+      await page.screenshot({ path: shot(`hn-tahap2-draf-${w.name}`), fullPage: true })
+    })
+
+    test(`amber tanpa absen masuk pada Penerima (${w.name})`, async ({ page }) => {
+      await mockBackend(page, ['payroll.read'])
+      await page.goto('/keuangan/honor')
+      await expect(page.getByText('2 TANPA ABSEN MASUK')).toBeVisible()
+      await noOverflow(page)
+    })
+
+    test(`DI OWNER: Setujui & jadwalkan bayar + Kembalikan (${w.name})`, async ({ page }) => {
+      await mockBackend(page, ['payroll.read', 'payroll.approve'])
+      await page.route(`**/api/v1/payroll/periods/${PERIOD_START}`, (route) =>
+        route.fulfill({ json: { data: { ...PERIOD_VIEW, status: 'diajukan' }, message: 'OK' } }),
+      )
+      await page.goto('/keuangan/honor')
+      await expect(page.getByText('DI OWNER')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Setujui & jadwalkan bayar' })).toBeVisible()
+      await page.getByRole('button', { name: 'Kembalikan' }).click()
+      await expect(page.getByRole('dialog', { name: 'Kembalikan ke draf' })).toBeVisible()
+      await page.screenshot({ path: shot(`hn-tahap2-diowner-${w.name}`), fullPage: true })
+      await noOverflow(page)
+    })
+
+    test(`baris manual: tambah Lembur ke slip (${w.name})`, async ({ page }) => {
+      await mockBackend(page, ['payroll.read', 'payroll.update'])
+      let posted: Record<string, unknown> | null = null
+      await page.route(`**/api/v1/payroll/periods/${PERIOD_START}/people/*/*/manual-lines`, async (route) => {
+        posted = route.request().postDataJSON()
+        await route.fulfill({
+          json: { data: { id: 'ml-new', kind: 'lembur', code: null, qty: 6, base_amount: null, amount: 180000, note: 'Rekap akhir tahun', calc: '6 jam × Rp 30.000/jam · Rekap akhir tahun', created_at: '2026-12-01T00:00:00Z' }, message: 'OK' },
+          status: 201,
+        })
+      })
+      await page.goto('/keuangan/honor')
+      await page.getByRole('textbox', { name: 'Jumlah' }).fill('6')
+      await page.getByRole('textbox', { name: 'Keterangan' }).fill('Rekap akhir tahun')
+      await page.getByRole('button', { name: 'Tambah ke slip' }).click()
+      await expect.poll(() => posted).toEqual({ kind: 'lembur', qty: 6, note: 'Rekap akhir tahun' })
+      await noOverflow(page)
     })
   })
 }
