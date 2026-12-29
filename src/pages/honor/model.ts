@@ -367,6 +367,16 @@ export const MANUAL_KIND_OPTIONS: { value: ManualLineKind; label: string; placeh
   { value: 'komponen', label: 'Komponen lain', placeholder: 'Rp' },
 ]
 
+/** Quantity-field unit label for a selected 'komponen' code, e.g. "kali"
+ *  for `pa` or "medali" for `emas` — derived from the catalog's `unit`
+ *  (e.g. "/kali") by stripping the leading slash. pv has no quantity field
+ *  at all (see index.tsx) so it never reaches here in practice; the 'Rp'
+ *  fallback only covers an unexpected missing/unset catalog unit. */
+export function komponenQtyUnitLabel(unit: string | null | undefined): string {
+  if (!unit) return 'Rp'
+  return unit.replace(/^\//, '')
+}
+
 export interface ManualFormState {
   kind: ManualLineKind
   val: string
@@ -381,19 +391,25 @@ export const EMPTY_MANUAL_FORM: ManualFormState = { kind: 'lembur', val: '', cod
 /** Validates the manual-line form; returns an Indonesian error, or null if it's ready to submit. */
 export function validateManualForm(form: ManualFormState): string | null {
   if (!form.note.trim()) return 'Isi keterangan.'
-  if (!parseAmount(form.val)) return 'Isi jumlah.'
   if (form.kind === 'komponen' && !form.code) return 'Pilih komponen.'
-  if (form.kind === 'komponen' && form.code === 'pv' && !parseAmount(form.base)) return 'Isi dasar perhitungan (Rp).'
+  const isPv = form.kind === 'komponen' && form.code === 'pv'
+  // pv is a percent of an entered rupiah base — it has no quantity to fill.
+  if (!isPv && !parseAmount(form.val)) return 'Isi jumlah.'
+  if (isPv && !parseAmount(form.base)) return 'Isi dasar perhitungan (Rp).'
   return null
 }
 
 export function manualFormToInput(form: ManualFormState): ManualLineInput {
-  const v = parseAmount(form.val) ?? 0
   const note = form.note.trim()
   if (form.kind === 'komponen') {
-    const base = form.code === 'pv' ? (parseAmount(form.base) ?? undefined) : undefined
-    return { kind: 'komponen', code: form.code, qty: v, base_amount: base, note }
+    if (form.code === 'pv') {
+      // pv: percent of base_amount — qty is irrelevant and must not be sent.
+      return { kind: 'komponen', code: 'pv', base_amount: parseAmount(form.base) ?? undefined, note }
+    }
+    const v = parseAmount(form.val) ?? 0
+    return { kind: 'komponen', code: form.code, qty: v, note }
   }
+  const v = parseAmount(form.val) ?? 0
   return { kind: form.kind, qty: v, note }
 }
 

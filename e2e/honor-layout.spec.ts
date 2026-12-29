@@ -48,11 +48,14 @@ const PERIOD_VIEW = {
 const PERSON_DETAIL = {
   person_type: 'coach', id: 'kres', name: 'Kresnadea Saraga', role: 'Head Coach · Sirius', scheme: 'CAMPURAN', status: 'draf',
   lines: [
-    { type: 'gp', code: 'gp', name: 'Gaji pokok', qty: null, rate: 2500000, amount: 2500000, calc: 'Gaji bulanan sesuai kontrak', no_checkin: false },
+    // Consistent fixture (review fix): lines must sum to the Penerima row's
+    // total (Rp 4.500.000 below) — was 2.500.000 + 1.000.000 = 3.500.000,
+    // mismatched against the row's 4.500.000.
+    { type: 'gp', code: 'gp', name: 'Gaji pokok', qty: null, rate: 3500000, amount: 3500000, calc: 'Gaji bulanan sesuai kontrak', no_checkin: false },
     { type: 's3', code: 's3', name: 'Sesi reguler 3 jam', qty: 8, rate: 125000, amount: 1000000, calc: '8 sesi · 27 jam × Rp 45.000/jam', no_checkin: false },
   ],
   manual_lines: [],
-  total: 3500000,
+  total: 4500000,
   no_checkin_count: 0,
   sessions: [{ date: '2026-12-01', program: 'Reguler', duration_minutes: 180, no_checkin: false }],
   bank_name: 'BCA', bank_account_number: '····1234', bank_account_holder: 'Kresnadea Saraga',

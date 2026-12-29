@@ -39,6 +39,7 @@ import {
   digits,
   EMPTY_MANUAL_FORM,
   filterPeople,
+  komponenQtyUnitLabel,
   manualFormToInput,
   MANUAL_KIND_OPTIONS,
   monthLabel,
@@ -217,6 +218,9 @@ export function HonorPage() {
   const manualPlaceholder = MANUAL_KIND_OPTIONS.find((o) => o.value === manualForm.kind)?.placeholder ?? 'Rp'
   // Owner decision 3 + period_service.KOMPONEN_CODES: selectable "Komponen lain" codes.
   const componentCodes = ['pv', 'as', 'emas', 'perak', 'perunggu', 'pa', 'tr', 'ev']
+  const isPvManual = manualForm.kind === 'komponen' && manualForm.code === 'pv'
+  const selectedComponentUnit = components.find((c) => c.code === manualForm.code)?.unit ?? null
+  const komponenQtyPlaceholder = manualForm.kind === 'komponen' ? komponenQtyUnitLabel(selectedComponentUnit) : manualPlaceholder
 
   return (
     <div className="hn-page">
@@ -512,14 +516,16 @@ export function HonorPage() {
                             <option key={o.value} value={o.value}>{o.label}</option>
                           ))}
                         </select>
-                        <input
-                          className="tf-fld"
-                          inputMode="numeric"
-                          aria-label="Jumlah"
-                          value={manualForm.val}
-                          onChange={(e) => setManualForm((f) => ({ ...f, val: digits(e.target.value) }))}
-                          placeholder={manualPlaceholder}
-                        />
+                        {!isPvManual && (
+                          <input
+                            className="tf-fld"
+                            inputMode="numeric"
+                            aria-label="Jumlah"
+                            value={manualForm.val}
+                            onChange={(e) => setManualForm((f) => ({ ...f, val: digits(e.target.value) }))}
+                            placeholder={komponenQtyPlaceholder}
+                          />
+                        )}
                       </div>
                       {manualForm.kind === 'komponen' && (
                         <select
@@ -537,7 +543,7 @@ export function HonorPage() {
                           })}
                         </select>
                       )}
-                      {manualForm.kind === 'komponen' && manualForm.code === 'pv' && (
+                      {isPvManual && (
                         <input
                           className="tf-fld"
                           inputMode="numeric"

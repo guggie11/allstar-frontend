@@ -22,6 +22,7 @@ const COMPONENTS: PayrollComponent[] = [
   { code: 'gp', name: 'Gaji pokok', type: 'TETAP', unit: null, source: 'Per orang', audience: 'both', default_rate: null, order_index: 0, used_count: 8 },
   { code: 's3', name: 'Sesi reguler 3 jam', type: 'SATUAN', unit: '/sesi', source: 'Absensi coach', audience: 'coach', default_rate: 125000, order_index: 3, used_count: 4 },
   { code: 'pv', name: 'Bagi hasil privat', type: 'PERSEN', unit: '%', source: 'Booking privat selesai', audience: 'coach', default_rate: 35, order_index: 5, used_count: 3 },
+  { code: 'pa', name: 'Potongan absen tanpa izin', type: 'POTONGAN', unit: '/kali', source: 'Tarif bawaan', audience: 'coach', default_rate: 25000, order_index: 13, used_count: 0 },
 ]
 
 function periodView(overrides: Partial<PayrollPeriodView> = {}): PayrollPeriodView {
@@ -230,20 +231,30 @@ describe('HonorPage Tahap 2 — baris manual', () => {
     expect(manualPosts).toHaveLength(0)
   })
 
-  it('"Komponen lain" → pv requires a Dasar (Rp) base amount', async () => {
+  it('"Komponen lain" → pv requires a Dasar (Rp) base amount, no Jumlah field, no qty sent', async () => {
     login(['payroll.read', 'payroll.update'])
     renderPage()
     await screen.findByRole('heading', { name: 'Kresnadea Saraga' })
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Jenis baris' }), 'komponen')
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Pilih komponen' }), 'pv')
-    await userEvent.type(screen.getByRole('textbox', { name: 'Jumlah' }), '1')
+    expect(screen.queryByRole('textbox', { name: 'Jumlah' })).not.toBeInTheDocument()
     await userEvent.type(screen.getByRole('textbox', { name: 'Keterangan' }), 'Privat Des')
     await userEvent.click(screen.getByRole('button', { name: 'Tambah ke slip' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Isi dasar perhitungan (Rp).')
     await userEvent.type(screen.getByRole('textbox', { name: 'Dasar perhitungan (Rp)' }), '1800000')
     await userEvent.click(screen.getByRole('button', { name: 'Tambah ke slip' }))
     await waitFor(() => expect(manualPosts).toHaveLength(1))
-    expect(manualPosts[0]).toEqual({ kind: 'komponen', code: 'pv', qty: 1, base_amount: 1800000, note: 'Privat Des' })
+    expect(manualPosts[0]).toEqual({ kind: 'komponen', code: 'pv', base_amount: 1800000, note: 'Privat Des' })
+    expect(manualPosts[0]).not.toHaveProperty('qty')
+  })
+
+  it('"Komponen lain" → a non-pv code labels the Jumlah field by its catalog unit', async () => {
+    login(['payroll.read', 'payroll.update'])
+    renderPage()
+    await screen.findByRole('heading', { name: 'Kresnadea Saraga' })
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Jenis baris' }), 'komponen')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Pilih komponen' }), 'pa')
+    expect(screen.getByRole('textbox', { name: 'Jumlah' })).toHaveAttribute('placeholder', 'kali')
   })
 
   it('deleting a manual line while DRAF calls DELETE', async () => {
