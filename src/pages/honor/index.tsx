@@ -436,7 +436,7 @@ export function HonorPage() {
                         <span style={{ display: 'block', fontSize: 14, fontWeight: 600 }}>{p.total}</span>
                         {p.noCheckinText && <span className="hn-mono" style={{ display: 'block', fontSize: 10, color: '#96731a' }}>{p.noCheckinText}</span>}
                       </span>
-                      <span><span className="hn-mono" style={{ fontSize: 10, padding: '3px 7px', borderRadius: 6, background: p.stBg, color: p.stFg }}>{p.st}</span></span>
+                      <span><span className="hn-mono" style={{ fontSize: 10, padding: '3px 7px', borderRadius: 6, background: p.stBg, color: p.stFg, whiteSpace: 'nowrap' }}>{p.st}</span></span>
                     </div>
                   ))}
                   {filteredRows.length === 0 && <p className="tf-muted" style={{ padding: 10 }}>Tidak ada penerima pada kelompok ini.</p>}

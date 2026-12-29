@@ -189,6 +189,34 @@ for (const w of WIDTHS) {
       await page.screenshot({ path: shot(`hn-tahap2-draf-${w.name}`), fullPage: true })
     })
 
+    test(`Penerima: label status utuh dan tabel tanpa scroll di dalam panel (${w.name})`, async ({ page }) => {
+      await mockBackend(page, ['payroll.read', 'payroll.update'])
+      const unset = { person_type: 'coach', id: 'helmi', name: 'Helmi Ramadhan', role: 'Coach · Canopus 1', scheme: 'BELUM DIATUR', component_summary: '', total: 0, status: 'BELUM DIATUR', no_checkin_count: 0 }
+      await page.route(`**/api/v1/payroll/periods/${PERIOD_START}`, (route) =>
+        route.fulfill({ json: { data: { ...PERIOD_VIEW, people: [...PERIOD_VIEW.people, unset] }, message: 'OK' } }))
+      await page.goto('/keuangan/honor')
+      await expect(page.getByText('Helmi Ramadhan')).toBeVisible()
+      // 1280 too: the slip panel beside the list leaves it only ~530px wide.
+      for (const width of w.width === 1440 ? [1440, 1280, 1024] : [w.width]) {
+        await page.setViewportSize({ width, height: w.height })
+        const r = await page.evaluate(() => {
+          const tbl = document.querySelector('.hn-people-tbl') as HTMLElement
+          const wrap = tbl.parentElement as HTMLElement
+          const wrapRight = wrap.getBoundingClientRect().right
+          const badges = [...document.querySelectorAll('.hn-people-tbl__row > :last-child > span')] as HTMLElement[]
+          return {
+            innerScroll: wrap.scrollWidth > wrap.clientWidth + 1,
+            clipped: badges
+              .filter((b) => b.getBoundingClientRect().right > wrapRight + 0.5 || b.scrollWidth > b.clientWidth + 1 || b.getClientRects().length > 1)
+              .map((b) => b.textContent),
+          }
+        })
+        expect(r.innerScroll, `tabel Penerima tidak boleh scroll di ${width}px`).toBe(false)
+        expect(r.clipped, `label status terpotong di ${width}px`).toEqual([])
+      }
+      await noOverflow(page)
+    })
+
     test(`amber tanpa absen masuk pada Penerima (${w.name})`, async ({ page }) => {
       await mockBackend(page, ['payroll.read'])
       await page.goto('/keuangan/honor')
