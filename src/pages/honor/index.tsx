@@ -405,8 +405,8 @@ export function HonorPage() {
                 <div role="table" aria-label="Penerima honor" className="hn-people-tbl">
                   <div role="row" className="hn-mono hn-people-tbl__head">
                     <span role="columnheader">NAMA · PERAN</span>
-                    <span role="columnheader">SKEMA</span>
-                    <span role="columnheader">KOMPONEN</span>
+                    <span role="columnheader" className="hn-col-scheme">SKEMA</span>
+                    <span role="columnheader" className="hn-col-komponen">KOMPONEN</span>
                     <span role="columnheader" style={{ textAlign: 'right' }}>TOTAL</span>
                     <span role="columnheader">STATUS</span>
                   </div>
@@ -426,8 +426,8 @@ export function HonorPage() {
                           <span style={{ display: 'block', fontSize: 11, color: '#6c6e70', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.role}</span>
                         </span>
                       </span>
-                      <span><span className="hn-mono" style={{ fontSize: 10, padding: '3px 7px', borderRadius: 6, background: p.schemeBg, color: p.schemeFg }}>{p.scheme}</span></span>
-                      <span style={{ fontSize: 11, color: '#4a4c4e', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.compText}</span>
+                      <span className="hn-col-scheme"><span className="hn-mono" style={{ fontSize: 10, padding: '3px 7px', borderRadius: 6, background: p.schemeBg, color: p.schemeFg }}>{p.scheme}</span></span>
+                      <span className="hn-col-komponen" style={{ fontSize: 11, color: '#4a4c4e', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.compText}</span>
                       <span style={{ textAlign: 'right' }}>
                         <span style={{ display: 'block', fontSize: 14, fontWeight: 600 }}>{p.total}</span>
                         {p.noCheckinText && <span className="hn-mono" style={{ display: 'block', fontSize: 10, color: '#96731a' }}>{p.noCheckinText}</span>}

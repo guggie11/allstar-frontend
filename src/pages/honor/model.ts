@@ -177,7 +177,7 @@ export function buildKpis(kpis: PayrollKPIs, peopleCount: number, coachCount: nu
     { label: 'Honor coach', value: rpJt(kpis.honor_coach), sub: `${coachCount} COACH`, bg: '#ffffff', fg: '#1b1c1e', border: '#e2e3e3', labelFg: '#6c6e70', subFg: '#6c6e70' },
     { label: 'Gaji pegawai lain', value: rpJt(kpis.gaji_pegawai), sub: `${staffCount} ORANG`, bg: '#ffffff', fg: '#1b1c1e', border: '#e2e3e3', labelFg: '#6c6e70', subFg: '#6c6e70' },
     {
-      label: 'Bonus juara lomba', value: rp(kpis.bonus), sub: kpis.bonus ? 'MEDALI TERVERIFIKASI' : 'TIDAK ADA BULAN INI',
+      label: 'Bonus juara lomba', value: rp(kpis.bonus), sub: kpis.bonus ? 'BARIS MANUAL' : 'TIDAK ADA BULAN INI',
       bg: '#e8f4ed', fg: '#1f7d52', border: '#c6e5d3', labelFg: '#4a4c4e', subFg: '#1f7d52',
     },
     { label: 'Potongan', value: rp(kpis.potongan), sub: 'ABSEN & KASBON', bg: '#fdece8', fg: '#c0402a', border: '#f3d3ca', labelFg: '#4a4c4e', subFg: '#c0402a' },

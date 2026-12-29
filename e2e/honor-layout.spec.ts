@@ -171,7 +171,18 @@ for (const w of WIDTHS) {
       await expect(page.getByText('TAMBAH BARIS MANUAL')).toBeVisible()
       await expect(page.getByText('DRAF').first()).toBeVisible()
       await expect(page.getByRole('button', { name: 'Ajukan ke Owner' })).toBeVisible()
+      await expect(page.getByText('BARIS MANUAL', { exact: true })).toBeVisible()
       await noOverflow(page)
+      if (w.width === 390) {
+        // Mobile: TOTAL dan STATUS baris pertama Penerima harus tetap di dalam viewport (tanpa scroll).
+        const firstRow = page.locator('.hn-people-tbl__row').first()
+        const totalBox = await firstRow.getByText('Rp 4.500.000').boundingBox()
+        const statusBox = await firstRow.getByText('DRAF').boundingBox()
+        expect(totalBox).not.toBeNull()
+        expect(statusBox).not.toBeNull()
+        if (totalBox) expect(totalBox.x + totalBox.width).toBeLessThanOrEqual(w.width)
+        if (statusBox) expect(statusBox.x + statusBox.width).toBeLessThanOrEqual(w.width)
+      }
       await page.screenshot({ path: shot(`hn-tahap2-draf-${w.name}`), fullPage: true })
     })
 
