@@ -465,7 +465,10 @@ for (const w of WIDTHS) {
       await noOverflow(page)
 
       // Simpan slot baru end-to-end (mock POST /trial-sessions) — flash & pill baru tampil.
-      await page.getByLabel('Tanggal').fill('2026-12-29')
+      // Tanggal besok (WIB) — tanggal tetap seperti '2026-12-29' kedaluwarsa
+      // begitu hari itu tiba/lewat (validasi: hari ini..+90 hari, jam > sekarang).
+      const tomorrowWIB = new Date(Date.now() + 7 * 3600_000 + 24 * 3600_000).toISOString().slice(0, 10)
+      await page.getByLabel('Tanggal').fill(tomorrowWIB)
       await page.getByLabel('Jam mulai').fill('09:00')
       await page.getByLabel('Jam selesai').fill('10:00')
       await page.getByLabel('Tempat').selectOption('v1')
