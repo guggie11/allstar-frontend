@@ -1,0 +1,39 @@
+.hs-kpi {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 1240px) {
+  .hs-kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.hs-slip-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid #efefef;
+}
+.tf-btn--dark {
+  background: #1b1c1e;
+  border-color: #1b1c1e;
+  color: #ffffff;
+}
+/* tf-btn is 44px min-height by default (tarif.css) — these two are the
+   design's smaller "Ajukan koreksi"/"Kirim ke admin" buttons, which only
+   need to shrink back to 44px on a coarse (touch) pointer. */
+.hs-btn-sm {
+  min-height: 30px;
+}
+.hs-btn-md {
+  min-height: 38px;
+}
+.hs-btn-lg {
+  min-height: 40px;
+}
+@media (pointer: coarse) {
+  .hs-btn-sm,
+  .hs-btn-md,
+  .hs-btn-lg {
+    min-height: 44px;
+  }
+}

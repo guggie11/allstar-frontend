@@ -37,9 +37,9 @@ const PERIOD_VIEW = {
   status: 'draf',
   kpis: { total: 14500000, honor_coach: 10000000, gaji_pegawai: 4500000, bonus: 300000, potongan: 500000 },
   people: [
-    { person_type: 'coach', id: 'kres', name: 'Kresnadea Saraga', role: 'Head Coach · Sirius', scheme: 'CAMPURAN', component_summary: '6 komponen · gaji pokok, sesi, lembur', total: 4500000, status: 'draf', no_checkin_count: 0 },
-    { person_type: 'coach', id: 'dani', name: 'Dani', role: 'Coach · Swift', scheme: 'PER SESI', component_summary: '3 komponen · sesi, transport', total: 2200000, status: 'draf', no_checkin_count: 2 },
-    { person_type: 'staff', id: 'rina', name: 'Rina', role: 'Admin operasional', scheme: 'GAJI TETAP', component_summary: '2 komponen · gaji pokok, lembur', total: 3850000, status: 'draf', no_checkin_count: 0 },
+    { person_type: 'coach', id: 'kres', name: 'Kresnadea Saraga', role: 'Head Coach · Sirius', scheme: 'CAMPURAN', component_summary: '6 komponen · gaji pokok, sesi, lembur', total: 4500000, status: 'draf', no_checkin_count: 0, pending_corrections: 0 },
+    { person_type: 'coach', id: 'dani', name: 'Dani', role: 'Coach · Swift', scheme: 'PER SESI', component_summary: '3 komponen · sesi, transport', total: 2200000, status: 'draf', no_checkin_count: 2, pending_corrections: 0 },
+    { person_type: 'staff', id: 'rina', name: 'Rina', role: 'Admin operasional', scheme: 'GAJI TETAP', component_summary: '2 komponen · gaji pokok, lembur', total: 3850000, status: 'draf', no_checkin_count: 0, pending_corrections: 0 },
   ],
   can_submit: false,
   submit_reason: 'Periode belum selesai (tutup hitung 25 Des)',
@@ -60,6 +60,7 @@ const PERSON_DETAIL = {
   sessions: [{ date: '2026-12-01', program: 'Reguler', duration_minutes: 180, no_checkin: false }],
   bank_name: 'BCA', bank_account_number: '····1234', bank_account_holder: 'Kresnadea Saraga',
   locked: false,
+  corrections: [],
 }
 
 async function mockBackend(page: Page, permissions: string[]) {
@@ -254,6 +255,59 @@ for (const w of WIDTHS) {
       await page.getByRole('button', { name: 'Tambah ke slip' }).click()
       await expect.poll(() => posted).toEqual({ kind: 'lembur', qty: 6, note: 'Rekap akhir tahun' })
       await noOverflow(page)
+    })
+
+    // ── Tahap 3: KOREKSI dari coach (admin) ──
+    test(`KOREKSI: chip amber + Terima/Tolak (${w.name})`, async ({ page }) => {
+      await mockBackend(page, ['payroll.read', 'payroll.update'])
+      await page.route(`**/api/v1/payroll/periods/${PERIOD_START}`, (route) =>
+        route.fulfill({
+          json: {
+            data: {
+              ...PERIOD_VIEW,
+              people: PERIOD_VIEW.people.map((p) => (p.id === 'dani' ? { ...p, pending_corrections: 1 } : p)),
+              can_submit: false,
+              submit_reason: 'Selesaikan dulu 1 koreksi dari coach sebelum mengajukan ke Owner.',
+            },
+            message: 'OK',
+          },
+        }),
+      )
+      await page.route(`**/api/v1/payroll/periods/${PERIOD_START}/people/coach/dani`, (route) =>
+        route.fulfill({
+          json: {
+            data: {
+              ...PERSON_DETAIL, person_type: 'coach', id: 'dani', name: 'Dani', role: 'Coach · Swift', scheme: 'PER SESI', total: 2200000,
+              corrections: [
+                {
+                  id: 'kor1', session_id: 's1', session_label: 'Sab 12 Des · Canopus 3', kind: 'menggantikan',
+                  text: 'Sesi Sab 12 Des (Canopus 3, 3 jam) saya yang pegang, menggantikan Coach Helmi yang sakit. Mohon dipindah ke honor saya.',
+                  status: 'menunggu', admin_note: null, manual_line_id: null, created_at: '2026-12-15T00:00:00Z', resolved_at: null, person_name: 'Dani',
+                },
+              ],
+            },
+            message: 'OK',
+          },
+        }),
+      )
+      await page.goto('/keuangan/honor')
+      await page.getByText('Dani', { exact: true }).click()
+      await expect(page.getByText('KOREKSI DARI DANI')).toBeVisible()
+      await expect(page.getByText(/menggantikan Coach Helmi yang sakit/)).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Ajukan ke Owner' })).toBeDisabled()
+      await expect(page.getByText('Selesaikan dulu 1 koreksi dari coach sebelum mengajukan ke Owner.')).toBeVisible()
+      await noOverflow(page)
+      await page.screenshot({ path: shot(`hn-koreksi-${w.name}`), fullPage: true })
+
+      let acceptBody: Record<string, unknown> | null = null
+      await page.route(`**/api/v1/payroll/periods/${PERIOD_START}/corrections/kor1/accept`, async (route) => {
+        acceptBody = route.request().postDataJSON()
+        await route.fulfill({ json: { data: { ...PERSON_DETAIL, id: 'dani', corrections: [] }, message: 'OK' } })
+      })
+      await page.getByRole('button', { name: 'Terima koreksi' }).click()
+      await page.getByRole('button', { name: 'Konfirmasi terima' }).click()
+      await expect.poll(() => acceptBody).toEqual({ line: undefined })
+      await expect(page.getByText('Koreksi diterima.')).toBeVisible()
     })
   })
 }

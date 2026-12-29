@@ -249,6 +249,8 @@ export interface PayrollPersonRow {
   total: number
   status: PayrollPersonStatus
   no_checkin_count: number
+  /** Count of `menunggu` corrections for this person in this period — Tahap 3 (amber KOREKSI chip, design STP). */
+  pending_corrections: number
 }
 
 export interface PayrollPeriodView {
@@ -317,6 +319,8 @@ export interface PayrollPersonDetail {
   bank_account_holder: string | null
   /** True once the run is no longer draf (frozen slip — manual lines can't change). */
   locked: boolean
+  /** Corrections of this period for this person — Tahap 3 (admin KOREKSI block). */
+  corrections: PayrollCorrection[]
 }
 
 export interface ManualLineInput {
@@ -429,4 +433,167 @@ export function useReturnPeriod(periodStart: string) {
 
 export function payrollSlipPdfUrl(periodStart: string, personType: PersonType, id: string): string {
   return `/payroll/periods/${periodStart}/people/${personType}/${id}/slip.pdf`
+}
+
+// ── Honor saya — Tahap 3 ("Honor & pengajuan" coach/pegawai + koreksi) ────
+//
+// Shapes follow the contract (honor-tahap3.md §API) ahead of the real
+// backend router; re-verify against hs-backend's committed
+// schemas/payroll.py + api/v1/payroll/router.py before shipping and adjust
+// here if the real field names differ.
+
+export type PayrollCorrectionKind = 'tidak_tercatat' | 'durasi_salah' | 'menggantikan' | 'lainnya'
+export type PayrollCorrectionStatus = 'menunggu' | 'diterima' | 'ditolak'
+
+export interface PayrollCorrection {
+  id: string
+  session_id: string | null
+  /** Short label for the referenced session, e.g. "12 Des · Canopus 3"; null when no session was picked. */
+  session_label: string | null
+  kind: PayrollCorrectionKind
+  text: string
+  status: PayrollCorrectionStatus
+  admin_note: string | null
+  manual_line_id: string | null
+  created_at: string
+  resolved_at: string | null
+  /** Name of the coach/staff who raised it (server always sends it; in the self view it's always you). */
+  person_name: string
+}
+
+export interface PayrollMePeriodSummary {
+  start: string
+  end: string
+  payday: string
+  status: PayrollRunStatus
+  /** null when the person had no slip in that period at all (e.g. joined later). */
+  total: number | null
+}
+
+export interface PayrollMeKpis {
+  total: number
+  /** Regular-hour + latihan bersama sessions counted in the current period. */
+  sessions: number
+  pending_corrections: number
+}
+
+export interface PayrollMeResponse {
+  person_type: PersonType
+  id: string
+  name: string
+  role: string
+  /** Current period first, then up to 12 previous. */
+  periods: PayrollMePeriodSummary[]
+  kpis: PayrollMeKpis
+}
+
+export function usePayrollMe(enabled = true) {
+  return useQuery({
+    queryKey: ['payroll', 'me'],
+    enabled,
+    retry: false,
+    queryFn: async () => (await apiClient.get<ApiSuccess<PayrollMeResponse>>('/payroll/me')).data.data,
+  })
+}
+
+/** Same shape as the admin `PayrollPersonDetail` (period boundaries come
+ *  from the matching row in `PayrollMeResponse.periods`, not duplicated
+ *  here — the server's MePeriodDetailOut has no `period` field). */
+export interface PayrollMePeriodDetail {
+  person_type: PersonType
+  id: string
+  name: string
+  role: string
+  scheme: PayrollScheme
+  status: PayrollRunStatus
+  lines: PayrollSlipLine[]
+  manual_lines: PayrollManualLine[]
+  total: number
+  no_checkin_count: number
+  sessions: PayrollSessionRow[]
+  corrections: PayrollCorrection[]
+  bank_name: string | null
+  bank_account_number: string | null
+  bank_account_holder: string | null
+  locked: boolean
+}
+
+function mePeriodKey(periodStart: string) {
+  return ['payroll', 'me', 'periods', periodStart]
+}
+
+export function usePayrollMePeriod(periodStart: string | null) {
+  return useQuery({
+    queryKey: periodStart ? mePeriodKey(periodStart) : ['payroll', 'me', 'periods', 'none'],
+    enabled: Boolean(periodStart),
+    queryFn: async () =>
+      (await apiClient.get<ApiSuccess<PayrollMePeriodDetail>>(`/payroll/me/periods/${periodStart}`)).data.data,
+  })
+}
+
+export function payrollMeSlipPdfUrl(periodStart: string): string {
+  return `/payroll/me/periods/${periodStart}/slip.pdf`
+}
+
+export interface CorrectionInput {
+  session_id?: string | null
+  kind: PayrollCorrectionKind
+  text: string
+}
+
+export function useCreateCorrection(periodStart: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (body: CorrectionInput) =>
+      (
+        await apiClient.post<ApiSuccess<PayrollCorrection>>(`/payroll/me/periods/${periodStart}/corrections`, body)
+      ).data.data,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: mePeriodKey(periodStart) })
+      void qc.invalidateQueries({ queryKey: ['payroll', 'me'] })
+    },
+  })
+}
+
+/** Body of accept — `line` reuses `ManualLineInput` (server's `CorrectionLineIn`
+ *  subclasses `ManualLineIn` verbatim: contract "reuse add_manual_line validation"). */
+export interface CorrectionAcceptInput {
+  note?: string
+  line?: ManualLineInput | null
+}
+
+function useInvalidateCorrections(periodStart: string, personType: PersonType, id: string) {
+  const qc = useQueryClient()
+  return () => {
+    void qc.invalidateQueries({ queryKey: periodKey(periodStart) })
+    void qc.invalidateQueries({ queryKey: personKey(periodStart, personType, id) })
+  }
+}
+
+export function useAcceptCorrection(periodStart: string, personType: PersonType, id: string) {
+  const invalidate = useInvalidateCorrections(periodStart, personType, id)
+  return useMutation({
+    mutationFn: async ({ correctionId, ...body }: CorrectionAcceptInput & { correctionId: string }) =>
+      (
+        await apiClient.post<ApiSuccess<PayrollCorrection>>(
+          `/payroll/periods/${periodStart}/corrections/${correctionId}/accept`,
+          body,
+        )
+      ).data.data,
+    onSuccess: invalidate,
+  })
+}
+
+export function useRejectCorrection(periodStart: string, personType: PersonType, id: string) {
+  const invalidate = useInvalidateCorrections(periodStart, personType, id)
+  return useMutation({
+    mutationFn: async ({ correctionId, note }: { correctionId: string; note: string }) =>
+      (
+        await apiClient.post<ApiSuccess<PayrollCorrection>>(
+          `/payroll/periods/${periodStart}/corrections/${correctionId}/reject`,
+          { note },
+        )
+      ).data.data,
+    onSuccess: invalidate,
+  })
 }
