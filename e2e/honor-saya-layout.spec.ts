@@ -31,8 +31,10 @@ const ME = {
 
 // Shapes match hs-backend commit 8398b7e (schemas/payroll.py
 // MePeriodDetailOut, CorrectionOut) — no `period` wrapper (boundaries
-// come from `me.periods`), `scheme` decides "belum diatur", session_id is
-// always null from the FE (SessionRowOut has no id — see honor-saya/model.ts).
+// come from `me.periods`), `scheme` decides "belum diatur". Sessions/
+// corrections carry a real session_id (SessionRowOut.session_id, see
+// honor-saya/model.ts) — null only when no session was picked (kind=lainnya
+// without one, or a resolved correction with no session link).
 const DRAFT_DETAIL = {
   person_type: 'coach', id: 'dani', name: 'Dani', role: 'Coach · Swift', scheme: 'PER SESI', status: 'draf',
   lines: [
