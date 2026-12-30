@@ -409,19 +409,31 @@ export function BerandaPage() {
   }
   // Keluarga tanpa anak terdaftar sama sekali (belum pernah kirim
   // pendaftaran) — kontrak §Status gates: tidak ada yang bisa ditampilkan
-  // di Beranda, arahkan ke Pendaftaran (bukan kartu kosong).
-  if (athletesQuery.isError || !activeId) {
+  // di Beranda, arahkan ke Pendaftaran (bukan kartu kosong). Ini bukan
+  // galat: jangan pakai ErrorState ("Gagal memuat" + "Coba lagi").
+  if (athletesQuery.isError) {
     return (
       <div className="pf">
         <div className="pf-shell">
           <main className="pf-main">
-            <ErrorState
-              message={athletesQuery.isError ? 'Gagal memuat Beranda.' : 'Belum ada pendaftaran. Mulai di halaman Pendaftaran.'}
-              onRetry={() => {
-                if (athletesQuery.isError) void athletesQuery.refetch()
-                else window.location.assign('/daftar')
-              }}
-            />
+            <ErrorState message="Gagal memuat Beranda." onRetry={() => void athletesQuery.refetch()} />
+          </main>
+        </div>
+      </div>
+    )
+  }
+  if (!activeId) {
+    return (
+      <div className="pf">
+        <div className="pf-shell">
+          <main className="pf-main">
+            <div className="pf-card" data-testid="empty-no-athlete" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Belum ada pendaftaran</h2>
+              <p style={{ margin: 0, color: '#4a4c4e' }}>Daftarkan anak terlebih dahulu. Beranda tampil setelah ada anak di akun ini.</p>
+              <a href="/daftar" className="pf-btn-dark" style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: '0 16px', borderRadius: 12, color: '#ffffff' }}>
+                Buka Pendaftaran
+              </a>
+            </div>
           </main>
         </div>
       </div>

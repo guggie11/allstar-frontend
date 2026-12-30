@@ -286,3 +286,14 @@ describe('Beranda — sidebar', () => {
     expect(link).toHaveAttribute('href', '/beranda')
   })
 })
+
+describe('Beranda — akun tanpa anak', () => {
+  it('tampil ajakan ke Pendaftaran, bukan pesan "Gagal memuat"', async () => {
+    athletesList = []
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Belum ada pendaftaran' })).toBeInTheDocument()
+    expect(screen.getByText('Buka Pendaftaran').closest('a')).toHaveAttribute('href', '/daftar')
+    expect(screen.queryByText('Gagal memuat')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Coba lagi' })).not.toBeInTheDocument()
+  })
+})
