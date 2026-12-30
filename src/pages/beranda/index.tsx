@@ -1,0 +1,436 @@
+/**
+ * Halaman Beranda atlet/orang tua, Tahap A — kontrak beranda-atlet.md,
+ * desain v8 (AtletHome.dc.html / BerandaHP.dc.html, 390 px: kerangka sidebar
+ * sama dgn Profil anak dkk, lihat features/family/shell.tsx).
+ *
+ * Hanya bagian yang datanya sudah ada ditampilkan (keputusan owner 30 Des
+ * 2026) — lihat daftar penyimpangan di bawah. Shapes diverifikasi
+ * field-demi-field terhadap bh-backend commit 10da6c9
+ * (app/schemas/family_home.py AthleteHomeOut).
+ *
+ * Penyimpangan dari desain (kontrak §Owner decision, dicatat juga di
+ * laporan tugas):
+ * 1. TIDAK dirender sama sekali (bukan kartu kosong/tautan mati): strip
+ *    "Latihan hari ini" + "Check-in latihan", "Jadwal minggu depan" + catatan
+ *    coach per sesi, "Kurikulum dicapai", "Menuju {level}" (donut syarat),
+ *    "Tugas latihan", kartu POIN di foto, komposisi latihan (Teknik/Trik),
+ *    "Trik sesi lalu / Report sesi". Semua bergantung pada fitur yang belum
+ *    dibangun (Jadwal latihan, Progres, Kelas saya) atau data yang belum
+ *    ada (poin gamifikasi).
+ * 2. "Surat sehat" sudah tidak ada di kartu kesehatan v8 — hanya alergi/
+ *    kondisi kesehatan/kelengkapan.
+ * 3. KPI "Sesi bulan ini"/"Kehadiran" bertaut ke /jadwal-latihan (sejak
+ *    f031a63 — /jadwal-latihan ada sekarang); "Lomba diikuti" bertaut ke
+ *    /riwayat-lomba (sudah ada).
+ * 4. Pil status pembayaran di KPI row (desain: kotak kelima di sebelah 3
+ *    KPI) tidak diduplikasi — status pembayaran sudah ada di accordion.
+ * 5. Kartu "Komposisi tubuh" TIDAK menampilkan pembagian Otot/Lemak/Tulang
+ *    (desain v8 "K.comp.split" + tiles lemak/otot): backend Tahap A
+ *    me-reuse CardsOut (kartu "Pengukuran terakhir" di /komposisi-tubuh)
+ *    apa adanya, yang hanya berisi tinggi + delta berupa string, BUKAN
+ *    nilai mutlak lemak/otot/tulang. Beranda hanya menampilkan berat total
+ *    (titik tren terakhir), tinggi, dan tren berat 6 bulan — data yang
+ *    benar-benar ada di respons.
+ * 6. `AthleteHomeHeaderOut.cover_photo_id` (field BE, review point 3) TIDAK
+ *    dipakai di sini — kartu foto besar memakai `detail.cover.id` dari
+ *    GET /family/athletes/{id} (useFamilyAthlete), bukan field ini. Field
+ *    BE tetap dibiarkan (harmless, bukan dead code di BE: dipakai tempat
+ *    lain seperti daftar anak), hanya tidak dikonsumsi lewat respons /home.
+ */
+import { useSearchParams } from 'react-router-dom'
+import {
+  AuthedImage,
+  ErrorState,
+  Icon,
+  KidPicker,
+  Sidebar,
+  Skel,
+  apiMessage,
+  useAthleteDrawer,
+} from '@/features/family/shell'
+import { useBerandaHome, useFamilyAthlete, useFamilyAthletes } from '@/features/family/queries'
+import { kidColorAt } from '@/features/family/model'
+import {
+  buildHealthRow,
+  buildHours,
+  buildKomposisi,
+  buildKomposisiRow,
+  buildKpis,
+  buildPaymentRow,
+  sinceLabel,
+  todayLabelWIB,
+} from '@/features/family/beranda-model'
+import type { FamilyAthleteListItem } from '@/features/family/types'
+import '../profil-anak/profil-anak.css'
+import './beranda.css'
+
+const ACCENT = '#d8452a'
+
+const STATUS_CARD: Record<string, { pill: string; body: string }> = {
+  pending: {
+    pill: 'Menunggu konfirmasi',
+    body: 'Pendaftaran sudah terkirim dan sedang ditinjau admin. Beranda terbuka penuh setelah latihan pertama dimulai.',
+  },
+  trial: {
+    pill: 'Sesi coba dijadwalkan',
+    body: 'Sesi coba sudah dijadwalkan — detail waktu dan tempat ada di halaman Pendaftaran. Beranda terbuka penuh setelah latihan pertama dimulai.',
+  },
+}
+
+function PageSkeleton() {
+  return (
+    <div className="pf-shell">
+      <aside className="pf-sb" aria-hidden="true">
+        <Skel width={110} height={16} />
+        <div className="pf-sb-nav">
+          {Array.from({ length: 10 }).map((_, i) => (
+            <Skel key={i} width="100%" height={44} radius={14} />
+          ))}
+        </div>
+      </aside>
+      <main className="pf-main">
+        <Skel width={220} height={11} />
+        <Skel width={320} height={40} radius={8} />
+        <div className="bh-grid">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skel key={i} width="100%" height={260} radius={20} />
+          ))}
+        </div>
+      </main>
+    </div>
+  )
+}
+
+function BerandaContent({ list, athleteId }: { list: FamilyAthleteListItem[]; athleteId: string }) {
+  const [, setParams] = useSearchParams()
+  const athleteQuery = useFamilyAthlete(athleteId)
+  const homeQuery = useBerandaHome(athleteId)
+  const { isDrawer, drawerOpen, setDrawerOpen, drawerPanelRef, drawerToggleRef } = useAthleteDrawer()
+
+  function selectAthlete(id: string) {
+    setParams((p) => {
+      const next = new URLSearchParams(p)
+      next.set('anak', id)
+      return next
+    })
+  }
+
+  if (athleteQuery.isError || homeQuery.isError) {
+    return (
+      <div className="pf-shell">
+        {!isDrawer && <Sidebar athletes={list} active="Beranda" />}
+        <main className="pf-main">
+          <ErrorState
+            message={apiMessage(athleteQuery.error ?? homeQuery.error, 'Gagal memuat Beranda.')}
+            onRetry={() => {
+              void athleteQuery.refetch()
+              void homeQuery.refetch()
+            }}
+          />
+        </main>
+      </div>
+    )
+  }
+
+  if (athleteQuery.isLoading || homeQuery.isLoading || !athleteQuery.data || !homeQuery.data) {
+    return (
+      <div className="pf-shell">
+        {!isDrawer && <Sidebar athletes={list} active="Beranda" />}
+        <main className="pf-main">
+          <div className="bh-grid">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skel key={i} width="100%" height={260} radius={20} />
+            ))}
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  const detail = athleteQuery.data
+  const home = homeQuery.data
+  const idx = list.findIndex((a) => a.id === athleteId)
+  const color = kidColorAt(idx < 0 ? 0 : idx)
+  const first = detail.first_name
+
+  const header = (
+    <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+      <KidPicker list={list} activeId={athleteId} onSelect={selectAthlete} />
+      <span className="pf-mono" style={{ fontSize: 11, letterSpacing: '0.1em', color: '#6c6e70' }}>{todayLabelWIB()}</span>
+    </header>
+  )
+
+  if (home.gated) {
+    const card = STATUS_CARD[home.athlete.status] ?? STATUS_CARD.pending
+    return (
+      <div className="pf-shell">
+        {isDrawer ? (
+          <div className="pf-drawer" data-open={drawerOpen || undefined} hidden={!drawerOpen}>
+            <div className="pf-drawer__backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
+            <div className="pf-drawer__panel" ref={drawerPanelRef} role="dialog" aria-modal="true" aria-label="Menu navigasi">
+              <Sidebar athletes={list} active="Beranda" />
+            </div>
+          </div>
+        ) : (
+          <Sidebar athletes={list} active="Beranda" />
+        )}
+        <main className="pf-main">
+          {isDrawer && (
+            <button type="button" ref={drawerToggleRef} className="pf-drawer-toggle" onClick={() => setDrawerOpen(true)} aria-label="Buka menu">
+              ☰ Menu
+            </button>
+          )}
+          {header}
+          <div>
+            <h1 style={{ margin: 0, fontSize: 40, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.05 }}>{detail.name}</h1>
+            <span style={{ display: 'block', marginTop: 6, fontSize: 14, color: '#6c6e70' }}>
+              {detail.age} tahun{detail.program.name ? ` · ${detail.program.name}` : ''}
+            </span>
+          </div>
+          <div className="bh-status-card">
+            <span style={{ fontSize: 13, fontWeight: 600, padding: '6px 10px', borderRadius: 999, background: '#fff3df', color: '#8a5a00', alignSelf: 'flex-start' }}>
+              {card.pill}
+            </span>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: '#1b1c1e' }}>{card.body}</p>
+            <a href="/daftar" className="pf-btn-dark" style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', minHeight: 40, padding: '0 16px', borderRadius: 12, color: '#ffffff' }}>
+              Lihat status pendaftaran
+            </a>
+          </div>
+        </main>
+      </div>
+    )
+  }
+
+  const kpis = buildKpis(home)
+  const hours = buildHours(home, ACCENT)
+  const komposisi = buildKomposisi(home.measurement, ACCENT)
+  const accordion = [
+    buildPaymentRow(home.payment),
+    buildKomposisiRow(home.measurement, first),
+    buildHealthRow(home.health),
+  ]
+
+  return (
+    <div className="pf-shell">
+      {isDrawer ? (
+        <div className="pf-drawer" data-open={drawerOpen || undefined} hidden={!drawerOpen}>
+          <div className="pf-drawer__backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
+          <div className="pf-drawer__panel" ref={drawerPanelRef} role="dialog" aria-modal="true" aria-label="Menu navigasi">
+            <Sidebar athletes={list} active="Beranda" />
+          </div>
+        </div>
+      ) : (
+        <Sidebar athletes={list} active="Beranda" />
+      )}
+      <main className="pf-main">
+        {isDrawer && (
+          <button type="button" ref={drawerToggleRef} className="pf-drawer-toggle" onClick={() => setDrawerOpen(true)} aria-label="Buka menu">
+            ☰ Menu
+          </button>
+        )}
+        {header}
+
+        <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '20px 40px' }}>
+          <div>
+            <h1 style={{ margin: 0, fontSize: 40, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.05 }}>{detail.name}</h1>
+            <span style={{ display: 'block', marginTop: 6, fontSize: 14, color: '#6c6e70' }}>
+              {detail.age} tahun{home.athlete.level ? ` · ${home.athlete.level.name}` : ''} · {detail.program.name}
+              {home.athlete.member_since ? ` · ${sinceLabel(home.athlete.member_since)}` : ''}
+              {home.athlete.coach ? ` · Coach ${home.athlete.coach.name}` : ''}
+            </span>
+          </div>
+          <div className="bh-kpis" role="group" aria-label="Ringkasan">
+            {kpis.map((k) =>
+              k.href ? (
+                <a key={k.key} href={k.href} className="bh-kpi">
+                  <div style={{ fontSize: 13, color: '#6c6e70' }}>{k.label}</div>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 6 }}>
+                    <span className="bh-kpi-value">{k.value}</span>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: k.subColor }}>{k.sub}</span>
+                  </div>
+                </a>
+              ) : (
+                <div key={k.key} className="bh-kpi">
+                  <div style={{ fontSize: 13, color: '#6c6e70' }}>{k.label}</div>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 6 }}>
+                    <span className="bh-kpi-value">{k.value}</span>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: k.subColor }}>{k.sub}</span>
+                  </div>
+                </div>
+              ),
+            )}
+          </div>
+        </section>
+
+        <div className="bh-grid">
+          <a href="/profil-anak" className="bh-photo" style={{ background: color }}>
+            {detail.cover ? (
+              <AuthedImage path={`/family/athletes/${detail.id}/photos/${detail.cover.id}/file?size=full`} alt={`Foto ${first}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 28%' }} />
+            ) : (
+              <span aria-hidden="true" className="bh-photo-initial">{detail.initials}</span>
+            )}
+            <div className="bh-photo-caption">
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 16, fontWeight: 600 }}>{detail.name}</div>
+                <div style={{ fontSize: 12, color: '#6c6e70' }}>
+                  {detail.program.name}{home.athlete.member_since ? ` · ${sinceLabel(home.athlete.member_since)}` : ''}
+                </div>
+              </div>
+              {home.athlete.level && (
+                <span className="pf-mono" style={{ flex: 'none', padding: '6px 10px', borderRadius: 999, border: '1px solid #dcdddd', fontSize: 12, color: '#1b1c1e' }}>
+                  {home.athlete.level.name.toUpperCase()}
+                </span>
+              )}
+            </div>
+          </a>
+
+          {hours && (
+            <div className="bh-hours-card">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' }}>Jam latihan</h2>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+                <span style={{ fontSize: 32, fontWeight: 600, letterSpacing: '-0.02em' }}>{hours.totalLabel}</span>
+                <span style={{ fontSize: 12, lineHeight: '16px', color: '#6c6e70' }}>minggu ini<br />{hours.rangeLabel}</span>
+              </div>
+              <div role="img" aria-label={hours.aria} className="bh-hours-bars">
+                {hours.bars.map((b, i) => (
+                  <div key={i} className="bh-hours-bar-col">
+                    <span className="pf-mono" style={{ fontSize: 10, padding: '3px 6px', borderRadius: 6, background: '#fdece8', color: '#c0402a', visibility: b.tipVisible ? 'visible' : 'hidden' }}>
+                      {b.tip}
+                    </span>
+                    <div className="bh-hours-bar" style={{ height: b.heightPx, background: b.color }} />
+                    <span className="pf-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{b.day}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="bh-accordion-card">
+            {accordion.map((a) => (
+              <AccordionRow key={a.key} row={a} />
+            ))}
+          </div>
+        </div>
+
+        {komposisi && (
+          <a href="/komposisi-tubuh" className="bh-komposisi-card" style={{ gridColumn: '1 / -1' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px 12px' }}>
+              <div style={{ minWidth: 0 }}>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' }}>Komposisi tubuh</h2>
+                <div className="pf-mono" style={{ marginTop: 4, fontSize: 11, color: '#6c6e70' }}>
+                  PENGUKURAN {komposisi.dateLabel}{komposisi.byLabel ? ` · ${komposisi.byLabel}` : ''}
+                </div>
+              </div>
+              <span className="pf-mono" style={{ padding: '6px 12px', borderRadius: 999, background: '#ffffff', border: '1px solid #e2e3e3', fontSize: 11, color: '#4a4c4e' }}>DETAIL ›</span>
+            </div>
+            <div className="bh-comp-row">
+              <div className="bh-comp-left">
+                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+                  <span className="pf-mono" style={{ fontSize: 10, letterSpacing: '0.06em', color: '#6c6e70' }}>BERAT BADAN</span>
+                  <span>
+                    <span style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.02em' }}>{komposisi.totalKg}</span> <span style={{ fontSize: 12, color: '#6c6e70' }}>kg</span>
+                    {komposisi.weightDelta && <span className="pf-mono" style={{ marginLeft: 8, fontSize: 11, color: '#4a4c4e' }}>{komposisi.weightDelta}</span>}
+                  </span>
+                </div>
+                {komposisi.hasTrend && (
+                  <div style={{ borderTop: '1px dashed #e2e3e3', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <span className="pf-mono" style={{ fontSize: 10, letterSpacing: '0.06em', color: '#6c6e70' }}>BERAT 6 BULAN (KG)</span>
+                    <div role="img" aria-label={komposisi.trendAria} className="bh-trend-row">
+                      {komposisi.trend.map((b, i) => (
+                        <div key={i} className="bh-trend-col">
+                          <span className="pf-mono" style={{ fontSize: 10, color: b.color === ACCENT ? '#c0402a' : '#6c6e70' }}>{b.value}</span>
+                          <div className="bh-trend-bar" style={{ height: b.heightPx, background: b.color }} />
+                          <span className="pf-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{b.month}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="bh-comp-tiles">
+                <div className="bh-comp-tile" style={komposisi.heightCm == null ? { background: '#fffaf8', border: '1px solid #f0c4b8' } : undefined}>
+                  <span style={{ fontSize: 12, color: '#6c6e70' }}>Tinggi badan</span>
+                  <span>
+                    {komposisi.heightCm != null ? (
+                      <><span style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.02em' }}>{komposisi.heightCm.toFixed(1).replace('.', ',')}</span> <span style={{ fontSize: 12, color: '#6c6e70' }}>cm</span></>
+                    ) : (
+                      <span style={{ fontSize: 17, fontWeight: 600, color: '#b53a22' }}>Belum tercatat</span>
+                    )}
+                  </span>
+                  {komposisi.heightMissingNote && (
+                    <span className="pf-mono" style={{ fontSize: 10, lineHeight: '14px', color: '#4a4c4e' }}>{komposisi.heightMissingNote}</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </a>
+        )}
+      </main>
+    </div>
+  )
+}
+
+function AccordionRow({ row }: { row: ReturnType<typeof buildPaymentRow> }) {
+  return (
+    <div className="bh-accordion-row">
+      <a href={row.href} className="bh-accordion-btn" aria-label={`${row.title}: ${row.line1}`}>
+        <span>{row.title}</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span className="pf-mono" style={{ fontSize: 10, padding: '4px 8px', borderRadius: 6, background: row.pillBg, color: row.pillFg }}>{row.pill}</span>
+          <Icon name={row.icon} size={14} stroke="#4a4c4e" width={2} />
+        </span>
+      </a>
+      <div className="bh-accordion-panel">
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 13, lineHeight: '18px', fontWeight: 600 }}>{row.line1}</div>
+          {row.line2 && <div style={{ fontSize: 12, lineHeight: '16px', color: '#6c6e70' }}>{row.line2}</div>}
+        </div>
+        <span aria-hidden="true" style={{ color: '#6c6e70' }}>↗</span>
+      </div>
+    </div>
+  )
+}
+
+export function BerandaPage() {
+  const athletesQuery = useFamilyAthletes()
+  const list = athletesQuery.data ?? []
+  const [params] = useSearchParams()
+  const requestedId = params.get('anak')
+  const activeId = (requestedId && list.some((a) => a.id === requestedId) ? requestedId : list[0]?.id) ?? null
+
+  if (athletesQuery.isLoading) {
+    return (
+      <div className="pf">
+        <PageSkeleton />
+      </div>
+    )
+  }
+  // Keluarga tanpa anak terdaftar sama sekali (belum pernah kirim
+  // pendaftaran) — kontrak §Status gates: tidak ada yang bisa ditampilkan
+  // di Beranda, arahkan ke Pendaftaran (bukan kartu kosong).
+  if (athletesQuery.isError || !activeId) {
+    return (
+      <div className="pf">
+        <div className="pf-shell">
+          <main className="pf-main">
+            <ErrorState
+              message={athletesQuery.isError ? 'Gagal memuat Beranda.' : 'Belum ada pendaftaran. Mulai di halaman Pendaftaran.'}
+              onRetry={() => {
+                if (athletesQuery.isError) void athletesQuery.refetch()
+                else window.location.assign('/daftar')
+              }}
+            />
+          </main>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="pf">
+      <BerandaContent list={list} athleteId={activeId} />
+    </div>
+  )
+}

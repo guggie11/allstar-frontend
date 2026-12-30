@@ -74,6 +74,8 @@ export const ICONS: Record<string, string> = {
   photo: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15 9a1.5 1.5 0 1 0 0 .1',
   contacts: 'M6 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M2 20c.8-3.5 3.5-5 7-5s6.2 1.5 7 5M15 6a3 3 0 1 1 3 5M18 15c2 .6 3.4 2.2 4 5',
   mail: 'M4 6h16v12H4zM4 6l8 7 8-7',
+  // dari AtletHome.dc.html (desain v8) — ikon "Data kesehatan" di accordion Beranda.
+  shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
 }
 
 export function Icon({ name, size = 16, stroke = '#1b1c1e', width = 1.8 }: { name: string; size?: number; stroke?: string; width?: number }) {
@@ -185,7 +187,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry: () 
 // nonaktif dengan lencana "SEGERA"; "Riwayat lomba" kini aktif (kontrak
 // Riwayat lomba §FE: "enable the sidebar item with aria-current").
 export const NAV_ITEMS: Array<{ label: string; icon: string; href: string | null }> = [
-  { label: 'Beranda', icon: 'home', href: null },
+  { label: 'Beranda', icon: 'home', href: '/beranda' },
   { label: 'Pendaftaran', icon: 'folder', href: '/daftar' },
   { label: 'Jadwal latihan', icon: 'cal', href: '/jadwal-latihan' },
   { label: 'Progres', icon: 'chart', href: null },

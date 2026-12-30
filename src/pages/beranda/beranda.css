@@ -1,0 +1,153 @@
+/* Halaman Beranda atlet/orang tua, Tahap A — kontrak beranda-atlet.md,
+   desain v8 AtletHome.dc.html / BerandaHP.dc.html (390 lihat §container
+   query). Kelas berawalan .bh- khusus halaman ini; kerangka (.pf-shell,
+   .pf-sb, .pf-main, .pf-card, .pf-drawer) dipakai bersama dgn Profil anak
+   dkk (features/family/shell.tsx). */
+
+.bh-kpis {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: #f4f4f4;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 16px 8px;
+}
+.bh-kpi {
+  padding: 0 20px;
+  border-right: 1px solid #e2e3e3;
+}
+.bh-kpi:last-child { border-right: 0; }
+.bh-kpi-value { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
+
+.bh-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  container-type: inline-size;
+}
+@container (min-width: 720px) {
+  .bh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Tahap A hanya merender 3 kartu di baris atas (foto | jam latihan |
+   accordion) — bukan 4 seperti grid penuh desain v8 (kolom ke-4 desain
+   dipakai bagian yang sengaja TIDAK dirender, lihat §Owner decision di
+   index.tsx). Rasio 1fr/1fr/1.3fr supaya ketiganya mengisi penuh lebar
+   konten tanpa kolom kosong di 1024/1280/1440; 820 & <720 tetap 2/1 kolom
+   seperti sebelumnya (tidak diubah). */
+@media (min-width: 900px) {
+  .bh-grid { grid-template-columns: 1fr 1fr 1.3fr; }
+}
+
+.bh-photo {
+  position: relative;
+  min-height: 260px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.bh-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; }
+.bh-photo-caption {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bh-photo-initial {
+  position: absolute;
+  inset: 0 0 70px;
+  display: grid;
+  place-items: center;
+  font-size: 72px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.bh-hours-card, .bh-komposisi-card, .bh-accordion-card {
+  background: #f4f4f4;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 260px;
+  box-sizing: border-box;
+}
+.bh-hours-bars {
+  flex: 1;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 12px 10px 10px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  gap: 4px;
+  min-height: 150px;
+}
+.bh-hours-bar-col { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+.bh-hours-bar { width: 12px; border-radius: 999px; }
+
+.bh-accordion-row + .bh-accordion-row { border-top: 1px solid #e2e3e3; }
+.bh-accordion-btn {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: #1b1c1e;
+  text-align: left;
+}
+.bh-accordion-panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 12px;
+  background: #ffffff;
+  border-radius: 14px;
+}
+
+.bh-comp-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.bh-comp-left { flex: 2 1 320px; min-width: 0; background: #ffffff; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+/* flex (bukan grid auto-fit): dengan 1 tile saja (kondisi Tahap A saat ini,
+   lihat komentar "Berat badan" di index.tsx), auto-fit masih membuat
+   beberapa track kosong sesuai lebar container — flex:1 pada tile membuat
+   tile yang ada mengisi penuh baris, baru wrap kalau tile bertambah. */
+.bh-comp-tiles { flex: 3 1 360px; min-width: 0; display: flex; flex-wrap: wrap; gap: 10px; align-content: start; }
+.bh-comp-tile { flex: 1 1 130px; background: #ffffff; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.bh-trend-row { display: grid; align-items: end; gap: 6px; height: 100px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.bh-trend-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; }
+.bh-trend-bar { width: 100%; max-width: 26px; border-radius: 6px 6px 3px 3px; }
+
+.bh-status-card {
+  background: #f4f4f4;
+  border: 1px solid #e2e3e3;
+  border-radius: 20px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 560px;
+}
+
+@media (max-width: 720px) {
+  .bh-grid { grid-template-columns: minmax(0, 1fr); }
+  .bh-kpis { width: 100%; justify-content: space-between; }
+}

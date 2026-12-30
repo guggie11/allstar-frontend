@@ -393,3 +393,125 @@ export interface MeasurementPayload {
 }
 
 export type UpdateMeasurementPayload = Partial<MeasurementPayload>
+
+// Types for GET /api/v1/family/athletes/{id}/home (kontrak beranda-atlet.md,
+// Tahap A, desain v8 AtletHome.dc.html / BerandaHP.dc.html). Hasil agregat
+// satu endpoint — FE tidak memanggil /measurements, /payments dkk terpisah
+// untuk Beranda (kontrak §Backend: "ONE aggregate endpoint").
+// Diverifikasi field-demi-field terhadap bh-backend commit 10da6c9
+// (app/schemas/family_home.py AthleteHomeOut dkk) — nama field & bentuk
+// SAMA PERSIS (snake_case Python → sama di JSON, pydantic tidak alias).
+
+export interface BerandaLevelRef {
+  id: string
+  name: string
+  alias: string | null
+}
+
+export interface BerandaCoachRef {
+  id: string
+  name: string
+}
+
+export interface BerandaHeaderOut {
+  id: string
+  name: string
+  first_name: string
+  initials: string
+  /** 'pending' | 'trial' | 'accepted' | 'active' | 'declined' dst — sama kosakata dgn /family/athletes & /daftar. */
+  status: string
+  level: BerandaLevelRef | null
+  program: { id: string; name: string } | null
+  coach: BerandaCoachRef | null
+  /** decided_at atau created_at (UTC) — FE memformat "sejak {bulan} {tahun}" (lihat sinceLabel). */
+  member_since: string | null
+  cover_photo_id: string | null
+}
+
+export interface BerandaKpis {
+  sessions_month_attended: number
+  sessions_month_total: number
+  races_this_year: number
+  /** null bila belum ada sesi yang bisa dihitung di jendela 3 bulan — KPI tampil "—" bukan "0%". */
+  attendance_3mo_pct: number | null
+}
+
+export interface BerandaHourBar {
+  /** 0=Senin .. 6=Minggu (WIB). */
+  weekday: number
+  date: string
+  hours: number
+}
+
+export interface BerandaHoursWeek {
+  /** Selalu 7, Senin..Minggu. */
+  bars: BerandaHourBar[]
+  total_hours: number
+  week_start: string
+  week_end: string
+}
+
+export interface BerandaMeasurementDeltas {
+  weight: string | null
+  bmi: string | null
+  fat_pct: string | null
+  fat_kg: string | null
+  muscle: string | null
+  skeletal: string | null
+}
+
+/** Sama persis CardsOut (GET /family/athletes/{id}/measurements) — kartu "Pengukuran terakhir". */
+export interface BerandaMeasurementCard {
+  date: string
+  measured_by: string | null
+  height_cm: number | null
+  height_last_cm: number | null
+  height_last_date: string | null
+  deltas: BerandaMeasurementDeltas
+  coach_note: string | null
+}
+
+export interface BerandaWeightPoint {
+  date: string
+  weight_kg: number
+}
+
+export interface BerandaMeasurement {
+  has_data: boolean
+  latest: BerandaMeasurementCard | null
+  /** Sampai 6 titik, oldest dulu — satu titik terakhir per bulan kalender. */
+  trend: BerandaWeightPoint[]
+}
+
+/** Kosakata sama persis PaymentKidOut (halaman Pembayaran) — 'ditolak' BUKAN status terpisah (lihat reject_reason). */
+export type BerandaPaymentStatus = 'lunas' | 'menunggu' | 'terlambat' | 'belum' | 'dispensasi' | 'none'
+
+export interface BerandaPayment {
+  has_invoice: boolean
+  status: BerandaPaymentStatus
+  amount: number | null
+  due_date: string | null
+  reject_reason: string | null
+  next_due: string | null
+}
+
+export interface BerandaHealth {
+  allergy: string | null
+  health_condition: string | null
+  blood_type: string | null
+  doctor: string | null
+  /** golongan darah DAN dokter terisi (deviation backend, bukan field eksplisit di kontrak). */
+  complete: boolean
+}
+
+export interface BerandaHomeOut {
+  today: string
+  /** true selagi status pending/trial (kontrak §Status gates) — FE pakai field ini langsung, tidak menebak dari `athlete.status`. */
+  gated: boolean
+  athlete: BerandaHeaderOut
+  kpis: BerandaKpis | null
+  hours_week: BerandaHoursWeek | null
+  measurement: BerandaMeasurement
+  payment: BerandaPayment
+  health: BerandaHealth
+}
