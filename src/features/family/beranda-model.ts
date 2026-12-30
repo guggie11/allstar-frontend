@@ -57,14 +57,14 @@ export function buildKpis(data: BerandaHomeOut): KpiVM[] {
     value: k ? String(k.sessions_month_attended) : '—',
     sub: k ? `dari ${k.sessions_month_total} tercatat` : '',
     subColor: '#6c6e70',
-    // Jadwal latihan belum ada (kontrak: "link only once /jadwal-latihan exists").
-    href: null,
+    href: '/jadwal-latihan',
   })
   out.push({
     key: 'races',
     label: 'Lomba diikuti',
     value: k ? String(k.races_this_year) : '—',
-    sub: k ? new Date().getFullYear().toString() : '',
+    // Club year (WIB) from the server, not the browser clock (UTC midnight edge).
+    sub: k ? data.today.slice(0, 4) : '',
     subColor: '#6c6e70',
     href: '/riwayat-lomba',
   })
@@ -75,7 +75,7 @@ export function buildKpis(data: BerandaHomeOut): KpiVM[] {
     value: pct != null ? `${Math.round(pct)}%` : '—',
     sub: pct != null ? (pct >= 80 ? '≥80% ✓' : 'di bawah 80%') : '',
     subColor: pct != null && pct >= 80 ? '#1f7d52' : '#c0402a',
-    href: null,
+    href: '/jadwal-latihan',
   })
   return out
 }

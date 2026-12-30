@@ -176,13 +176,12 @@ describe('Beranda — KPI', () => {
     expect(screen.getByText('≥80% ✓')).toBeInTheDocument()
   })
 
-  it('"Lomba diikuti" bertaut ke /riwayat-lomba; "Sesi bulan ini" tidak bertaut (belum ada /jadwal-latihan)', async () => {
+  it('KPI bertaut: lomba → /riwayat-lomba, sesi & kehadiran → /jadwal-latihan', async () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Medina Qurani' })
-    const racesLink = screen.getByText('Lomba diikuti').closest('a')
-    expect(racesLink).toHaveAttribute('href', '/riwayat-lomba')
-    const sessionsEl = screen.getByText('Sesi bulan ini').closest('a, div')
-    expect(sessionsEl?.tagName).toBe('DIV')
+    expect(screen.getByText('Lomba diikuti').closest('a')).toHaveAttribute('href', '/riwayat-lomba')
+    expect(screen.getByText('Sesi bulan ini').closest('a')).toHaveAttribute('href', '/jadwal-latihan')
+    expect(screen.getByText('Kehadiran').closest('a')).toHaveAttribute('href', '/jadwal-latihan')
   })
 
   it('kehadiran di bawah 80% tampil merah, bukan hijau', async () => {
