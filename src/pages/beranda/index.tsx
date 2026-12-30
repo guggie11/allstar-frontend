@@ -19,9 +19,9 @@
  *    ada (poin gamifikasi).
  * 2. "Surat sehat" sudah tidak ada di kartu kesehatan v8 — hanya alergi/
  *    kondisi kesehatan/kelengkapan.
- * 3. KPI "Sesi bulan ini"/"Kehadiran" TIDAK bertaut ke /jadwal-latihan
- *    (belum ada rute itu) — kontrak §IN 2: "link only once /jadwal-latihan
- *    exists". "Lomba diikuti" bertaut ke /riwayat-lomba (sudah ada).
+ * 3. KPI "Sesi bulan ini"/"Kehadiran" bertaut ke /jadwal-latihan (sejak
+ *    f031a63 — /jadwal-latihan ada sekarang); "Lomba diikuti" bertaut ke
+ *    /riwayat-lomba (sudah ada).
  * 4. Pil status pembayaran di KPI row (desain: kotak kelima di sebelah 3
  *    KPI) tidak diduplikasi — status pembayaran sudah ada di accordion.
  * 5. Kartu "Komposisi tubuh" TIDAK menampilkan pembagian Otot/Lemak/Tulang
@@ -31,6 +31,11 @@
  *    nilai mutlak lemak/otot/tulang. Beranda hanya menampilkan berat total
  *    (titik tren terakhir), tinggi, dan tren berat 6 bulan — data yang
  *    benar-benar ada di respons.
+ * 6. `AthleteHomeHeaderOut.cover_photo_id` (field BE, review point 3) TIDAK
+ *    dipakai di sini — kartu foto besar memakai `detail.cover.id` dari
+ *    GET /family/athletes/{id} (useFamilyAthlete), bukan field ini. Field
+ *    BE tetap dibiarkan (harmless, bukan dead code di BE: dipakai tempat
+ *    lain seperti daftar anak), hanya tidak dikonsumsi lewat respons /home.
  */
 import { useSearchParams } from 'react-router-dom'
 import {
