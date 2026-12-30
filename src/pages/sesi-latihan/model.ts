@@ -76,6 +76,15 @@ export function isPresent(status: AttendanceStatus): boolean {
 }
 
 /**
+ * Family "Konfirmasi hadir" (Jadwal latihan) is a plan only. Once the coach
+ * recorded a status the chip would contradict it (confirmed but ALPA), so it
+ * shows only while the athlete is still 'belum' and has no izin.
+ */
+export function showRsvpChip(row: Pick<SessionAthlete, 'status' | 'izin_reason' | 'rsvp'>): boolean {
+  return row.status === 'belum' && !row.izin_reason && Boolean(row.rsvp)
+}
+
+/**
  * "Reguler Weekend · Canopus 2" for a leveled class, "Latihan bersama ·
  * Semua level" for an all-level one (review item 5: two same-day sessions
  * with the same program name were indistinguishable in the week strip
