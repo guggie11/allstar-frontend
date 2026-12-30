@@ -43,6 +43,7 @@ function homeFull() {
       level: { id: 'lv1', name: 'Canopus 1', alias: null }, program: { id: 'p1', name: 'Reguler Weekday' },
       coach: { id: 'c1', name: 'Sandri' }, member_since: '2026-03-04T03:00:00Z', cover_photo_id: null,
     },
+    subtitle_days: ['Sen', 'Kam'],
     kpis: { sessions_month_attended: 5, sessions_month_total: 7, races_this_year: 4, attendance_3mo_pct: 92 },
     hours_week: {
       bars: [
@@ -66,6 +67,35 @@ function homeFull() {
       ],
     },
     health: { allergy: 'Alergi udang', health_condition: 'Bawa inhaler saat latihan', blood_type: 'O', doctor: 'dr. Sinta', complete: true },
+    report_sessions: [
+      {
+        session_id: 's1', date: '2026-12-10', coach_name: 'Sandri', note: null,
+        items: [{ material_id: 'm1', name: 'Meluncur satu kaki', score: 3, trend: 'new', delta: null }],
+      },
+      {
+        session_id: 's2', date: '2026-12-14', coach_name: 'Sandri', note: null,
+        items: [{ material_id: 'm1', name: 'Meluncur satu kaki', score: 3, trend: 'same', delta: 0 }],
+      },
+      {
+        session_id: 's3', date: '2026-12-17', coach_name: 'Sandri', note: 'Crossover kiri sudah mulai lancar di kecepatan pelan.',
+        items: [
+          { material_id: 'm1', name: 'Crossover kiri', score: 4, trend: 'up', delta: 1 },
+          { material_id: 'm2', name: 'Transisi depan-belakang', score: 3, trend: 'up', delta: 1 },
+          { material_id: 'm3', name: 'Meluncur satu kaki', score: 5, trend: 'new', delta: null },
+        ],
+      },
+    ],
+    materials_scored: 20,
+    materials_total: 29,
+    next_week: {
+      start: '2026-12-21',
+      end: '2026-12-27',
+      sessions: [
+        { date: '2026-12-21', start: '16:00:00', end: '18:00:00', kind: 'regular', label: 'Reguler', cancel_reason: null },
+        { date: '2026-12-23', start: '18:30:00', end: '20:00:00', kind: 'bersama', label: 'Bersama', cancel_reason: null },
+        { date: '2026-12-24', start: '16:00:00', end: '18:00:00', kind: 'libur', label: 'Libur', cancel_reason: 'Natal' },
+      ],
+    },
   }
 }
 
@@ -78,6 +108,7 @@ function homeEmpty() {
       level: { id: 'lv2', name: 'Swift', alias: null }, program: { id: 'p1', name: 'Reguler Weekday' },
       coach: { id: 'c2', name: 'Dani' }, member_since: '2026-09-01T03:00:00Z', cover_photo_id: null,
     },
+    subtitle_days: [],
     kpis: { sessions_month_attended: 0, sessions_month_total: 0, races_this_year: 0, attendance_3mo_pct: null },
     hours_week: {
       bars: Array.from({ length: 7 }, (_, i) => ({ weekday: i, date: `2026-12-${14 + i}`, hours: 0 })),
@@ -86,6 +117,10 @@ function homeEmpty() {
     payment: { has_invoice: false, status: 'none', amount: null, due_date: null, reject_reason: null, next_due: null },
     measurement: { has_data: false, latest: null, trend: [] },
     health: { allergy: null, health_condition: null, blood_type: null, doctor: null, complete: false },
+    report_sessions: [],
+    materials_scored: 0,
+    materials_total: null,
+    next_week: { start: '2026-12-21', end: '2026-12-27', sessions: [] },
   }
 }
 
@@ -94,11 +129,16 @@ function homeGated(status: 'pending' | 'trial') {
     today: '2026-12-30',
     gated: true,
     athlete: { id: 'medina', name: 'Medina Qurani', first_name: 'Medina', initials: 'MQ', status, level: null, program: { id: 'p1', name: 'Reguler Weekday' }, coach: null, member_since: '2026-12-01T03:00:00Z', cover_photo_id: null },
+    subtitle_days: [],
     kpis: null,
     hours_week: null,
     measurement: { has_data: false, latest: null, trend: [] },
     payment: { has_invoice: false, status: 'none', amount: null, due_date: null, reject_reason: null, next_due: null },
     health: { allergy: null, health_condition: null, blood_type: null, doctor: null, complete: false },
+    report_sessions: null,
+    materials_scored: 0,
+    materials_total: null,
+    next_week: null,
   }
 }
 
@@ -147,23 +187,52 @@ for (const w of WIDTHS) {
       await expect(page.getByRole('img', { name: /Jam latihan minggu ini/ })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Komposisi tubuh' })).toBeVisible()
       await expect(page.getByText('LUNAS', { exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Report sesi' })).toBeVisible()
+      await expect(page.getByText('SESI 3/3')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Jadwal minggu depan' })).toBeVisible()
+      await expect(page.getByText('21–27 Des 2026 · 2 SESI')).toBeVisible()
       await noOverflow(page)
       if (w.name === '1440') {
-        // Baris atas (foto | jam latihan | accordion) harus mengisi penuh
-        // lebar konten — tanpa kolom kosong seperti kolom ke-4 desain yang
-        // sengaja tidak dirender (lihat bh-grid, beranda.css). Pakai
-        // .bh-kpis (baris KPI, flex biasa, margin-left:auto) sebagai acuan
-        // tepi kanan area konten yang sudah benar secara independen dari bug
-        // grid yang diperbaiki di sini.
+        // Setiap baris (row1: foto|Report sesi, row2: accordion|Jadwal minggu
+        // depan) harus mengisi penuh lebar konten — tanpa kolom kosong
+        // seperti kolom ke-4 desain yang sengaja tidak dirender (lihat
+        // bh-row1/bh-row2, beranda.css). Pakai .bh-kpis (baris KPI, flex
+        // biasa, margin-left:auto) sebagai acuan tepi kanan area konten.
         const kpisBox = await page.locator('.bh-kpis').boundingBox()
-        const lastCardBox = await page.locator('.bh-accordion-card').boundingBox()
+        const reportBox = await page.locator('.bh-report-card').boundingBox()
+        const nextWeekBox = await page.locator('.bh-nextweek-card').boundingBox()
         expect(kpisBox).not.toBeNull()
-        expect(lastCardBox).not.toBeNull()
-        if (kpisBox && lastCardBox) {
-          const contentRightEdge = kpisBox.x + kpisBox.width
-          const lastCardRightEdge = lastCardBox.x + lastCardBox.width
-          expect(Math.abs(contentRightEdge - lastCardRightEdge)).toBeLessThanOrEqual(24)
+        expect(reportBox).not.toBeNull()
+        expect(nextWeekBox).not.toBeNull()
+        const contentRightEdge = kpisBox!.x + kpisBox!.width
+        for (const box of [reportBox, nextWeekBox]) {
+          const rightEdge = box!.x + box!.width
+          expect(Math.abs(contentRightEdge - rightEdge)).toBeLessThanOrEqual(24)
         }
+
+        // B3: label + waktu blok kalender ("Reguler 16–18", "Bersama 18.30")
+        // tidak boleh terpotong (ellipsis) — scrollWidth harus pas dalam
+        // clientWidth untuk tiap blok yang terlihat di grid 1440.
+        const blockCount = await page.locator('.bh-nw-block').count()
+        expect(blockCount).toBeGreaterThan(0)
+        for (let i = 0; i < blockCount; i++) {
+          const block = page.locator('.bh-nw-block').nth(i)
+          if (!(await block.isVisible())) continue
+          const { scrollWidth, clientWidth } = await block.evaluate((el) => ({
+            scrollWidth: el.scrollWidth,
+            clientWidth: el.clientWidth,
+          }))
+          expect(scrollWidth, `blok #${i} tidak boleh overflow (scrollWidth<=clientWidth)`).toBeLessThanOrEqual(clientWidth)
+        }
+
+        // B2: accordion harus terkolaps (hanya Pembayaran terbuka), jadi
+        // kartu accordion & kartu kalender harus setinggi baris (align-items
+        // stretch, bukan start) — tanpa area abu-abu kosong di bawah salah
+        // satu kartu.
+        const accordionBox = await page.locator('.bh-accordion-card').boundingBox()
+        expect(accordionBox).not.toBeNull()
+        const bottomGap = Math.abs((accordionBox!.y + accordionBox!.height) - (nextWeekBox!.y + nextWeekBox!.height))
+        expect(bottomGap, 'tepi bawah kartu accordion vs kartu kalender di row 2').toBeLessThanOrEqual(24)
       }
       await page.screenshot({ path: test.info().outputPath(`bh-penuh-${w.name}.png`), fullPage: true })
     })
@@ -172,8 +241,13 @@ for (const w of WIDTHS) {
       await mockBackend(page, homeEmpty())
       await page.goto('/beranda')
       await expect(page.getByRole('heading', { name: 'Medina Qurani' })).toBeVisible()
-      await expect(page.getByText('Belum ada pengukuran')).toBeVisible()
+      // B2: Pembayaran terbuka secara default; Komposisi tubuh tertutup
+      // (hanya 1 panel terbuka sekaligus) — periksa isi Pembayaran dulu,
+      // lalu buka Komposisi tubuh sebelum memeriksa isinya.
       await expect(page.getByText('Tagihan pertama terbit setelah latihan pertama dimulai.')).toBeVisible()
+      await page.getByRole('button', { name: /Komposisi tubuh/ }).click()
+      await expect(page.getByText('Belum ada pengukuran')).toBeVisible()
+      await expect(page.getByText('Belum ada laporan sesi. Laporan muncul setelah coach mengirim sesi.')).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Komposisi tubuh' })).toHaveCount(0)
       await noOverflow(page)
       await page.screenshot({ path: test.info().outputPath(`bh-kosong-${w.name}.png`), fullPage: true })
@@ -194,13 +268,16 @@ for (const w of WIDTHS) {
       await mockBackend(page, homeFull())
       await page.goto('/beranda')
       await expect(page.getByRole('heading', { name: 'Medina Qurani' })).toBeVisible()
-      const links = page.locator('.bh-accordion-btn')
-      const count = await links.count()
-      expect(count).toBeGreaterThan(0)
-      for (let i = 0; i < count; i++) {
-        const box = await links.nth(i).boundingBox()
-        expect(box).not.toBeNull()
-        if (box) expect(box.height).toBeGreaterThanOrEqual(44)
+      const selectors = ['.bh-accordion-btn', '.bh-report-navbtn', '.bh-nw-semua']
+      for (const sel of selectors) {
+        const links = page.locator(sel)
+        const count = await links.count()
+        expect(count, `${sel} harus ada`).toBeGreaterThan(0)
+        for (let i = 0; i < count; i++) {
+          const box = await links.nth(i).boundingBox()
+          expect(box).not.toBeNull()
+          if (box) expect(box.height, sel).toBeGreaterThanOrEqual(44)
+        }
       }
     })
   })

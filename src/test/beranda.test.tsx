@@ -58,11 +58,16 @@ function homeOf(p: { status?: string; gated?: boolean }) {
       today: '2026-12-30',
       gated: true,
       athlete: { id: 'medina', name: 'Medina Qurani', first_name: 'Medina', initials: 'MQ', status, level: null, program: { id: 'prog1', name: 'Reguler Weekday' }, coach: null, member_since: '2026-12-01T03:00:00Z', cover_photo_id: null },
+      subtitle_days: null,
       kpis: null,
       hours_week: null,
       measurement: { has_data: false, latest: null, trend: [] },
       payment: { has_invoice: false, status: 'none' as const, amount: null, due_date: null, reject_reason: null, next_due: null },
       health: { allergy: null, health_condition: null, blood_type: null, doctor: null, complete: false },
+      report_sessions: null,
+      materials_scored: 0,
+      materials_total: null,
+      next_week: null,
     }
   }
   return {
@@ -73,6 +78,7 @@ function homeOf(p: { status?: string; gated?: boolean }) {
       level: { id: 'lv1', name: 'Canopus 1', alias: null }, program: { id: 'prog1', name: 'Reguler Weekday' },
       coach: { id: 'c1', name: 'Sandri' }, member_since: '2026-03-04T03:00:00Z', cover_photo_id: null,
     },
+    subtitle_days: ['Sen', 'Kam'],
     kpis: { sessions_month_attended: 5, sessions_month_total: 7, races_this_year: 4, attendance_3mo_pct: 92 },
     hours_week: {
       bars: [
@@ -98,6 +104,35 @@ function homeOf(p: { status?: string; gated?: boolean }) {
       ],
     },
     health: { allergy: 'Alergi udang', health_condition: 'Bawa inhaler saat latihan', blood_type: 'O', doctor: 'dr. Sinta', complete: true },
+    report_sessions: [
+      {
+        session_id: 's1', date: '2026-12-10', coach_name: 'Sandri', note: null,
+        items: [{ material_id: 'm1', name: 'Meluncur satu kaki', score: 4, trend: 'up' as const, delta: 1 }],
+      },
+      {
+        session_id: 's2', date: '2026-12-14', coach_name: 'Sandri', note: null,
+        items: [{ material_id: 'm1', name: 'Meluncur satu kaki', score: 3, trend: 'down' as const, delta: 1 }],
+      },
+      {
+        session_id: 's3', date: '2026-12-17', coach_name: 'Sandri', note: 'Crossover kiri sudah mulai lancar di kecepatan pelan.',
+        items: [
+          { material_id: 'm1', name: 'Crossover kiri', score: 4, trend: 'up' as const, delta: 1 },
+          { material_id: 'm2', name: 'Transisi depan-belakang', score: 3, trend: 'up' as const, delta: 1 },
+          { material_id: 'm3', name: 'Meluncur satu kaki', score: 5, trend: 'new' as const, delta: null },
+        ],
+      },
+    ],
+    materials_scored: 20,
+    materials_total: 29,
+    next_week: {
+      start: '2026-12-21',
+      end: '2026-12-27',
+      sessions: [
+        { date: '2026-12-21', start: '16:00:00', end: '18:00:00', kind: 'regular' as const, label: 'Reguler', cancel_reason: null },
+        { date: '2026-12-23', start: '18:30:00', end: '20:00:00', kind: 'bersama' as const, label: 'Bersama', cancel_reason: null },
+        { date: '2026-12-24', start: '16:00:00', end: '18:00:00', kind: 'libur' as const, label: 'Libur', cancel_reason: 'Natal' },
+      ],
+    },
   }
 }
 
@@ -217,6 +252,10 @@ describe('Beranda — komposisi tubuh', () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Medina Qurani' })
     expect(screen.queryByRole('heading', { name: 'Komposisi tubuh' })).not.toBeInTheDocument()
+    // B2: baris Komposisi tubuh tertutup secara default (hanya Pembayaran
+    // terbuka) — buka dulu sebelum memeriksa isi panelnya.
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /Komposisi tubuh/ }))
     expect(screen.getByText('Belum ada pengukuran')).toBeInTheDocument()
   })
 })
@@ -252,6 +291,52 @@ describe('Beranda — accordion status', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /Rafa/ }))
     await waitFor(() => expect(screen.getByText('PERLU DILENGKAPI')).toBeInTheDocument())
+  })
+})
+
+describe('Beranda — accordion real (B2: hanya 1 panel terbuka)', () => {
+  it('default: Pembayaran terbuka, Komposisi tubuh & Data kesehatan tertutup', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    expect(screen.getByRole('button', { name: /Pembayaran/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /Komposisi tubuh/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: /Data kesehatan/ })).toHaveAttribute('aria-expanded', 'false')
+    // Konten panel Pembayaran tampil (invoice line); konten dua panel lain
+    // tidak dirender ke DOM selagi tertutup.
+    expect(screen.getByText(/Rp 350\.000/)).toBeInTheDocument()
+    expect(screen.queryByText('Alergi udang · Bawa inhaler saat latihan')).not.toBeInTheDocument()
+  })
+
+  it('klik header lain membuka panel itu dan menutup yang sebelumnya terbuka', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /Data kesehatan/ }))
+    expect(screen.getByRole('button', { name: /Data kesehatan/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /Pembayaran/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText('Alergi udang · Bawa inhaler saat latihan')).toBeInTheDocument()
+    expect(screen.queryByText(/Rp 350\.000/)).not.toBeInTheDocument()
+  })
+
+  it('klik header yang sedang terbuka menutupnya (tidak ada yang terbuka)', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /Pembayaran/ }))
+    expect(screen.getByRole('button', { name: /Pembayaran/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText(/Rp 350\.000/)).not.toBeInTheDocument()
+  })
+
+  it('toggle via keyboard (Enter/Space) pada tombol header', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    const user = userEvent.setup()
+    const komposisiBtn = screen.getByRole('button', { name: /Komposisi tubuh/ })
+    komposisiBtn.focus()
+    await user.keyboard('{Enter}')
+    expect(komposisiBtn).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard(' ')
+    expect(komposisiBtn).toHaveAttribute('aria-expanded', 'false')
   })
 })
 
@@ -295,5 +380,151 @@ describe('Beranda — akun tanpa anak', () => {
     expect(screen.getByText('Buka Pendaftaran').closest('a')).toHaveAttribute('href', '/daftar')
     expect(screen.queryByText('Gagal memuat')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Coba lagi' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Beranda — subtitle hari latihan (Tahap B)', () => {
+  it('menampilkan hari latihan di subtitle header', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    expect(screen.getByText((_, el) => el?.textContent === '9 tahun · Canopus 1 · Reguler Weekday (Sen & Kam)')).toBeInTheDocument()
+  })
+
+  it('tanpa subtitle_days: subtitle tidak menyertakan kurung kosong', async () => {
+    homesById.medina = { ...homeOf({}), subtitle_days: [] }
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    expect(screen.getByText((_, el) => el?.textContent === '9 tahun · Canopus 1 · Reguler Weekday')).toBeInTheDocument()
+  })
+})
+
+describe('Beranda — KPI Pembayaran (Tahap B)', () => {
+  function paymentKpiCell() {
+    return screen.getAllByText('Pembayaran').map((el) => el.closest('.bh-kpi')).find((el): el is HTMLElement => el !== null)!
+  }
+
+  it('sel Pembayaran LUNAS tampil hijau dengan label bulan jatuh tempo', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    const cell = paymentKpiCell()
+    expect(cell.closest('a')).toHaveAttribute('href', '/pembayaran')
+    expect(within(cell).getByText('Lunas')).toBeInTheDocument()
+    expect(within(cell).getByText('Des')).toBeInTheDocument()
+  })
+
+  it('sel Pembayaran TERLAMBAT tampil merah', async () => {
+    homesById.medina = { ...homeOf({}), payment: { has_invoice: true, status: 'terlambat', amount: 450000, due_date: '2026-12-10', reject_reason: 'Bukti ditolak', next_due: null } }
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    const cell = paymentKpiCell()
+    expect(within(cell).getByText('Terlambat')).toBeInTheDocument()
+  })
+
+  it('tanpa tagihan: sel Pembayaran menampilkan "—"', async () => {
+    homesById.medina = { ...homeOf({}), payment: { has_invoice: false, status: 'none', amount: null, due_date: null, reject_reason: null, next_due: null } }
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    const cell = paymentKpiCell()
+    expect(within(cell).getByText('—')).toBeInTheDocument()
+  })
+})
+
+describe('Beranda — Report sesi (Tahap B)', () => {
+  it('menampilkan sesi terbaru (3/3) dengan bintang, tren dan catatan coach', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    expect(screen.getByRole('heading', { name: 'Report sesi' })).toBeInTheDocument()
+    expect(screen.getByText('SESI 3/3')).toBeInTheDocument()
+    expect(screen.getByText('KAM 17 DES · COACH SANDRI')).toBeInTheDocument()
+    expect(screen.getByText('Crossover kiri')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Nilai 5 dari 5' })).toBeInTheDocument()
+    expect(screen.getByText('BARU')).toBeInTheDocument()
+    expect(screen.getAllByText('↑1').length).toBeGreaterThan(0)
+    expect(screen.getByText('CATATAN COACH · COACH SANDRI')).toBeInTheDocument()
+    expect(screen.getByText('Nilai coach 1–5')).toBeInTheDocument()
+    expect(screen.getByText('20/29 MATERI')).toBeInTheDocument()
+  })
+
+  it('tombol ‹ pindah ke sesi sebelumnya (2/3), ‹ nonaktif di sesi pertama', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    await user.click(screen.getByRole('button', { name: 'Sesi sebelumnya' }))
+    expect(screen.getByText('SESI 2/3')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sesi sebelumnya' }))
+    expect(screen.getByText('SESI 1/3')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sesi sebelumnya' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Sesi berikutnya' })).not.toBeDisabled()
+  })
+
+  it('tanpa denominator materi (materials_total null): tampil "N MATERI DINILAI"', async () => {
+    homesById.medina = { ...homeOf({}), materials_total: null }
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    expect(screen.getByText('20 MATERI DINILAI')).toBeInTheDocument()
+  })
+
+  it('belum ada sesi terkirim: tampil pesan empty state, bukan kartu kosong', async () => {
+    homesById.medina = { ...homeOf({}), report_sessions: [] }
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    expect(screen.getByText('Belum ada laporan sesi. Laporan muncul setelah coach mengirim sesi.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sesi sebelumnya' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Beranda — Jadwal minggu depan (Tahap B)', () => {
+  it('menampilkan rentang tanggal, jumlah sesi, dan tautan SEMUA', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    expect(screen.getByRole('heading', { name: 'Jadwal minggu depan' })).toBeInTheDocument()
+    expect(screen.getByText('21–27 Des 2026 · 2 SESI')).toBeInTheDocument()
+    expect(screen.getByText('SEMUA ›')).toHaveAttribute('href', '/jadwal-latihan')
+  })
+
+  it('menampilkan blok reguler, bersama, dan libur dengan label dua baris (B3: tanpa penggabungan 1 baris)', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    // Judul (label) dan waktu harus jadi node teks terpisah (dua baris),
+    // bukan digabung "Reguler 16–18" / "Bersama 18.30" dalam satu string —
+    // kontrak §B3: hindari truncation di 1440.
+    expect(screen.getAllByText('Reguler').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('16–18').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Bersama').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('18.30').length).toBeGreaterThan(0)
+    expect(screen.queryAllByText('Reguler 16–18').length).toBe(0)
+    expect(screen.queryAllByText('Bersama 18.30').length).toBe(0)
+    expect(screen.getAllByText('Libur').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Natal').length).toBeGreaterThan(0)
+  })
+
+  it('tanpa next_week (gated atau belum tersedia): bagian tidak dirender', async () => {
+    homesById.medina = { ...homeOf({}), next_week: null }
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    expect(screen.queryByRole('heading', { name: 'Jadwal minggu depan' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Beranda — urutan tata letak (Tahap B)', () => {
+  it('Report sesi, Jadwal minggu depan, Jam latihan, Komposisi tubuh muncul berurutan di DOM', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    const main = screen.getByRole('heading', { name: 'Medina Qurani' }).closest('main')!
+    const order = ['Report sesi', 'Jadwal minggu depan', 'Jam latihan', 'Komposisi tubuh']
+      .map((label) => Array.from(main.querySelectorAll('h2')).findIndex((h) => h.textContent === label))
+    expect(order.every((i) => i >= 0)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+  })
+
+  it('kartu accordion (Pembayaran) ada di antara Report sesi dan Jadwal minggu depan secara posisi DOM', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    const main = screen.getByRole('heading', { name: 'Medina Qurani' }).closest('main')!
+    const reportHeading = within(main).getByRole('heading', { name: 'Report sesi' })
+    const nextWeekHeading = within(main).getByRole('heading', { name: 'Jadwal minggu depan' })
+    const accordionCard = main.querySelector('.bh-accordion-card')!
+    expect(reportHeading.compareDocumentPosition(accordionCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(accordionCard.compareDocumentPosition(nextWeekHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
