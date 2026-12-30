@@ -52,6 +52,8 @@
 
 .cd-classes, .cd-week { background: #f4f4f4; border: 1px solid #e2e3e3; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .cd-week { overflow-x: auto; }
+/* Kelas tidak ikut setinggi kartu Sesi hari ini di baris yang sama (ruang kosong di bawah tile). */
+.cd-classes { align-self: start; }
 .cd-classes__list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 10px; }
 .cd-class { background: #ffffff; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .cd-class__name { font-size: 16px; font-weight: 600; }

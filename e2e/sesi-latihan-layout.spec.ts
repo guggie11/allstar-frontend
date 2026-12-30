@@ -311,6 +311,13 @@ for (const w of WIDTHS) {
       for (const { scrollWidth, clientWidth } of chipOverflow) {
         expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
       }
+      // Sabotage (regresi): kartu Kelas tidak ikut setinggi kartu Sesi hari ini
+      // (ruang kosong di bawah tile). Tinggi kartu <= isi + padding.
+      const classes = await page.locator('.cd-classes').evaluate((el) => {
+        const list = el.querySelector('.cd-classes__list') as HTMLElement
+        return { card: el.getBoundingClientRect().bottom, list: list.getBoundingClientRect().bottom }
+      })
+      expect(classes.card - classes.list).toBeLessThanOrEqual(60)
       await noOverflow(page)
       await page.screenshot({ path: shot(`cd-page-${w.name}`), fullPage: true })
     })
