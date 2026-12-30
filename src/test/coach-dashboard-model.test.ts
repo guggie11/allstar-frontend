@@ -1,6 +1,20 @@
 import { describe, it, expect } from 'vitest'
 import type { DashboardScheduleItem } from '@/features/sessions/queries'
-import { dateNum, dayName, fullDateMono, hm, isSameDate, mondayOf, weekGrid } from '@/pages/coach-dashboard/model'
+import {
+  attentionWithoutHealthLetter,
+  canSendReminder,
+  dateNum,
+  dayName,
+  formatActiveDelta,
+  formatAttendanceDelta,
+  fullDateMono,
+  hm,
+  isSameDate,
+  mondayOf,
+  nextCycleAction,
+  visibleRosterRows,
+  weekGrid,
+} from '@/pages/coach-dashboard/model'
 import { dateISOInTimeZone } from '@/shared/lib/timezone'
 
 describe('coach dashboard model', () => {
@@ -57,5 +71,79 @@ describe('weekGrid', () => {
     const todayCol = grid.find((d) => d.date === todayIso)
     expect(todayCol?.sessions).toEqual([{ title: 'Latihan bersama', time: '18:30–20:30' }])
     expect(grid.filter((d) => d.sessions.length > 0)).toHaveLength(1)
+  })
+})
+
+describe('Tahap 2 — attentionWithoutHealthLetter (item 5, defensive filter)', () => {
+  it('drops a stray health_letter (now impossible server-side, but a cache regression guard)', () => {
+    const items = [
+      { athlete_id: 'a1', name: 'A', reason: 'alpa_3x', detail: 'x' },
+      { athlete_id: 'a2', name: 'B', reason: 'health_letter', detail: 'y' },
+    ]
+    expect(attentionWithoutHealthLetter(items)).toEqual([items[0]])
+  })
+  it('passes alpa_3x through untouched', () => {
+    const items = [{ athlete_id: 'a1', name: 'A', reason: 'alpa_3x', detail: 'x' }]
+    expect(attentionWithoutHealthLetter(items)).toEqual(items)
+  })
+})
+
+describe('Tahap 2 — nextCycleAction (item 2: Belum → Hadir → Izin → Belum)', () => {
+  it('belum/alpa -> check-in hadir', () => {
+    expect(nextCycleAction('belum')).toBe('checkin_hadir')
+    expect(nextCycleAction('alpa')).toBe('checkin_hadir')
+  })
+  it('hadir/telat -> izin', () => {
+    expect(nextCycleAction('hadir')).toBe('izin')
+    expect(nextCycleAction('telat')).toBe('izin')
+  })
+  it('izin -> undo (back to belum)', () => {
+    expect(nextCycleAction('izin')).toBe('undo')
+  })
+})
+
+describe('Tahap 2 — visibleRosterRows (item 2: at most 8 rows)', () => {
+  it('caps at 8, in order', () => {
+    const athletes = Array.from({ length: 12 }, (_, i) => ({ id: String(i) }))
+    const rows = visibleRosterRows(athletes)
+    expect(rows).toHaveLength(8)
+    expect(rows[0].id).toBe('0')
+    expect(rows[7].id).toBe('7')
+  })
+  it('a roster of 5 stays at 5', () => {
+    const athletes = Array.from({ length: 5 }, (_, i) => ({ id: String(i) }))
+    expect(visibleRosterRows(athletes)).toHaveLength(5)
+  })
+})
+
+describe('Tahap 2 — canSendReminder (item 3: trust the backend fields, do not re-derive)', () => {
+  it('disabled once the session has started, even with eligible athletes', () => {
+    expect(canSendReminder({ started: true, remind_eligible_count: 4 })).toBe(false)
+  })
+  it('disabled when nothing to send (remind_eligible_count 0)', () => {
+    expect(canSendReminder({ started: false, remind_eligible_count: 0 })).toBe(false)
+  })
+  it('enabled: not started, and at least one eligible athlete', () => {
+    expect(canSendReminder({ started: false, remind_eligible_count: 4 })).toBe(true)
+  })
+})
+
+describe('Tahap 2 — formatActiveDelta (item 4: "+n" only when > 0)', () => {
+  it('0 is hidden (not "+0")', () => {
+    expect(formatActiveDelta(0)).toBeNull()
+  })
+  it('positive shows "+n"', () => {
+    expect(formatActiveDelta(3)).toBe('+3')
+  })
+})
+
+describe('Tahap 2 — formatAttendanceDelta (item 4: float|null, rounded pp, hidden when null)', () => {
+  it('null is hidden', () => {
+    expect(formatAttendanceDelta(null)).toBeNull()
+  })
+  it('rounds to the nearest integer percentage point, with a sign', () => {
+    expect(formatAttendanceDelta(-2)).toBe('−2%')
+    expect(formatAttendanceDelta(3.4)).toBe('+3%')
+    expect(formatAttendanceDelta(-0.5)).toBe('±0%')
   })
 })

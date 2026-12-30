@@ -90,7 +90,7 @@ const MONDAY = mondayOf(TODAY)
 const TODAY_ISO = isoDate(TODAY)
 
 const DASHBOARD = {
-  kpi: { active_athletes: 48, attendance_pct_week: 87, sessions_sent: 2, sessions_total: 5 },
+  kpi: { active_athletes: 48, attendance_pct_week: 87, sessions_sent: 2, sessions_total: 5, active_athletes_delta: 3, attendance_pct_week_delta: -2 },
   classes: [
     { class_level_id: 'swift', name: 'Swift', member_count: 18, attendance_pct_week: 91 },
     { class_level_id: 'canopus', name: 'Canopus', member_count: 14, attendance_pct_week: 86 },
@@ -103,9 +103,39 @@ const DASHBOARD = {
   attention: [{ athlete_id: 'fh', name: 'Fajar Hidayat · Sirius', reason: 'alpa_3x', detail: 'Tidak hadir 3 sesi terakhir.' }],
   today_session_id: 'sab19',
   uji_level: { available: false, message: 'Belum tersedia — perlu asesmen ulang.' },
+  venues: [
+    { name: 'Lucky Square Lt. 5', note: 'Weekday & weekend' },
+    { name: 'Parkir P2 Trans Studio Mall', note: 'Rabu, semua kelas' },
+  ],
+  roster: [
+    { athlete_id: 'at1', name: 'Kirana Dewi', class_level_name: 'Swift', monthly_pct: 88, status: 'belum', rsvp: true, izin_by_family: false },
+    { athlete_id: 'at2', name: 'Raka Pratama', class_level_name: 'Swift', monthly_pct: 70, status: 'belum', rsvp: false, izin_by_family: false },
+    { athlete_id: 'at3', name: 'Rayyan Hakim', class_level_name: 'Canopus', monthly_pct: null, status: 'izin', rsvp: false, izin_by_family: true },
+  ],
+  today: {
+    session_id: 'sab19',
+    status: 'terjadwal',
+    date: TODAY_ISO,
+    start_time: '18:30:00',
+    end_time: '20:30:00',
+    day_name: 'Rabu',
+    program_name: 'Latihan bersama',
+    class_label: 'Semua kelas · Swift, Canopus, Sirius',
+    venue_name: 'Parkir P2 Trans Studio Mall',
+    roster_count: 3,
+    confirmed_count: 1,
+    izin_count: 1,
+    remind_eligible_count: 1,
+    started: false,
+    checkin_open: true,
+    lock_reason: null,
+  },
 }
 
-async function mockBackend(page: Page, detailOverrides: Record<string, unknown> = {}) {
+async function mockBackend(page: Page, detailOverrides: Record<string, unknown> = {}, todayOverrides: Record<string, unknown> | null = null) {
+  const dashboardData = structuredClone(DASHBOARD)
+  if (todayOverrides) Object.assign(dashboardData.today, todayOverrides)
+
   await page.route('**/api/v1/auth/refresh', (route) => route.fulfill({ json: { data: { access_token: 'test-token' }, message: 'OK' } }))
   await page.route('**/api/v1/auth/me', (route) =>
     route.fulfill({ json: { data: { id: 'u1', name: 'Dani', email: 'dani@test.com', status: 'active', roles: [{ slug: 'coach', name: 'Coach' }], permissions: ['sessions.read', 'sessions.update', 'sessions.manage'] }, message: 'OK' } }),
@@ -116,8 +146,17 @@ async function mockBackend(page: Page, detailOverrides: Record<string, unknown> 
   await page.route('**/api/v1/notifications/**', (route) => route.fulfill({ json: { data: [], message: 'OK' } }))
 
   await page.route('**/api/v1/sessions?*', (route) => route.fulfill({ json: { data: { week_start: '2026-12-14', items: STRIP }, message: 'OK' } }))
-  await page.route('**/api/v1/sessions/dashboard', (route) => route.fulfill({ json: { data: DASHBOARD, message: 'OK' } }))
+  await page.route('**/api/v1/sessions/dashboard', (route) => route.fulfill({ json: { data: dashboardData, message: 'OK' } }))
   await page.route('**/api/v1/sessions/sab19', (route) => route.fulfill({ json: { data: detail(detailOverrides), message: 'OK' } }))
+  await page.route('**/api/v1/sessions/sab19/athletes/*/checkin', (route) => {
+    const athleteId = route.request().url().match(/athletes\/([^/]+)\/checkin/)?.[1]
+    const row = dashboardData.roster.find((a) => a.athlete_id === athleteId)
+    if (row) row.status = 'hadir'
+    return route.fulfill({ json: { data: detail(detailOverrides), message: 'OK' } })
+  })
+  await page.route('**/api/v1/sessions/sab19/athletes/*/izin', (route) => route.fulfill({ json: { data: detail(detailOverrides), message: 'OK' } }))
+  await page.route('**/api/v1/sessions/sab19/athletes/*/checkin/undo', (route) => route.fulfill({ json: { data: detail(detailOverrides), message: 'OK' } }))
+  await page.route('**/api/v1/sessions/sab19/remind', (route) => route.fulfill({ json: { data: { sent: 2 }, message: 'OK' } }))
 }
 
 async function noOverflow(page: Page) {
@@ -232,20 +271,30 @@ for (const w of WIDTHS) {
   test.describe(`tata letak /coach @ ${w.name}`, () => {
     test.use({ viewport: { width: w.width, height: w.height }, hasTouch: w.hasTouch, isMobile: w.isMobile })
 
-    test(`dashboard coach tampil tanpa item pembayaran (${w.name})`, async ({ page }) => {
+    test(`dashboard coach tampil dengan absensi malam ini & lokasi latihan (${w.name})`, async ({ page }) => {
       await mockBackend(page)
       await page.goto('/coach')
       await expect(page.getByRole('heading', { name: 'Halo, Coach' })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Latihan bersama' })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Mulai absensi ↗' })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Rencana latihan' })).toBeVisible()
-      // Deviasi dari desain: "Kirim pengingat" dan "Buat Sesi Latihan +" tidak dibangun (tombol mati) — lihat laporan.
-      await expect(page.getByRole('link', { name: 'Kirim pengingat' })).toHaveCount(0)
-      await expect(page.getByRole('link', { name: /Buat Sesi Latihan/ })).toHaveCount(0)
+      // Tahap 2: "Kirim pengingat" and "Buat Sesi Latihan" are now built.
+      await expect(page.getByRole('button', { name: 'Kirim pengingat' })).toBeVisible()
+      await expect(page.getByRole('link', { name: /Buat Sesi Latihan/ })).toBeVisible()
       await expect(page.getByText(/tagihan|pembayaran|iuran/i)).toHaveCount(0)
       await expect(page.getByText('Belum tersedia — perlu asesmen ulang.')).toBeVisible()
       // "Atur penilaian" would be misleading next to "Belum tersedia": must not render.
       await expect(page.getByRole('link', { name: 'Atur penilaian' })).toHaveCount(0)
+      // Item 5: health_letter ("surat sehat") no longer exists in design v8.
+      await expect(page.getByText('SURAT SEHAT')).toHaveCount(0)
+      // Item 2: roster table, at most 8 rows, status chips, family chips.
+      await expect(page.getByRole('heading', { name: 'Absensi malam ini' })).toBeVisible()
+      await expect(page.getByText('Kirana Dewi')).toBeVisible()
+      await expect(page.getByText('Rayyan Hakim')).toBeVisible()
+      await expect(page.getByText(/Lihat 3 atlet/)).toBeVisible()
+      // Item 6: "Lokasi latihan" moved into the dashboard body (sidebar is shared across roles).
+      await expect(page.getByRole('heading', { name: 'Lokasi latihan' })).toBeVisible()
+      await expect(page.getByText('Lucky Square Lt. 5')).toBeVisible()
       // Sabotage (regresi): sesi hari ini juga harus muncul di kolom hari yang benar
       // di "Jadwal minggu ini", bukan cuma di kartu hero lewat today_session_id.
       // WIB, like the mock (TODAY_ISO): new Date().getDate() is the runner's day,
@@ -262,8 +311,31 @@ for (const w of WIDTHS) {
       for (const { scrollWidth, clientWidth } of chipOverflow) {
         expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
       }
+      // Sabotage (regresi): kartu Kelas tidak ikut setinggi kartu Sesi hari ini
+      // (ruang kosong di bawah tile). Tinggi kartu <= isi + padding.
+      const classes = await page.locator('.cd-classes').evaluate((el) => {
+        const list = el.querySelector('.cd-classes__list') as HTMLElement
+        return { card: el.getBoundingClientRect().bottom, list: list.getBoundingClientRect().bottom }
+      })
+      expect(classes.card - classes.list).toBeLessThanOrEqual(60)
       await noOverflow(page)
       await page.screenshot({ path: shot(`cd-page-${w.name}`), fullPage: true })
+    })
+
+    test(`klik status atlet mengganti kehadiran lewat endpoint check-in nyata (${w.name})`, async ({ page }) => {
+      await mockBackend(page)
+      await page.goto('/coach')
+      await expect(page.getByRole('heading', { name: 'Absensi malam ini' })).toBeVisible()
+      const row = page.locator('.cd-roster__row', { hasText: 'Raka Pratama' })
+      const chip = row.getByRole('button', { name: /Status Raka Pratama: belum/ })
+      await chip.click()
+      await expect(row.getByRole('button', { name: /Status Raka Pratama: hadir/ })).toBeVisible()
+    })
+
+    test(`sabotage: pengingat nonaktif ketika sesi sudah berlangsung (${w.name})`, async ({ page }) => {
+      await mockBackend(page, {}, { started: true })
+      await page.goto('/coach')
+      await expect(page.getByRole('button', { name: 'Kirim pengingat' })).toBeDisabled()
     })
   })
 }

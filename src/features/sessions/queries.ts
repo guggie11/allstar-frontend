@@ -115,6 +115,10 @@ export interface DashboardKpi {
   attendance_pct_week: number | null
   sessions_sent: number
   sessions_total: number
+  /** New active athletes in the coach's levels, last 7 days — always present; 0 just means "nothing new" (not "no data"). */
+  active_athletes_delta: number
+  /** Percentage points vs the previous Mon–Sun week; null when that week has no sent session to compare against (hide the delta). */
+  attendance_pct_week_delta: number | null
 }
 export interface DashboardClass {
   class_level_id: string
@@ -136,9 +140,62 @@ export interface DashboardScheduleItem {
 export interface DashboardAttentionItem {
   athlete_id: string
   name: string
-  reason: 'alpa_3x' | 'health_letter'
+  reason: 'alpa_3x'
   detail: string
 }
+
+/**
+ * Tahap 2 §1 "Sesi hari ini" card: the next upcoming (or currently running)
+ * non-diliburkan session today, if any. Mirrors backend `DashboardTodayOut`
+ * exactly (src/app/schemas/session.py) — session.py::coach_dashboard is the
+ * source of truth for confirmed_count/remind_eligible_count/checkin_open,
+ * the FE must not re-derive them.
+ */
+export interface DashboardToday {
+  session_id: string
+  status: SessionStatus
+  date: string
+  start_time: string
+  end_time: string
+  /** Indonesian weekday name, e.g. "Rabu" — uppercase in the UI to match the design. */
+  day_name: string
+  program_name: string
+  /** "Semua kelas · Swift, Canopus, Sirius" for an all-level session, else the single level's name. */
+  class_label: string
+  venue_name: string | null
+  /** Terdaftar: roster size. */
+  roster_count: number
+  /** Konfirmasi hadir: hadir/telat already checked in, PLUS belum-status athletes with a family RSVP — already the combined rule, do not recompute. */
+  confirmed_count: number
+  /** Izin: current status == izin (coach- or family-marked). */
+  izin_count: number
+  /** How many roster athletes `POST .../remind` would notify right now. */
+  remind_eligible_count: number
+  /** True once now >= start_time (club time). */
+  started: boolean
+  /** Same check-in window as Sesi latihan: false before the window opens or after the post-send lock — the roster chips are not clickable either way. */
+  checkin_open: boolean
+  /** Why the chips below are not clickable right now, or null when they are. */
+  lock_reason: string | null
+}
+
+/** "Absensi malam ini" row (Tahap 2 §2) — at most 8, `today.roster_count` is the real total for "Lihat {n} atlet". */
+export interface DashboardRosterItem {
+  athlete_id: string
+  name: string
+  class_level_name: string | null
+  /** Kehadiran bulan ini (current calendar month, WIB) — null when no countable session this month. */
+  monthly_pct: number | null
+  status: AttendanceStatus
+  rsvp: boolean
+  izin_by_family: boolean
+}
+
+export interface DashboardVenue {
+  name: string
+  note: string
+}
+
 export interface DashboardSummary {
   kpi: DashboardKpi
   classes: DashboardClass[]
@@ -146,6 +203,11 @@ export interface DashboardSummary {
   attention: DashboardAttentionItem[]
   today_session_id: string | null
   uji_level: { available: boolean; message: string }
+  /** null when no session is scheduled for today (or no upcoming/running one — item 1). */
+  today: DashboardToday | null
+  roster: DashboardRosterItem[]
+  /** "LOKASI LATIHAN" card — moved into the dashboard body since the sidebar is the shared app layout (item 6 deviation). */
+  venues: DashboardVenue[]
 }
 
 const ROOT = ['sessions']
@@ -177,6 +239,24 @@ export function useDashboardSummary() {
   return useQuery({
     queryKey: ['sessions', 'dashboard'],
     queryFn: async () => (await apiClient.get<ApiSuccess<DashboardSummary>>('/sessions/dashboard')).data.data,
+  })
+}
+
+/**
+ * "Kirim pengingat" (Tahap 2 item 3, new endpoint): in-app notification to
+ * families with no RSVP, no izin and status belum, for a session that has
+ * not started yet. Invalidates the dashboard so the roster's rsvp/izin
+ * state (nothing actually changes server-side on the roster, but a coach
+ * may re-check) and any future "last sent" display stay fresh.
+ */
+export function useSendReminder(sessionId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () =>
+      (await apiClient.post<ApiSuccess<{ sent: number }>>(`/sessions/${sessionId}/remind`)).data.data,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['sessions', 'dashboard'] })
+    },
   })
 }
 
