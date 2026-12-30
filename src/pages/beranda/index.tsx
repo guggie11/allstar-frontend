@@ -1,22 +1,27 @@
 /**
- * Halaman Beranda atlet/orang tua, Tahap A — kontrak beranda-atlet.md,
- * desain v8 (AtletHome.dc.html / BerandaHP.dc.html, 390 px: kerangka sidebar
- * sama dgn Profil anak dkk, lihat features/family/shell.tsx).
+ * Halaman Beranda atlet/orang tua — Tahap A + Tahap B (kontrak
+ * beranda-atlet.md, beranda-tahapB.md), desain v8 (AtletHome.dc.html /
+ * BerandaHP.dc.html, 390 px: kerangka sidebar sama dgn Profil anak dkk,
+ * lihat features/family/shell.tsx). Tahap B menambahkan sel KPI
+ * Pembayaran, "Report sesi" (navigasi ‹›, bintang, tren, catatan coach) dan
+ * "Jadwal minggu depan" (grid 7 hari di desktop, daftar vertikal di 390).
  *
  * Hanya bagian yang datanya sudah ada ditampilkan (keputusan owner 30 Des
  * 2026) — lihat daftar penyimpangan di bawah. Shapes diverifikasi
- * field-demi-field terhadap bh-backend commit 10da6c9
- * (app/schemas/family_home.py AthleteHomeOut).
+ * field-demi-field terhadap bh-backend commit 10da6c9 (Tahap A) / lihat
+ * laporan tugas untuk commit Tahap B (app/schemas/family_home.py).
  *
- * Penyimpangan dari desain (kontrak §Owner decision, dicatat juga di
- * laporan tugas):
+ * Penyimpangan dari desain (kontrak §Owner decision Tahap A + §Layout
+ * Tahap B, dicatat juga di laporan tugas):
  * 1. TIDAK dirender sama sekali (bukan kartu kosong/tautan mati): strip
- *    "Latihan hari ini" + "Check-in latihan", "Jadwal minggu depan" + catatan
- *    coach per sesi, "Kurikulum dicapai", "Menuju {level}" (donut syarat),
- *    "Tugas latihan", kartu POIN di foto, komposisi latihan (Teknik/Trik),
- *    "Trik sesi lalu / Report sesi". Semua bergantung pada fitur yang belum
- *    dibangun (Jadwal latihan, Progres, Kelas saya) atau data yang belum
- *    ada (poin gamifikasi).
+ *    "Latihan hari ini" + "Check-in latihan", "Kurikulum dicapai",
+ *    "Menuju {level}" (donut syarat), "Tugas latihan", kartu POIN di foto,
+ *    komposisi latihan (Teknik/Trik). Semua bergantung pada fitur yang
+ *    belum dibangun (Progres, Kelas saya) atau data yang belum ada (poin
+ *    gamifikasi) — kontrak Tahap B §Layout Row 1: "'Menuju' dan 'Tugas'
+ *    tergantung fitur belum dibangun → tidak dirender; row 1 re-balance
+ *    photo + Report sesi mengisi lebar". Link ↗ "Progres" di Report sesi
+ *    TIDAK dirender (halaman belum ada, kontrak §Report sesi).
  * 2. "Surat sehat" sudah tidak ada di kartu kesehatan v8 — hanya alergi/
  *    kondisi kesehatan/kelengkapan.
  * 3. KPI "Sesi bulan ini"/"Kehadiran" bertaut ke /jadwal-latihan (sejak
@@ -37,6 +42,7 @@
  *    BE tetap dibiarkan (harmless, bukan dead code di BE: dipakai tempat
  *    lain seperti daftar anak), hanya tidak dikonsumsi lewat respons /home.
  */
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   AuthedImage,
@@ -56,8 +62,12 @@ import {
   buildKomposisi,
   buildKomposisiRow,
   buildKpis,
+  buildNextWeek,
   buildPaymentRow,
+  buildReportCard,
+  materialsFooterLabel,
   sinceLabel,
+  subtitleDaysLabel,
   todayLabelWIB,
 } from '@/features/family/beranda-model'
 import type { FamilyAthleteListItem } from '@/features/family/types'
@@ -106,6 +116,11 @@ function BerandaContent({ list, athleteId }: { list: FamilyAthleteListItem[]; at
   const athleteQuery = useFamilyAthlete(athleteId)
   const homeQuery = useBerandaHome(athleteId)
   const { isDrawer, drawerOpen, setDrawerOpen, drawerPanelRef, drawerToggleRef } = useAthleteDrawer()
+  const [reportIdx, setReportIdx] = useState<number | null>(null)
+
+  useEffect(() => {
+    setReportIdx(null)
+  }, [athleteId])
 
   function selectAthlete(id: string) {
     setParams((p) => {
@@ -209,6 +224,12 @@ function BerandaContent({ list, athleteId }: { list: FamilyAthleteListItem[]; at
     buildKomposisiRow(home.measurement, first),
     buildHealthRow(home.health),
   ]
+  const reportSessions = home.report_sessions ?? []
+  const effectiveReportIdx = reportIdx ?? reportSessions.length - 1
+  const reportCard = buildReportCard(reportSessions, effectiveReportIdx)
+  const materialsFooter = materialsFooterLabel(home.materials_scored, home.materials_total)
+  const nextWeek = buildNextWeek(home.next_week)
+  const subtitleDays = home.subtitle_days && home.subtitle_days.length ? ` (${subtitleDaysLabel(home.subtitle_days)})` : ''
 
   return (
     <div className="pf-shell">
@@ -234,35 +255,36 @@ function BerandaContent({ list, athleteId }: { list: FamilyAthleteListItem[]; at
           <div>
             <h1 style={{ margin: 0, fontSize: 40, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.05 }}>{detail.name}</h1>
             <span style={{ display: 'block', marginTop: 6, fontSize: 14, color: '#6c6e70' }}>
-              {detail.age} tahun{home.athlete.level ? ` · ${home.athlete.level.name}` : ''} · {detail.program.name}
-              {home.athlete.member_since ? ` · ${sinceLabel(home.athlete.member_since)}` : ''}
-              {home.athlete.coach ? ` · Coach ${home.athlete.coach.name}` : ''}
+              {detail.age} tahun{home.athlete.level ? ` · ${home.athlete.level.name}` : ''} · {detail.program.name}{subtitleDays}
             </span>
           </div>
           <div className="bh-kpis" role="group" aria-label="Ringkasan">
-            {kpis.map((k) =>
-              k.href ? (
-                <a key={k.key} href={k.href} className="bh-kpi">
+            {kpis.map((k) => {
+              const style = k.filledBg
+                ? { padding: '8px 16px', margin: '-8px 0', borderRadius: 14, background: k.filledBg, borderRight: '1px solid transparent' }
+                : undefined
+              return k.href ? (
+                <a key={k.key} href={k.href} className="bh-kpi" style={style}>
                   <div style={{ fontSize: 13, color: '#6c6e70' }}>{k.label}</div>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 6 }}>
-                    <span className="bh-kpi-value">{k.value}</span>
+                    <span className="bh-kpi-value" style={k.filledFg ? { color: k.filledFg } : undefined}>{k.value}</span>
                     <span style={{ fontSize: 13, fontWeight: 600, color: k.subColor }}>{k.sub}</span>
                   </div>
                 </a>
               ) : (
-                <div key={k.key} className="bh-kpi">
+                <div key={k.key} className="bh-kpi" style={style}>
                   <div style={{ fontSize: 13, color: '#6c6e70' }}>{k.label}</div>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 6 }}>
-                    <span className="bh-kpi-value">{k.value}</span>
+                    <span className="bh-kpi-value" style={k.filledFg ? { color: k.filledFg } : undefined}>{k.value}</span>
                     <span style={{ fontSize: 13, fontWeight: 600, color: k.subColor }}>{k.sub}</span>
                   </div>
                 </div>
-              ),
-            )}
+              )
+            })}
           </div>
         </section>
 
-        <div className="bh-grid">
+        <div className="bh-row1">
           <a href="/profil-anak" className="bh-photo" style={{ background: color }}>
             {detail.cover ? (
               <AuthedImage path={`/family/athletes/${detail.id}/photos/${detail.cover.id}/file?size=full`} alt={`Foto ${first}`} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 28%' }} />
@@ -284,88 +306,227 @@ function BerandaContent({ list, athleteId }: { list: FamilyAthleteListItem[]; at
             </div>
           </a>
 
-          {hours && (
-            <div className="bh-hours-card">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' }}>Jam latihan</h2>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-                <span style={{ fontSize: 32, fontWeight: 600, letterSpacing: '-0.02em' }}>{hours.totalLabel}</span>
-                <span style={{ fontSize: 12, lineHeight: '16px', color: '#6c6e70' }}>minggu ini<br />{hours.rangeLabel}</span>
-              </div>
-              <div role="img" aria-label={hours.aria} className="bh-hours-bars">
-                {hours.bars.map((b, i) => (
-                  <div key={i} className="bh-hours-bar-col">
-                    <span className="pf-mono" style={{ fontSize: 10, padding: '3px 6px', borderRadius: 6, background: '#fdece8', color: '#c0402a', visibility: b.tipVisible ? 'visible' : 'hidden' }}>
-                      {b.tip}
-                    </span>
-                    <div className="bh-hours-bar" style={{ height: b.heightPx, background: b.color }} />
-                    <span className="pf-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{b.day}</span>
-                  </div>
-                ))}
-              </div>
+          <div className="bh-report-card">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' }}>Report sesi</h2>
+              {reportSessions.length > 0 && (
+                <div style={{ display: 'flex', gap: 6, flex: 'none' }}>
+                  <button
+                    type="button"
+                    aria-label="Sesi sebelumnya"
+                    className="bh-report-navbtn"
+                    disabled={effectiveReportIdx <= 0}
+                    onClick={() => setReportIdx(Math.max(0, effectiveReportIdx - 1))}
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Sesi berikutnya"
+                    className="bh-report-navbtn"
+                    disabled={effectiveReportIdx >= reportSessions.length - 1}
+                    onClick={() => setReportIdx(Math.min(reportSessions.length - 1, effectiveReportIdx + 1))}
+                  >
+                    ›
+                  </button>
+                </div>
+              )}
             </div>
-          )}
 
+            {!reportCard ? (
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
+                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: '#4a4c4e' }}>Belum ada laporan sesi. Laporan muncul setelah coach mengirim sesi.</p>
+              </div>
+            ) : (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span className="pf-mono" style={{ fontSize: 10, letterSpacing: '0.06em', padding: '4px 8px', borderRadius: 6, background: '#ffffff', color: '#4a4c4e' }}>{reportCard.posLabel}</span>
+                  <span className="pf-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{reportCard.meta}</span>
+                </div>
+                <ul aria-live="polite" style={{ flex: 1, listStyle: 'none', margin: 0, background: '#ffffff', borderRadius: 16, padding: '4px 14px', display: 'flex', flexDirection: 'column' }}>
+                  {reportCard.items.map((it) => (
+                    <li key={it.materialId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '9px 0', borderBottom: '1px solid #f2f2f2', minWidth: 0 }}>
+                      <span style={{ minWidth: 0, fontSize: 13, lineHeight: '17px' }}>{it.name}</span>
+                      <span style={{ flex: 'none', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span role="img" aria-label={it.starsAria} className="pf-mono" style={{ fontSize: 13, letterSpacing: '0.02em' }}>{it.stars}</span>
+                        <span className="pf-mono" style={{ fontSize: 10, minWidth: 26, textAlign: 'right', color: it.trendColor }}>{it.trendLabel}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {reportCard.note && (
+                  <div style={{ background: '#ffffff', borderRadius: 16, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span className="pf-mono" style={{ fontSize: 10, letterSpacing: '0.06em', color: '#6c6e70' }}>{reportCard.noteLabel}</span>
+                    <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: '#1b1c1e' }}>&ldquo;{reportCard.note}&rdquo;</p>
+                  </div>
+                )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, color: '#6c6e70' }}>
+                  <span>Nilai coach 1–5</span>
+                  {materialsFooter && <span className="pf-mono" style={{ marginLeft: 'auto', fontSize: 10, letterSpacing: '0.06em' }}>{materialsFooter}</span>}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="bh-row2">
           <div className="bh-accordion-card">
             {accordion.map((a) => (
               <AccordionRow key={a.key} row={a} />
             ))}
           </div>
-        </div>
 
-        {komposisi && (
-          <a href="/komposisi-tubuh" className="bh-komposisi-card" style={{ gridColumn: '1 / -1' }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px 12px' }}>
-              <div style={{ minWidth: 0 }}>
-                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' }}>Komposisi tubuh</h2>
-                <div className="pf-mono" style={{ marginTop: 4, fontSize: 11, color: '#6c6e70' }}>
-                  PENGUKURAN {komposisi.dateLabel}{komposisi.byLabel ? ` · ${komposisi.byLabel}` : ''}
+          {nextWeek && (
+            <section aria-labelledby="nw-h" className="bh-nextweek-card">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <div style={{ minWidth: 0 }}>
+                  <h2 id="nw-h" style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' }}>Jadwal minggu depan</h2>
+                  <div className="pf-mono" style={{ marginTop: 4, fontSize: 11, color: '#6c6e70' }}>{nextWeek.rangeLabel} · {nextWeek.sessionCountLabel}</div>
                 </div>
+                <a href="/jadwal-latihan" className="pf-mono bh-nw-semua">SEMUA ›</a>
               </div>
-              <span className="pf-mono" style={{ padding: '6px 12px', borderRadius: 999, background: '#ffffff', border: '1px solid #e2e3e3', fontSize: 11, color: '#4a4c4e' }}>DETAIL ›</span>
-            </div>
-            <div className="bh-comp-row">
-              <div className="bh-comp-left">
-                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-                  <span className="pf-mono" style={{ fontSize: 10, letterSpacing: '0.06em', color: '#6c6e70' }}>BERAT BADAN</span>
-                  <span>
-                    <span style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.02em' }}>{komposisi.totalKg}</span> <span style={{ fontSize: 12, color: '#6c6e70' }}>kg</span>
-                    {komposisi.weightDelta && <span className="pf-mono" style={{ marginLeft: 8, fontSize: 11, color: '#4a4c4e' }}>{komposisi.weightDelta}</span>}
-                  </span>
-                </div>
-                {komposisi.hasTrend && (
-                  <div style={{ borderTop: '1px dashed #e2e3e3', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <span className="pf-mono" style={{ fontSize: 10, letterSpacing: '0.06em', color: '#6c6e70' }}>BERAT 6 BULAN (KG)</span>
-                    <div role="img" aria-label={komposisi.trendAria} className="bh-trend-row">
-                      {komposisi.trend.map((b, i) => (
-                        <div key={i} className="bh-trend-col">
-                          <span className="pf-mono" style={{ fontSize: 10, color: b.color === ACCENT ? '#c0402a' : '#6c6e70' }}>{b.value}</span>
-                          <div className="bh-trend-bar" style={{ height: b.heightPx, background: b.color }} />
-                          <span className="pf-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{b.month}</span>
-                        </div>
-                      ))}
+
+              <div className="bh-nw-grid" style={{ gridTemplateRows: `62px repeat(${Math.max(1, nextWeek.timeRows.length)}, 56px)` }}>
+                {nextWeek.days.map((d, i) => (
+                  <div key={`bg-${d.dateISO}`} aria-hidden="true" style={{ gridColumn: i + 2, gridRow: `1 / span ${nextWeek.timeRows.length + 1}`, borderLeft: '1px solid #f0f0f0', background: d.isHoliday ? '#f6f6f6' : 'transparent' }} />
+                ))}
+                {nextWeek.timeRows.map((t, i) => (
+                  <div key={t} className="pf-mono" style={{ gridColumn: '1 / -1', gridRow: i + 2, borderTop: '1px dashed #e6e7e7', fontSize: 10, color: '#6c6e70', paddingTop: 5 }}>{t}</div>
+                ))}
+                {nextWeek.days.map((d, i) => (
+                  <div key={d.dateISO} style={{ gridColumn: i + 2, gridRow: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, paddingTop: 2 }}>
+                    <span style={{ fontSize: 11, color: '#6c6e70' }}>{d.label}</span>
+                    <span
+                      className="pf-mono"
+                      style={{
+                        width: 30, height: 30, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 12,
+                        fontWeight: d.hasSession ? 600 : 500,
+                        background: d.hasSession ? ACCENT : 'transparent',
+                        color: d.hasSession ? '#ffffff' : d.isHoliday ? '#6c6e70' : '#1b1c1e',
+                      }}
+                    >
+                      {d.dateNum}
+                    </span>
+                  </div>
+                ))}
+                {nextWeek.blocks.map((b, i) => (
+                  <div
+                    key={i}
+                    className="bh-nw-block"
+                    data-kind={b.kind}
+                    style={{ gridColumn: b.dayIndex + 2, gridRow: b.rowIndex + 2 }}
+                  >
+                    <div style={{ fontSize: 11, lineHeight: '16px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.title}</div>
+                    {b.sub && <div className="pf-mono" style={{ fontSize: 10, lineHeight: '14px', opacity: 0.8, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.sub}</div>}
+                  </div>
+                ))}
+              </div>
+
+              <div className="bh-nw-list" aria-hidden="true">
+                {nextWeek.byDay.map((d) => (
+                  <div key={d.label + d.dateNum} className="bh-nw-list-day" data-holiday={d.isHoliday || undefined}>
+                    <div className="bh-nw-list-head">
+                      <span style={{ fontSize: 11, color: '#6c6e70' }}>{d.label}</span>
+                      <span className="pf-mono" style={{ fontSize: 12, fontWeight: d.hasSession ? 600 : 500, color: d.hasSession ? ACCENT : '#1b1c1e' }}>{d.dateNum}</span>
+                    </div>
+                    <div className="bh-nw-list-items">
+                      {d.sessions.length === 0 ? (
+                        <span className="bh-nw-list-empty">Tidak ada sesi</span>
+                      ) : (
+                        d.sessions.map((s, i) => (
+                          <div key={i} className="bh-nw-block bh-nw-block--list" data-kind={s.kind}>
+                            <div style={{ fontSize: 12, fontWeight: 600 }}>{s.title}</div>
+                            {s.sub && <div className="pf-mono" style={{ fontSize: 10, opacity: 0.8 }}>{s.sub}</div>}
+                          </div>
+                        ))
+                      )}
                     </div>
                   </div>
-                )}
+                ))}
               </div>
-              <div className="bh-comp-tiles">
-                <div className="bh-comp-tile" style={komposisi.heightCm == null ? { background: '#fffaf8', border: '1px solid #f0c4b8' } : undefined}>
-                  <span style={{ fontSize: 12, color: '#6c6e70' }}>Tinggi badan</span>
-                  <span>
-                    {komposisi.heightCm != null ? (
-                      <><span style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.02em' }}>{komposisi.heightCm.toFixed(1).replace('.', ',')}</span> <span style={{ fontSize: 12, color: '#6c6e70' }}>cm</span></>
-                    ) : (
-                      <span style={{ fontSize: 17, fontWeight: 600, color: '#b53a22' }}>Belum tercatat</span>
-                    )}
-                  </span>
-                  {komposisi.heightMissingNote && (
-                    <span className="pf-mono" style={{ fontSize: 10, lineHeight: '14px', color: '#4a4c4e' }}>{komposisi.heightMissingNote}</span>
-                  )}
+            </section>
+          )}
+        </div>
+
+        {(hours || komposisi) && (
+          <div className="bh-row3">
+            {hours && (
+              <div className="bh-hours-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' }}>Jam latihan</h2>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+                  <span style={{ fontSize: 32, fontWeight: 600, letterSpacing: '-0.02em' }}>{hours.totalLabel}</span>
+                  <span style={{ fontSize: 12, lineHeight: '16px', color: '#6c6e70' }}>minggu ini<br />{hours.rangeLabel}</span>
+                </div>
+                <div role="img" aria-label={hours.aria} className="bh-hours-bars">
+                  {hours.bars.map((b, i) => (
+                    <div key={i} className="bh-hours-bar-col">
+                      <span className="pf-mono" style={{ fontSize: 10, padding: '3px 6px', borderRadius: 6, background: '#fdece8', color: '#c0402a', visibility: b.tipVisible ? 'visible' : 'hidden' }}>
+                        {b.tip}
+                      </span>
+                      <div className="bh-hours-bar" style={{ height: b.heightPx, background: b.color }} />
+                      <span className="pf-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{b.day}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
-          </a>
+            )}
+
+            {komposisi && (
+              <a href="/komposisi-tubuh" className="bh-komposisi-card">
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px 12px' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, letterSpacing: '-0.01em' }}>Komposisi tubuh</h2>
+                    <div className="pf-mono" style={{ marginTop: 4, fontSize: 11, color: '#6c6e70' }}>
+                      PENGUKURAN {komposisi.dateLabel}{komposisi.byLabel ? ` · ${komposisi.byLabel}` : ''}
+                    </div>
+                  </div>
+                  <span className="pf-mono" style={{ padding: '6px 12px', borderRadius: 999, background: '#ffffff', border: '1px solid #e2e3e3', fontSize: 11, color: '#4a4c4e' }}>DETAIL ›</span>
+                </div>
+                <div className="bh-comp-row">
+                  <div className="bh-comp-left">
+                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+                      <span className="pf-mono" style={{ fontSize: 10, letterSpacing: '0.06em', color: '#6c6e70' }}>BERAT BADAN</span>
+                      <span>
+                        <span style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.02em' }}>{komposisi.totalKg}</span> <span style={{ fontSize: 12, color: '#6c6e70' }}>kg</span>
+                        {komposisi.weightDelta && <span className="pf-mono" style={{ marginLeft: 8, fontSize: 11, color: '#4a4c4e' }}>{komposisi.weightDelta}</span>}
+                      </span>
+                    </div>
+                    {komposisi.hasTrend && (
+                      <div style={{ borderTop: '1px dashed #e2e3e3', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        <span className="pf-mono" style={{ fontSize: 10, letterSpacing: '0.06em', color: '#6c6e70' }}>BERAT 6 BULAN (KG)</span>
+                        <div role="img" aria-label={komposisi.trendAria} className="bh-trend-row">
+                          {komposisi.trend.map((b, i) => (
+                            <div key={i} className="bh-trend-col">
+                              <span className="pf-mono" style={{ fontSize: 10, color: b.color === ACCENT ? '#c0402a' : '#6c6e70' }}>{b.value}</span>
+                              <div className="bh-trend-bar" style={{ height: b.heightPx, background: b.color }} />
+                              <span className="pf-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{b.month}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  <div className="bh-comp-tiles">
+                    <div className="bh-comp-tile" style={komposisi.heightCm == null ? { background: '#fffaf8', border: '1px solid #f0c4b8' } : undefined}>
+                      <span style={{ fontSize: 12, color: '#6c6e70' }}>Tinggi badan</span>
+                      <span>
+                        {komposisi.heightCm != null ? (
+                          <><span style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.02em' }}>{komposisi.heightCm.toFixed(1).replace('.', ',')}</span> <span style={{ fontSize: 12, color: '#6c6e70' }}>cm</span></>
+                        ) : (
+                          <span style={{ fontSize: 17, fontWeight: 600, color: '#b53a22' }}>Belum tercatat</span>
+                        )}
+                      </span>
+                      {komposisi.heightMissingNote && (
+                        <span className="pf-mono" style={{ fontSize: 10, lineHeight: '14px', color: '#4a4c4e' }}>{komposisi.heightMissingNote}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </a>
+            )}
+          </div>
         )}
       </main>
     </div>

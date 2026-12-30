@@ -1,8 +1,9 @@
-/* Halaman Beranda atlet/orang tua, Tahap A — kontrak beranda-atlet.md,
-   desain v8 AtletHome.dc.html / BerandaHP.dc.html (390 lihat §container
-   query). Kelas berawalan .bh- khusus halaman ini; kerangka (.pf-shell,
-   .pf-sb, .pf-main, .pf-card, .pf-drawer) dipakai bersama dgn Profil anak
-   dkk (features/family/shell.tsx). */
+/* Halaman Beranda atlet/orang tua — Tahap A + Tahap B (kontrak
+   beranda-atlet.md, beranda-tahapB.md), desain v8 AtletHome.dc.html /
+   BerandaHP.dc.html (390 lihat breakpoint per bagian di bawah). Kelas
+   berawalan .bh- khusus halaman ini; kerangka (.pf-shell, .pf-sb, .pf-main,
+   .pf-card, .pf-drawer) dipakai bersama dgn Profil anak dkk
+   (features/family/shell.tsx). */
 
 .bh-kpis {
   margin-left: auto;
@@ -21,23 +22,33 @@
 .bh-kpi:last-child { border-right: 0; }
 .bh-kpi-value { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
 
-.bh-grid {
+/* Row 1 (Tahap B kontrak §Layout): foto | Report sesi — "Menuju {level}" dan
+   "Tugas latihan" sengaja TIDAK dirender (bergantung fitur belum dibangun),
+   jadi row re-balance jadi 2 kolom (bukan 4 seperti desain penuh), tanpa
+   kolom kosong. 820/1440: 2 kolom; 390 (<720): 1 kolom, foto dulu. */
+.bh-row1 {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr 1.4fr;
   gap: 16px;
-  container-type: inline-size;
 }
-@container (min-width: 720px) {
-  .bh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Row 2: accordion (Pembayaran/Komposisi/Kesehatan) | Jadwal minggu depan
+   (span lebar — kontrak: "right (span 3)"). */
+.bh-row2 {
+  display: grid;
+  grid-template-columns: 1fr 2.4fr;
+  gap: 16px;
+  align-items: start;
 }
-/* Tahap A hanya merender 3 kartu di baris atas (foto | jam latihan |
-   accordion) — bukan 4 seperti grid penuh desain v8 (kolom ke-4 desain
-   dipakai bagian yang sengaja TIDAK dirender, lihat §Owner decision di
-   index.tsx). Rasio 1fr/1fr/1.3fr supaya ketiganya mengisi penuh lebar
-   konten tanpa kolom kosong di 1024/1280/1440; 820 & <720 tetap 2/1 kolom
-   seperti sebelumnya (tidak diubah). */
-@media (min-width: 900px) {
-  .bh-grid { grid-template-columns: 1fr 1fr 1.3fr; }
+/* Row 3 (owner belum konfirmasi, kontrak: "keep what Tahap A has"): Jam
+   latihan minggu ini + Komposisi tubuh berdampingan. */
+.bh-row3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+@media (max-width: 720px) {
+  .bh-row1, .bh-row2, .bh-row3 { grid-template-columns: minmax(0, 1fr); }
+  .bh-kpis { width: 100%; justify-content: space-between; }
 }
 
 .bh-photo {
@@ -71,7 +82,7 @@
   color: rgba(255, 255, 255, 0.9);
 }
 
-.bh-hours-card, .bh-komposisi-card, .bh-accordion-card {
+.bh-hours-card, .bh-komposisi-card, .bh-accordion-card, .bh-report-card, .bh-nextweek-card {
   background: #f4f4f4;
   border: 1px solid #e2e3e3;
   border-radius: 20px;
@@ -147,7 +158,77 @@
   max-width: 560px;
 }
 
-@media (max-width: 720px) {
-  .bh-grid { grid-template-columns: minmax(0, 1fr); }
-  .bh-kpis { width: 100%; justify-content: space-between; }
+/* --- Report sesi (Tahap B) ------------------------------------------------ */
+
+.bh-report-navbtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid #e2e3e3;
+  background: #ffffff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #1b1c1e;
+  font-size: 16px;
+}
+.bh-report-navbtn:disabled { opacity: 0.4; cursor: default; }
+
+/* --- Jadwal minggu depan (Tahap B) ----------------------------------------
+   Grid waktu (≥640px): 44px label + 7 kolom hari, baris pertama = header
+   tanggal, baris berikutnya = satu per jam distinct. <640px: daftar
+   vertikal per hari (pola sama dgn Jadwal latihan mobile,
+   jadwal-latihan.css @media max-width:640px). */
+.bh-nw-semua {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  font-size: 11px;
+  color: #4a4c4e;
+  flex: none;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+}
+.bh-nw-grid {
+  min-width: 470px;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 10px 12px 12px;
+  display: grid;
+  grid-template-columns: 44px repeat(7, minmax(0, 1fr));
+  overflow-x: auto;
+}
+.bh-nw-block {
+  margin: 5px 4px;
+  border-radius: 10px;
+  padding: 4px 8px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+.bh-nw-block[data-kind='regular'] { background: #1b1c1e; color: #ffffff; }
+.bh-nw-block[data-kind='bersama'] { background: #fdece8; color: #1b1c1e; border: 1.5px solid #d8452a; }
+.bh-nw-block[data-kind='libur'] { background: #eeeeee; color: #6c6e70; border: 1px dashed #c9cacb; }
+
+.bh-nw-list { display: none; }
+
+@media (max-width: 640px) {
+  .bh-nw-grid { display: none; }
+  .bh-nw-list { display: flex; flex-direction: column; gap: 8px; background: #ffffff; border-radius: 16px; padding: 10px 12px; }
+  .bh-nw-list-day { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f2f2f2; }
+  .bh-nw-list-day:last-child { border-bottom: 0; }
+  .bh-nw-list-day[data-holiday] { background: #f6f6f6; border-radius: 10px; padding: 8px; }
+  .bh-nw-list-head { flex: none; width: 46px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .bh-nw-list-items { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .bh-nw-list-empty { font-size: 11px; color: #8a8c8e; font-style: italic; }
+  .bh-nw-block--list { margin: 0; }
+}
+
+@media (pointer: coarse) {
+  .bh-report-navbtn, .bh-nw-semua { min-height: 44px; min-width: 44px; }
 }

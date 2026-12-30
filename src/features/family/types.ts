@@ -504,14 +504,61 @@ export interface BerandaHealth {
   complete: boolean
 }
 
+// --- Tahap B: Report sesi + Jadwal minggu depan (kontrak beranda-tahapB.md) -
+
+export type ReportTrend = 'up' | 'down' | 'same' | 'new'
+
+export interface BerandaReportItem {
+  material_id: string
+  name: string
+  score: number
+  trend: ReportTrend
+  delta: number | null
+}
+
+/** Salah satu dari ≤3 sesi terkirim terakhir, terlama dulu (kontrak §Report sesi: "newest last"). */
+export interface BerandaReportSession {
+  session_id: string
+  date: string
+  coach_name: string
+  note: string | null
+  items: BerandaReportItem[]
+}
+
+export type NextWeekKind = 'regular' | 'bersama' | 'libur'
+
+export interface BerandaNextWeekSession {
+  date: string
+  start: string
+  end: string
+  kind: NextWeekKind
+  label: string
+  cancel_reason: string | null
+}
+
+export interface BerandaNextWeek {
+  start: string
+  end: string
+  sessions: BerandaNextWeekSession[]
+}
+
 export interface BerandaHomeOut {
   today: string
   /** true selagi status pending/trial (kontrak §Status gates) — FE pakai field ini langsung, tidak menebak dari `athlete.status`. */
   gated: boolean
   athlete: BerandaHeaderOut
+  /** Nama hari singkat slot reguler anak ini, mis. ["Sen","Kam"] — selalu array (bisa kosong), tidak pernah null. */
+  subtitle_days: string[]
   kpis: BerandaKpis | null
   hours_week: BerandaHoursWeek | null
   measurement: BerandaMeasurement
   payment: BerandaPayment
   health: BerandaHealth
+  /** ≤3 sesi terkirim terakhir (terbaru di akhir array) — null saat gated. */
+  report_sessions: BerandaReportSession[] | null
+  materials_scored: number
+  /** null bila tidak ada denominator kurikulum yang bisa diandalkan (kontrak §Report sesi). */
+  materials_total: number | null
+  /** Senin–Minggu berikutnya (WIB) — null saat gated. */
+  next_week: BerandaNextWeek | null
 }

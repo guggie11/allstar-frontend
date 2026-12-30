@@ -2,7 +2,15 @@
 // tua — Tahap A, kontrak beranda-atlet.md, desain v8 AtletHome.dc.html /
 // BerandaHP.dc.html. Dipisah dari komponen supaya bisa diuji tanpa render.
 // Shapes mengikuti bh-backend commit 10da6c9 (schemas/family_home.py).
-import type { BerandaHealth, BerandaHomeOut, BerandaMeasurement, BerandaPayment } from './types'
+import type {
+  BerandaHealth,
+  BerandaHomeOut,
+  BerandaMeasurement,
+  BerandaNextWeek,
+  BerandaPayment,
+  BerandaReportSession,
+  NextWeekKind,
+} from './types'
 import { fmtComma } from './komposisi-model'
 import { MONTHS_SHORT_ID, raceDateLong } from './race-model'
 
@@ -37,6 +45,13 @@ export function sinceLabel(memberSinceISO: string): string {
   return `sejak ${MONTHS_LONG[m - 1]} ${y}`
 }
 
+/** "Sen & Kam" dari ["Sen","Kam"] (subtitle_days, Tahap B) — 1 hari: "Sen"; 3+: "Sen, Rab & Jum". */
+export function subtitleDaysLabel(days: string[]): string {
+  if (days.length === 0) return ''
+  if (days.length === 1) return days[0]
+  return `${days.slice(0, -1).join(', ')} & ${days[days.length - 1]}`
+}
+
 // --- KPI row (kontrak §IN 2) ------------------------------------------------
 
 export interface KpiVM {
@@ -46,6 +61,19 @@ export interface KpiVM {
   sub: string
   subColor: string
   href: string | null
+  /** Pembayaran (Tahap B): cell berlatar isi warna status, bukan transparan seperti 3 KPI lain. */
+  filledBg?: string
+  filledFg?: string
+}
+
+/** Label singkat "Lunas Des" dkk untuk sel KPI Pembayaran (beda dari baris accordion yang lebih panjang). */
+const PAYMENT_KPI: Record<string, { label: string; bg: string; fg: string }> = {
+  lunas: { label: 'Lunas', bg: '#e8f5ee', fg: '#1f7d52' },
+  belum: { label: 'Belum', bg: '#f4f4f4', fg: '#4a4c4e' },
+  terlambat: { label: 'Terlambat', bg: '#fdece8', fg: '#b53a22' },
+  menunggu: { label: 'Menunggu verifikasi', bg: '#fff3df', fg: '#8a5a00' },
+  dispensasi: { label: 'Dispensasi', bg: '#eaf1f7', fg: '#4a6f8c' },
+  none: { label: '—', bg: '#f4f4f4', fg: '#6c6e70' },
 }
 
 export function buildKpis(data: BerandaHomeOut): KpiVM[] {
@@ -76,6 +104,20 @@ export function buildKpis(data: BerandaHomeOut): KpiVM[] {
     sub: pct != null ? (pct >= 80 ? '≥80% ✓' : 'di bawah 80%') : '',
     subColor: pct != null && pct >= 80 ? '#1f7d52' : '#c0402a',
     href: '/jadwal-latihan',
+  })
+  const pay = PAYMENT_KPI[data.payment.status] ?? PAYMENT_KPI.none
+  const monthShort = data.payment.has_invoice && data.payment.due_date
+    ? MONTHS_SHORT_ID[jakartaParts(data.payment.due_date).m - 1].charAt(0) + MONTHS_SHORT_ID[jakartaParts(data.payment.due_date).m - 1].slice(1).toLowerCase()
+    : ''
+  out.push({
+    key: 'payment',
+    label: 'Pembayaran',
+    value: data.payment.has_invoice ? pay.label : '—',
+    sub: data.payment.has_invoice ? monthShort : '',
+    subColor: pay.fg,
+    href: '/pembayaran',
+    filledBg: pay.bg,
+    filledFg: pay.fg,
   })
   return out
 }
@@ -305,4 +347,155 @@ export function buildHealthRow(health: BerandaHealth): AccordionRowVM {
     href: '/profil-anak',
     icon: 'shield',
   }
+}
+
+// --- Report sesi (kontrak §Report sesi, Tahap B) ----------------------------
+
+/** "KAM 17 DES" dari "YYYY-MM-DD" — meta sesi (bukan ISO mentah, kontrak §Rules). */
+function reportDateLabel(dateISO: string): string {
+  const parts = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short' }).formatToParts(new Date(`${dateISO}T00:00:00+07:00`))
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
+  return `${get('weekday').replace('.', '').toUpperCase()} ${get('day')} ${get('month').replace('.', '').toUpperCase()}`
+}
+
+export interface ReportItemVM {
+  materialId: string
+  name: string
+  stars: string
+  starsAria: string
+  trendLabel: string
+  trendColor: string
+}
+
+export interface ReportCardVM {
+  posLabel: string
+  meta: string
+  items: ReportItemVM[]
+  note: string | null
+  noteLabel: string
+}
+
+/** Satu kartu Report sesi untuk sesi di index `idx` dari `sessions` (terlama dulu, kontrak). */
+export function buildReportCard(sessions: BerandaReportSession[], idx: number): ReportCardVM | null {
+  const s = sessions[idx]
+  if (!s) return null
+  const items: ReportItemVM[] = s.items.map((it) => ({
+    materialId: it.material_id,
+    name: it.name,
+    stars: '★'.repeat(it.score) + '☆'.repeat(Math.max(0, 5 - it.score)),
+    starsAria: `Nilai ${it.score} dari 5`,
+    trendLabel: it.trend === 'new' ? 'BARU' : it.trend === 'up' ? `↑${it.delta ?? ''}` : it.trend === 'down' ? `↓${Math.abs(it.delta ?? 0)}` : '',
+    trendColor: it.trend === 'up' ? '#1f7d52' : it.trend === 'down' ? '#c0402a' : '#6c6e70',
+  }))
+  return {
+    posLabel: `SESI ${idx + 1}/${sessions.length}`,
+    meta: `${reportDateLabel(s.date)} · COACH ${s.coach_name.toUpperCase()}`,
+    items,
+    note: s.note,
+    noteLabel: `CATATAN COACH · COACH ${s.coach_name.toUpperCase()}`,
+  }
+}
+
+/** "20/29 MATERI" atau, tanpa denominator andal, "20 MATERI DINILAI" (kontrak: deviasi dicatat di laporan). */
+export function materialsFooterLabel(scored: number, total: number | null): string {
+  return total != null ? `${scored}/${total} MATERI` : `${scored} MATERI DINILAI`
+}
+
+// --- Jadwal minggu depan (kontrak §Jadwal minggu depan, Tahap B) ------------
+
+const DAY_LABEL_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+
+export interface NextWeekDayVM {
+  label: string
+  dateNum: number
+  dateISO: string
+  hasSession: boolean
+  isHoliday: boolean
+}
+
+export interface NextWeekBlockVM {
+  dayIndex: number
+  rowIndex: number
+  kind: NextWeekKind
+  title: string
+  sub: string
+}
+
+export interface NextWeekDayListItemVM {
+  label: string
+  dateNum: number
+  hasSession: boolean
+  isHoliday: boolean
+  sessions: Array<{ kind: NextWeekKind; title: string; sub: string }>
+}
+
+export interface NextWeekVM {
+  rangeLabel: string
+  sessionCountLabel: string
+  days: NextWeekDayVM[]
+  timeRows: string[]
+  blocks: NextWeekBlockVM[]
+  byDay: NextWeekDayListItemVM[]
+}
+
+/** "16-18" dari "16:00:00"/"18:00:00"; "18.30" bila ada menit (kontrak: "Bersama 18.30" vs "Reguler 16-18"). */
+function clockLabel(t: string): string {
+  const [hh, mm] = t.split(':')
+  const h = String(Number(hh))
+  return mm === '00' ? h : `${h}.${mm}`
+}
+
+function blockTitle(s: BerandaNextWeek['sessions'][number]): { title: string; sub: string } {
+  if (s.kind === 'libur') return { title: s.label, sub: s.cancel_reason ?? '' }
+  if (s.kind === 'bersama') return { title: `${s.label} ${clockLabel(s.start)}`, sub: '' }
+  return { title: `${s.label} ${clockLabel(s.start)}–${clockLabel(s.end)}`, sub: '' }
+}
+
+export function buildNextWeek(nw: BerandaNextWeek | null): NextWeekVM | null {
+  if (!nw) return null
+  const [, sm, sd] = nw.start.split('-').map(Number)
+  const [, em, ed] = nw.end.split('-').map(Number)
+  const startMon = MONTHS_SHORT_ID[sm - 1].charAt(0) + MONTHS_SHORT_ID[sm - 1].slice(1).toLowerCase()
+  const endMon = MONTHS_SHORT_ID[em - 1].charAt(0) + MONTHS_SHORT_ID[em - 1].slice(1).toLowerCase()
+  const year = nw.start.slice(0, 4)
+  const rangeLabel = sm === em ? `${sd}–${ed} ${endMon} ${year}` : `${sd} ${startMon}–${ed} ${endMon} ${year}`
+
+  const dayDates: string[] = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(`${nw.start}T00:00:00+07:00`)
+    d.setDate(d.getDate() + i)
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+  })
+
+  const liburDates = new Set(nw.sessions.filter((s) => s.kind === 'libur').map((s) => s.date))
+  const sessionDates = new Set(nw.sessions.map((s) => s.date))
+
+  const days: NextWeekDayVM[] = dayDates.map((dISO, i) => ({
+    label: DAY_LABEL_ID[i],
+    dateNum: Number(dISO.slice(8, 10)),
+    dateISO: dISO,
+    hasSession: sessionDates.has(dISO),
+    isHoliday: liburDates.has(dISO),
+  }))
+
+  const timeRows = Array.from(new Set(nw.sessions.map((s) => s.start.slice(0, 5)))).sort()
+  const rowOf = (start: string) => timeRows.indexOf(start.slice(0, 5))
+
+  const blocks: NextWeekBlockVM[] = nw.sessions.map((s) => {
+    const { title, sub } = blockTitle(s)
+    return { dayIndex: dayDates.indexOf(s.date), rowIndex: rowOf(s.start), kind: s.kind, title, sub }
+  })
+
+  const byDay: NextWeekDayListItemVM[] = days.map((d, i) => ({
+    label: d.label,
+    dateNum: d.dateNum,
+    hasSession: d.hasSession,
+    isHoliday: d.isHoliday,
+    sessions: nw.sessions
+      .filter((s) => s.date === dayDates[i])
+      .sort((a, b) => a.start.localeCompare(b.start))
+      .map((s) => ({ kind: s.kind, ...blockTitle(s) })),
+  }))
+
+  const sessionCount = nw.sessions.filter((s) => s.kind !== 'libur').length
+  return { rangeLabel, sessionCountLabel: `${sessionCount} SESI`, days, timeRows, blocks, byDay }
 }
