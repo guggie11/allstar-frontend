@@ -1,6 +1,21 @@
 import { describe, it, expect } from 'vitest'
 import type { DashboardScheduleItem } from '@/features/sessions/queries'
-import { dateNum, dayName, fullDateMono, hm, isSameDate, mondayOf, weekGrid } from '@/pages/coach-dashboard/model'
+import {
+  attentionWithoutHealthLetter,
+  canSendReminder,
+  dateNum,
+  dayName,
+  formatDelta,
+  fullDateMono,
+  heroConfirmedCount,
+  hm,
+  isSameDate,
+  mondayOf,
+  nextCycleAction,
+  pendingReminderCount,
+  visibleRosterRows,
+  weekGrid,
+} from '@/pages/coach-dashboard/model'
 import { dateISOInTimeZone } from '@/shared/lib/timezone'
 
 describe('coach dashboard model', () => {
@@ -57,5 +72,85 @@ describe('weekGrid', () => {
     const todayCol = grid.find((d) => d.date === todayIso)
     expect(todayCol?.sessions).toEqual([{ title: 'Latihan bersama', time: '18:30–20:30' }])
     expect(grid.filter((d) => d.sessions.length > 0)).toHaveLength(1)
+  })
+})
+
+describe('Tahap 2 — attentionWithoutHealthLetter (item 5)', () => {
+  it('drops health_letter but keeps alpa_3x — surat sehat no longer exists in design v8', () => {
+    const items = [
+      { athlete_id: 'a1', name: 'A', reason: 'alpa_3x', detail: 'x' },
+      { athlete_id: 'a2', name: 'B', reason: 'health_letter', detail: 'y' },
+    ]
+    expect(attentionWithoutHealthLetter(items)).toEqual([items[0]])
+  })
+})
+
+describe('Tahap 2 — heroConfirmedCount (item 1)', () => {
+  it('uses the RSVP plan before the session starts', () => {
+    expect(heroConfirmedCount({ status: 'terjadwal', rsvp_confirmed_count: 39, present_count: 0 })).toBe(39)
+  })
+  it('switches to the real check-in count once the session is no longer terjadwal', () => {
+    expect(heroConfirmedCount({ status: 'berlangsung', rsvp_confirmed_count: 39, present_count: 12 })).toBe(12)
+    expect(heroConfirmedCount({ status: 'terkirim', rsvp_confirmed_count: 39, present_count: 44 })).toBe(44)
+  })
+})
+
+describe('Tahap 2 — nextCycleAction (item 2: Belum → Hadir → Izin → Belum)', () => {
+  it('belum/alpa -> check-in hadir', () => {
+    expect(nextCycleAction('belum')).toBe('checkin_hadir')
+    expect(nextCycleAction('alpa')).toBe('checkin_hadir')
+  })
+  it('hadir/telat -> izin', () => {
+    expect(nextCycleAction('hadir')).toBe('izin')
+    expect(nextCycleAction('telat')).toBe('izin')
+  })
+  it('izin -> undo (back to belum)', () => {
+    expect(nextCycleAction('izin')).toBe('undo')
+  })
+})
+
+describe('Tahap 2 — visibleRosterRows (item 2: at most 8 rows)', () => {
+  it('caps at 8, in order', () => {
+    const athletes = Array.from({ length: 12 }, (_, i) => ({ id: String(i) }))
+    const rows = visibleRosterRows(athletes)
+    expect(rows).toHaveLength(8)
+    expect(rows[0].id).toBe('0')
+    expect(rows[7].id).toBe('7')
+  })
+  it('a roster of 5 stays at 5', () => {
+    const athletes = Array.from({ length: 5 }, (_, i) => ({ id: String(i) }))
+    expect(visibleRosterRows(athletes)).toHaveLength(5)
+  })
+})
+
+describe('Tahap 2 — pendingReminderCount / canSendReminder (item 3)', () => {
+  const athlete = (over: Partial<{ rsvp: boolean; izin_by_family: boolean; status: 'belum' | 'hadir' }> = {}) =>
+    ({ rsvp: false, izin_by_family: false, status: 'belum' as const, ...over })
+
+  it('counts only athletes with no RSVP, no izin, and status belum', () => {
+    const athletes = [athlete(), athlete({ rsvp: true }), athlete({ izin_by_family: true }), athlete({ status: 'hadir' })]
+    expect(pendingReminderCount(athletes)).toBe(1)
+  })
+  it('disabled once the session has started, even with pending athletes', () => {
+    expect(canSendReminder({ status: 'berlangsung', athletes: [athlete()] })).toBe(false)
+  })
+  it('disabled when nothing to send', () => {
+    expect(canSendReminder({ status: 'terjadwal', athletes: [athlete({ rsvp: true })] })).toBe(false)
+  })
+  it('enabled: not started, and at least one pending family', () => {
+    expect(canSendReminder({ status: 'terjadwal', athletes: [athlete()] })).toBe(true)
+  })
+})
+
+describe('Tahap 2 — formatDelta (item 4: hide when no comparable data)', () => {
+  it('null is hidden (not a 0)', () => {
+    expect(formatDelta(null)).toBeNull()
+  })
+  it('positive gets a +, negative a − (en-dash, matching the design)', () => {
+    expect(formatDelta(3)).toBe('+3')
+    expect(formatDelta(-2, '%')).toBe('−2%')
+  })
+  it('zero is still shown explicitly (± matches "no change" without implying hidden/missing)', () => {
+    expect(formatDelta(0)).toBe('±0')
   })
 })

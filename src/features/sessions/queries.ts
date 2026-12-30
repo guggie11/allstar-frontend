@@ -115,6 +115,10 @@ export interface DashboardKpi {
   attendance_pct_week: number | null
   sessions_sent: number
   sessions_total: number
+  /** Tahap 2 item 4: vs last week/last 7 days — null when there's no comparable data (hide the delta). */
+  active_athletes_delta: number | null
+  /** Percentage-point delta vs the previous Mon–Sun week. */
+  attendance_pct_week_delta: number | null
 }
 export interface DashboardClass {
   class_level_id: string
@@ -136,9 +140,55 @@ export interface DashboardScheduleItem {
 export interface DashboardAttentionItem {
   athlete_id: string
   name: string
+  // Tahap 2 (kontrak dashboard-coach.md item 5): 'health_letter' no longer
+  // exists in design v8 — the FIELD type stays wide (so an older cached
+  // backend response doesn't fail parsing) but the UI only ever renders
+  // 'alpa_3x'; see `attentionWithoutHealthLetter` in coach-dashboard/model.ts.
   reason: 'alpa_3x' | 'health_letter'
   detail: string
 }
+
+/** One roster row in "Absensi malam ini" (Tahap 2, item 2). */
+export interface DashboardTodayAthlete {
+  athlete_id: string
+  name: string
+  class_level_name: string
+  level: number | null
+  /** Same rule as members/service.py::attendance_pct_map — null when no countable session this month. */
+  attendance_pct_month: number | null
+  status: AttendanceStatus
+  /** Family "Konfirmasi hadir" (Jadwal latihan) — plan only, never computed attendance. */
+  rsvp: boolean
+  izin_by_family: boolean
+}
+
+/** Today's (or the next upcoming/running) session, enriched for the dashboard hero + roster table. */
+export interface DashboardTodaySession {
+  session_id: string
+  program_name: string
+  class_level_name: string
+  date: string
+  start_time: string
+  end_time: string
+  venue_name: string | null
+  status: SessionStatus
+  opens_at: string
+  is_locked: boolean
+  is_assigned: boolean
+  roster_count: number
+  rsvp_confirmed_count: number
+  izin_count: number
+  present_count: number
+  /** For the 30-min "Kirim pengingat" rate limit (409 carries the same instant if sooner). */
+  remind_last_sent_at: string | null
+  athletes: DashboardTodayAthlete[]
+}
+
+export interface DashboardVenue {
+  name: string
+  note: string
+}
+
 export interface DashboardSummary {
   kpi: DashboardKpi
   classes: DashboardClass[]
@@ -146,6 +196,10 @@ export interface DashboardSummary {
   attention: DashboardAttentionItem[]
   today_session_id: string | null
   uji_level: { available: boolean; message: string }
+  /** null when no session is scheduled for today (or no upcoming/running one — item 1). */
+  today: DashboardTodaySession | null
+  /** Tahap 2 item 6: "LOKASI LATIHAN" card — moved into the dashboard body since the sidebar is the shared app layout. */
+  venues: DashboardVenue[]
 }
 
 const ROOT = ['sessions']
@@ -177,6 +231,24 @@ export function useDashboardSummary() {
   return useQuery({
     queryKey: ['sessions', 'dashboard'],
     queryFn: async () => (await apiClient.get<ApiSuccess<DashboardSummary>>('/sessions/dashboard')).data.data,
+  })
+}
+
+/**
+ * "Kirim pengingat" (Tahap 2 item 3, new endpoint): in-app notification to
+ * families with no RSVP, no izin and status belum, for a session that has
+ * not started yet. Invalidates the dashboard so the roster's rsvp/izin
+ * state (nothing actually changes server-side on the roster, but a coach
+ * may re-check) and any future "last sent" display stay fresh.
+ */
+export function useSendReminder(sessionId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () =>
+      (await apiClient.post<ApiSuccess<{ sent: number }>>(`/sessions/${sessionId}/remind`)).data.data,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['sessions', 'dashboard'] })
+    },
   })
 }
 
