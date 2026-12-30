@@ -185,7 +185,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry: () 
 // nonaktif dengan lencana "SEGERA"; "Riwayat lomba" kini aktif (kontrak
 // Riwayat lomba §FE: "enable the sidebar item with aria-current").
 export const NAV_ITEMS: Array<{ label: string; icon: string; href: string | null }> = [
-  { label: 'Beranda', icon: 'home', href: null },
+  { label: 'Beranda', icon: 'home', href: '/beranda' },
   { label: 'Pendaftaran', icon: 'folder', href: '/daftar' },
   { label: 'Jadwal latihan', icon: 'cal', href: '/jadwal-latihan' },
   { label: 'Progres', icon: 'chart', href: null },

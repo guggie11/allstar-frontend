@@ -76,6 +76,24 @@ export const router = createBrowserRouter([
       return { Component: TerimaUndanganPage }
     },
   },
+  // Beranda atlet/orang tua, Tahap A (kontrak beranda-atlet.md, desain v8
+  // AtletHome.dc.html). Sama kerangka (sidebar atlet) dengan /profil-anak
+  // dkk. Login redirect TIDAK diubah (lihat usePermission.ts): orang tua/
+  // atlet tetap mendarat di /daftar sampai pendaftaran selesai — Beranda
+  // dijangkau lewat sidebar begitu status anak aktif (kontrak §deviation).
+  {
+    path: '/beranda',
+    lazy: async () => {
+      const { BerandaPage } = await import('../pages/beranda')
+      return {
+        Component: () => (
+          <ProtectedRoute>
+            <BerandaPage />
+          </ProtectedRoute>
+        ),
+      }
+    },
+  },
   // Profil anak (orang tua), Tahap 1 (desain v6 papan 3.8). Halaman ini
   // punya kerangka sendiri (sidebar atlet), bukan AppLayout admin.
   {

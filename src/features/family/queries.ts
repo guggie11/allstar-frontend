@@ -3,6 +3,7 @@ import { apiClient } from '@/shared/api/client'
 import type { ApiSuccess } from '@/shared/api/types'
 import type {
   AthleteContact,
+  BerandaHomeOut,
   ConsentKind,
   ContactPayload,
   DocumentItem,
@@ -425,6 +426,21 @@ export function useUpdateMeasurement(athleteId: string) {
       return res.data.data
     },
     onSuccess: () => invalidateMeasurements(queryClient, athleteId),
+  })
+}
+
+// --- Beranda atlet/orang tua (Tahap A, kontrak beranda-atlet.md) ----------
+
+// GET /family/athletes/{id}/home — satu panggilan agregat untuk seluruh
+// halaman Beranda (header, KPI, jam latihan, komposisi, pembayaran, kesehatan).
+export function useBerandaHome(athleteId: string | undefined) {
+  return useQuery({
+    queryKey: ['family', 'beranda-home', athleteId],
+    queryFn: async () => {
+      const res = await apiClient.get<ApiSuccess<BerandaHomeOut>>(`/family/athletes/${athleteId}/home`)
+      return res.data.data
+    },
+    enabled: !!athleteId,
   })
 }
 
