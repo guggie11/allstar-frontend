@@ -108,6 +108,10 @@ async function mockBackend(page: Page) {
   await page.route('**/api/v1/family/athletes/*/sessions/*/izin', (route) => route.fulfill({ json: { data: null, message: 'OK' } }))
 }
 
+function shot(name: string): string {
+  return test.info().outputPath(`${name}.png`)
+}
+
 async function noOverflow(page: Page) {
   const hasHScroll = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)
   expect(hasHScroll, 'tidak boleh ada scroll horizontal').toBe(false)
@@ -126,6 +130,42 @@ async function assertTouchTargets(page: Page, selectors: string[]) {
   }
 }
 
+/** Mobile (≤640px): judul sesi di kalender minggu tidak boleh terpotong
+ * (scrollWidth <= clientWidth, elemen tidak melebar ke luar kotaknya), dan
+ * label hari + tanggal (daftar vertikal per hari) tidak boleh bertabrakan. */
+async function assertMobileCalendarReadable(page: Page) {
+  const titleOverflow = await page.evaluate(() => {
+    const items = Array.from(document.querySelectorAll<HTMLElement>('.jl-item'))
+    const offenders: string[] = []
+    for (const item of items) {
+      for (const span of Array.from(item.querySelectorAll<HTMLElement>('span'))) {
+        if (span.scrollWidth > span.clientWidth + 1) {
+          offenders.push(span.textContent ?? '')
+        }
+      }
+    }
+    return offenders
+  })
+  expect(titleOverflow, `judul sesi terpotong: ${JSON.stringify(titleOverflow)}`).toEqual([])
+
+  const overlaps = await page.evaluate(() => {
+    const days = Array.from(document.querySelectorAll<HTMLElement>('.jl-day-head'))
+    const offenders: string[] = []
+    for (const head of days) {
+      const dow = head.querySelector<HTMLElement>('.jl-day-dow')
+      const num = head.querySelector<HTMLElement>('.jl-day-num')
+      if (!dow || !num) continue
+      const a = dow.getBoundingClientRect()
+      const b = num.getBoundingClientRect()
+      const overlapsRect = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+      if (overlapsRect) offenders.push(`${dow.textContent}/${num.textContent}`)
+    }
+    return offenders
+  })
+  expect(overlaps, `label hari & tanggal bertabrakan: ${JSON.stringify(overlaps)}`).toEqual([])
+}
+
+
 for (const w of WIDTHS) {
   test.describe(`tata letak /jadwal-latihan @ ${w.name}`, () => {
     test.use({ viewport: { width: w.width, height: w.height }, hasTouch: w.hasTouch, isMobile: w.isMobile })
@@ -137,7 +177,8 @@ for (const w of WIDTHS) {
       await expect(page.getByText(/SESI BERIKUTNYA · MEDINA/)).toBeVisible()
       await expect(page.getByText(/SESI BERIKUTNYA · RAFA/)).toBeVisible()
       await noOverflow(page)
-      await page.screenshot({ path: `/home/ubuntu/allstar-workspace/.local/jl-next-week-${w.name}.png`, fullPage: true })
+      if (w.width <= 640) await assertMobileCalendarReadable(page)
+      await page.screenshot({ path: shot(`jl-next-week-${w.name}`), fullPage: true })
     })
 
     test(`detail sesi + izin tercatat + libur (${w.name})`, async ({ page }) => {
@@ -147,7 +188,7 @@ for (const w of WIDTHS) {
       await page.getByTestId('item-s-medina-izin').click()
       await expect(page.getByText(/Izin terkirim ke coach \(Sakit\)/)).toBeVisible()
       await noOverflow(page)
-      await page.screenshot({ path: `/home/ubuntu/allstar-workspace/.local/jl-detail-izin-${w.name}.png`, fullPage: true })
+      await page.screenshot({ path: shot(`jl-detail-izin-${w.name}`), fullPage: true })
     })
 
     test(`form izin tidak hadir (${w.name})`, async ({ page }) => {
@@ -157,7 +198,7 @@ for (const w of WIDTHS) {
       await page.getByRole('button', { name: 'Izin tidak hadir' }).click()
       await expect(page.getByRole('radiogroup', { name: 'Alasan' })).toBeVisible()
       await noOverflow(page)
-      await page.screenshot({ path: `/home/ubuntu/allstar-workspace/.local/jl-form-izin-${w.name}.png`, fullPage: true })
+      await page.screenshot({ path: shot(`jl-form-izin-${w.name}`), fullPage: true })
     })
 
     test(`riwayat kehadiran: pct & syarat ≥80% (${w.name})`, async ({ page }) => {
@@ -166,7 +207,7 @@ for (const w of WIDTHS) {
       await expect(page.getByText('92%')).toBeVisible()
       await expect(page.getByText('60%')).toBeVisible()
       await noOverflow(page)
-      await page.screenshot({ path: `/home/ubuntu/allstar-workspace/.local/jl-kehadiran-${w.name}.png`, fullPage: true })
+      await page.screenshot({ path: shot(`jl-kehadiran-${w.name}`), fullPage: true })
     })
 
     test(`target sentuh >=44px pada kontrol utama (${w.name})`, async ({ page }) => {

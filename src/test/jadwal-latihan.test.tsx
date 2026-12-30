@@ -184,6 +184,24 @@ describe('Jadwal latihan — konfirmasi hadir', () => {
     await waitFor(() => expect(confirmCalls).toEqual(['rafa:s-rafa-next']))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Hadir dikonfirmasi ✓' })).toBeInTheDocument())
   })
+
+  it('selama status IZIN, tombol "Konfirmasi hadir" disembunyikan — hanya "Batalkan izin"', async () => {
+    schedule = {
+      ...schedule,
+      sessions: [...schedule.sessions, sess({ session_id: 's-medina-izin', athlete_id: 'medina', date: shiftDaysISO(TODAY, 4), my_status: 'izin', izin_reason: 'Sakit' })],
+    }
+    server.use(http.get(`${BASE}/schedule`, () => HttpResponse.json({ data: schedule, message: 'OK' })))
+    renderPage()
+    await waitFor(() => expect(screen.getAllByText(/SESI BERIKUTNYA/)).toHaveLength(2))
+    await user_click_item('s-medina-izin')
+    expect(await screen.findByRole('button', { name: 'Batalkan izin' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Konfirmasi hadir' })).not.toBeInTheDocument()
+  })
+
+  async function user_click_item(testId: string) {
+    const user = userEvent.setup()
+    await user.click(await screen.findByTestId(`item-${testId}`))
+  }
 })
 
 describe('Jadwal latihan — izin tidak hadir', () => {
@@ -250,6 +268,19 @@ describe('Jadwal latihan — riwayat kehadiran', () => {
     expect(screen.getByText('60%')).toBeInTheDocument()
     expect(screen.getByTestId('att-req-medina')).toHaveTextContent('MEMENUHI SYARAT')
     expect(screen.getByTestId('att-req-rafa')).toHaveTextContent('DI BAWAH SYARAT')
+  })
+
+  it('pct null (belum ada sesi dihitung): tampil "—", bukan 0%, tanpa garis syarat', async () => {
+    server.use(
+      http.get(`${BASE}/athletes/:id/attendance`, () =>
+        HttpResponse.json({ data: { hadir: 0, izin: 0, alpa: 0, total: 0, pct: null, meets_level_req: false, per_month: [], recent: [] }, message: 'OK' }),
+      ),
+    )
+    renderPage()
+    await waitFor(() => expect(screen.getAllByText('—')).toHaveLength(2))
+    expect(screen.getAllByText('Belum ada sesi yang dihitung')).toHaveLength(2)
+    expect(screen.queryByText('0%')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('att-req-medina')).not.toBeInTheDocument()
   })
 })
 

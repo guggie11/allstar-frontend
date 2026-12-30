@@ -108,17 +108,23 @@ function AttendanceCard({ athleteId, name, color, initials }: { athleteId: strin
     )
   }
   const a = query.data
-  const pct = a.pct ?? 0
-  const req = meetsLevelReqLabel(pct)
+  const req = a.pct === null ? null : meetsLevelReqLabel(a.pct)
+  const pctNull = a.pct === null
   return (
     <div className="jl-att-card">
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <span className="jl-avatar" style={{ background: color }}>{initials}</span>
         <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>{name}</span>
-        <span style={{ fontSize: 20, fontWeight: 600 }}>{pct}%</span>
+        <span style={{ fontSize: 20, fontWeight: 600 }}>{pctNull ? '—' : `${a.pct}%`}</span>
       </div>
-      <span style={{ fontSize: 12, color: '#4a4c4e' }}>{attendanceDetailText(a.hadir, a.izin, a.alpa, a.total)}</span>
-      <span className="pf-mono" data-testid={`att-req-${athleteId}`} style={{ fontSize: 10, color: req.color }}>{req.label}</span>
+      {pctNull ? (
+        <span style={{ fontSize: 12, color: '#4a4c4e' }}>Belum ada sesi yang dihitung</span>
+      ) : (
+        <>
+          <span style={{ fontSize: 12, color: '#4a4c4e' }}>{attendanceDetailText(a.hadir, a.izin, a.alpa, a.total)}</span>
+          <span className="pf-mono" data-testid={`att-req-${athleteId}`} style={{ fontSize: 10, color: req!.color }}>{req!.label}</span>
+        </>
+      )}
     </div>
   )
 }
@@ -369,36 +375,42 @@ function JadwalLatihanContent({
                   .sort((a, b) => a.start.localeCompare(b.start))
                 return (
                   <div key={d} className="jl-day" data-today={d === today || undefined}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                      <span className="pf-mono" style={{ fontSize: 10, color: '#6c6e70' }}>{dowShort(d)}</span>
-                      <span style={{ fontSize: 16, fontWeight: 600, color: d === today ? '#d8452a' : '#1b1c1e' }}>{dayNum(d)}</span>
+                    <div className="jl-day-head">
+                      <span className="pf-mono jl-day-dow" style={{ fontSize: 10, color: '#6c6e70' }}>{dowShort(d)}</span>
+                      <span className="jl-day-num" style={{ fontSize: 16, fontWeight: 600, color: d === today ? '#d8452a' : '#1b1c1e' }}>{dayNum(d)}</span>
                     </div>
-                    {its.map((it) => {
-                      const st = displayStatusOf(it)
-                      const style = STATUS_STYLE[st]
-                      const on = selected?.session_id === it.session_id
-                      return (
-                        <button
-                          key={it.session_id}
-                          type="button"
-                          aria-pressed={on}
-                          aria-label={`${athleteName(it.athlete_id)}, ${it.program}, ${fullDateShortID(it.date)} ${it.start.slice(0, 5)}`}
-                          data-testid={`item-${it.session_id}`}
-                          className="jl-item"
-                          data-active={on || undefined}
-                          style={{ borderLeftColor: colorOf(it.athlete_id) }}
-                          onClick={() => {
-                            setSelectedSessionId(it.session_id)
-                            setIzinOpenFor(null)
-                          }}
-                        >
-                          <span className="pf-mono" style={{ fontSize: 9.5, color: '#4a4c4e' }}>{it.start.slice(0, 5)}</span>
-                          <span style={{ fontSize: 11.5, fontWeight: 600, lineHeight: 1.25 }}>{it.program.replace(/^Reguler /, '')}</span>
-                          <span style={{ fontSize: 10.5, color: '#6c6e70' }}>{athleteName(it.athlete_id)}</span>
-                          {st !== 'none' && <span className="pf-mono jl-pill jl-pill--sm" style={{ background: style.bg, color: style.fg }}>{style.label}</span>}
-                        </button>
-                      )
-                    })}
+                    <div className="jl-day-items">
+                      {its.length === 0 ? (
+                        <span className="jl-day-empty">Tidak ada sesi</span>
+                      ) : (
+                        its.map((it) => {
+                          const st = displayStatusOf(it)
+                          const style = STATUS_STYLE[st]
+                          const on = selected?.session_id === it.session_id
+                          return (
+                            <button
+                              key={it.session_id}
+                              type="button"
+                              aria-pressed={on}
+                              aria-label={`${athleteName(it.athlete_id)}, ${it.program}, ${fullDateShortID(it.date)} ${it.start.slice(0, 5)}`}
+                              data-testid={`item-${it.session_id}`}
+                              className="jl-item"
+                              data-active={on || undefined}
+                              style={{ borderLeftColor: colorOf(it.athlete_id) }}
+                              onClick={() => {
+                                setSelectedSessionId(it.session_id)
+                                setIzinOpenFor(null)
+                              }}
+                            >
+                              <span className="pf-mono" style={{ fontSize: 9.5, color: '#4a4c4e' }}>{it.start.slice(0, 5)}</span>
+                              <span style={{ fontSize: 11.5, fontWeight: 600, lineHeight: 1.25 }}>{it.program.replace(/^Reguler /, '')}</span>
+                              <span style={{ fontSize: 10.5, color: '#6c6e70' }}>{athleteName(it.athlete_id)}</span>
+                              {st !== 'none' && <span className="pf-mono jl-pill jl-pill--sm" style={{ background: style.bg, color: style.fg }}>{style.label}</span>}
+                            </button>
+                          )
+                        })
+                      )}
+                    </div>
                   </div>
                 )
               })}
@@ -447,15 +459,17 @@ function JadwalLatihanContent({
                     )}
                     {canConfirm && !izinOpen && (
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="jl-actionbtn"
-                          data-variant={selected.my_status === 'konfirmasi' ? 'done' : 'dark'}
-                          disabled={confirmMutation.isPending || cancelConfirmMutation.isPending}
-                          onClick={() => toggleConfirm(selected)}
-                        >
-                          {confirmLabel}
-                        </button>
+                        {selected.my_status !== 'izin' && (
+                          <button
+                            type="button"
+                            className="jl-actionbtn"
+                            data-variant={selected.my_status === 'konfirmasi' ? 'done' : 'dark'}
+                            disabled={confirmMutation.isPending || cancelConfirmMutation.isPending}
+                            onClick={() => toggleConfirm(selected)}
+                          >
+                            {confirmLabel}
+                          </button>
+                        )}
                         {selected.my_status === 'izin' ? (
                           <button type="button" className="jl-actionbtn" data-variant="ghost" disabled={cancelIzinMutation.isPending} onClick={() => cancelIzin(selected)}>
                             Batalkan izin

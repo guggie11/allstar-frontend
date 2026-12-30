@@ -75,7 +75,7 @@ export interface AthleteAttendanceOut {
   alpa: number
   /** Total dihitung (tidak termasuk izin, diliburkan, & sesi mendatang). */
   total: number
-  /** null bila belum ada sesi dihitung (total 0) — ditampilkan sebagai 0% di FE. */
+  /** null bila belum ada sesi dihitung (total 0) — ditampilkan sebagai "—" di FE. */
   pct: number | null
   meets_level_req: boolean
   per_month: MonthAttendance[]

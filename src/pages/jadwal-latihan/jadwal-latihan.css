@@ -114,6 +114,23 @@
 }
 .jl-day[data-today] { border-color: #d8452a; }
 
+.jl-day-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.jl-day-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.jl-day-empty {
+  display: none;
+  font-size: 11px;
+  color: #8a8c8e;
+  font-style: italic;
+}
+
 .jl-item {
   text-align: left;
   cursor: pointer;
@@ -226,6 +243,33 @@
   .jl-att-grid { grid-template-columns: minmax(0, 1fr); }
   .jl-calendar { flex-basis: 100%; }
   .jl-detail { flex-basis: 100%; }
+}
+
+/* ≤640px: kalender minggu jadi daftar vertikal per hari (7 kolom sempit
+   tidak terbaca — label hari & tanggal bertabrakan, judul sesi terpotong).
+   Satu baris per hari: nama hari + tanggal di kiri, sesi hari itu
+   ditumpuk sebagai kartu lebar penuh di kanan. 820/1440 tetap grid 7 kolom
+   seperti sebelumnya (lihat aturan di atas). */
+@media (max-width: 640px) {
+  .jl-week-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .jl-day {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 0;
+    padding: 10px 12px;
+  }
+  .jl-day-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    flex: none;
+    width: 46px;
+  }
+  .jl-day-items { flex: 1 1 auto; min-width: 0; }
+  .jl-day-empty { display: block; }
+  .jl-item { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .jl-item span { white-space: normal; overflow-wrap: anywhere; }
 }
 
 @media (pointer: coarse) {
