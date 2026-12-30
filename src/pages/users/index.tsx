@@ -18,6 +18,7 @@ import { apiClient } from '@/shared/api/client'
 import { DeleteConfirmDialog } from './components/DeleteConfirmDialog'
 import { UserModal } from './components/UserModal'
 import { DataTable } from '@/shared/ui/DataTable'
+import { pageMeta } from '@/shared/api/pagination'
 
 const STATUS_OPTIONS = [
   { value: '', label: 'All Status' },
@@ -82,7 +83,7 @@ export function UsersPage() {
   }
 
   const users: UserWithRoles[] = data?.data ?? []
-  const meta = data?.meta
+  const meta = pageMeta(data)
   const roleOptions = rolesData?.data ?? []
 
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
