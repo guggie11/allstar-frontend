@@ -252,6 +252,10 @@ describe('Beranda — komposisi tubuh', () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Medina Qurani' })
     expect(screen.queryByRole('heading', { name: 'Komposisi tubuh' })).not.toBeInTheDocument()
+    // B2: baris Komposisi tubuh tertutup secara default (hanya Pembayaran
+    // terbuka) — buka dulu sebelum memeriksa isi panelnya.
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /Komposisi tubuh/ }))
     expect(screen.getByText('Belum ada pengukuran')).toBeInTheDocument()
   })
 })
@@ -287,6 +291,52 @@ describe('Beranda — accordion status', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /Rafa/ }))
     await waitFor(() => expect(screen.getByText('PERLU DILENGKAPI')).toBeInTheDocument())
+  })
+})
+
+describe('Beranda — accordion real (B2: hanya 1 panel terbuka)', () => {
+  it('default: Pembayaran terbuka, Komposisi tubuh & Data kesehatan tertutup', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    expect(screen.getByRole('button', { name: /Pembayaran/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /Komposisi tubuh/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: /Data kesehatan/ })).toHaveAttribute('aria-expanded', 'false')
+    // Konten panel Pembayaran tampil (invoice line); konten dua panel lain
+    // tidak dirender ke DOM selagi tertutup.
+    expect(screen.getByText(/Rp 350\.000/)).toBeInTheDocument()
+    expect(screen.queryByText('Alergi udang · Bawa inhaler saat latihan')).not.toBeInTheDocument()
+  })
+
+  it('klik header lain membuka panel itu dan menutup yang sebelumnya terbuka', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /Data kesehatan/ }))
+    expect(screen.getByRole('button', { name: /Data kesehatan/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: /Pembayaran/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText('Alergi udang · Bawa inhaler saat latihan')).toBeInTheDocument()
+    expect(screen.queryByText(/Rp 350\.000/)).not.toBeInTheDocument()
+  })
+
+  it('klik header yang sedang terbuka menutupnya (tidak ada yang terbuka)', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /Pembayaran/ }))
+    expect(screen.getByRole('button', { name: /Pembayaran/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText(/Rp 350\.000/)).not.toBeInTheDocument()
+  })
+
+  it('toggle via keyboard (Enter/Space) pada tombol header', async () => {
+    renderPage()
+    await screen.findByRole('heading', { name: 'Medina Qurani' })
+    const user = userEvent.setup()
+    const komposisiBtn = screen.getByRole('button', { name: /Komposisi tubuh/ })
+    komposisiBtn.focus()
+    await user.keyboard('{Enter}')
+    expect(komposisiBtn).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard(' ')
+    expect(komposisiBtn).toHaveAttribute('aria-expanded', 'false')
   })
 })
 
@@ -432,11 +482,18 @@ describe('Beranda — Jadwal minggu depan (Tahap B)', () => {
     expect(screen.getByText('SEMUA ›')).toHaveAttribute('href', '/jadwal-latihan')
   })
 
-  it('menampilkan blok reguler, bersama, dan libur dengan label', async () => {
+  it('menampilkan blok reguler, bersama, dan libur dengan label dua baris (B3: tanpa penggabungan 1 baris)', async () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Medina Qurani' })
-    expect(screen.getAllByText('Reguler 16–18').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Bersama 18.30').length).toBeGreaterThan(0)
+    // Judul (label) dan waktu harus jadi node teks terpisah (dua baris),
+    // bukan digabung "Reguler 16–18" / "Bersama 18.30" dalam satu string —
+    // kontrak §B3: hindari truncation di 1440.
+    expect(screen.getAllByText('Reguler').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('16–18').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Bersama').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('18.30').length).toBeGreaterThan(0)
+    expect(screen.queryAllByText('Reguler 16–18').length).toBe(0)
+    expect(screen.queryAllByText('Bersama 18.30').length).toBe(0)
     expect(screen.getAllByText('Libur').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Natal').length).toBeGreaterThan(0)
   })

@@ -32,12 +32,14 @@
   gap: 16px;
 }
 /* Row 2: accordion (Pembayaran/Komposisi/Kesehatan) | Jadwal minggu depan
-   (span lebar — kontrak: "right (span 3)"). */
+   (span lebar — kontrak: "right (span 3)"). align-items default (stretch):
+   B2 — align-items:start sebelumnya membuat kartu kalender tidak meregang
+   ke tinggi baris saat kolom accordion lebih tinggi, menyisakan area abu-abu
+   kosong di bawah kalender; stretch membuat kedua kartu setinggi baris. */
 .bh-row2 {
   display: grid;
   grid-template-columns: 1fr 2.4fr;
   gap: 16px;
-  align-items: start;
 }
 /* Row 3 (owner belum konfirmasi, kontrak: "keep what Tahap A has"): Jam
    latihan minggu ini + Komposisi tubuh berdampingan. */
@@ -133,6 +135,15 @@
   padding: 12px;
   background: #ffffff;
   border-radius: 14px;
+}
+.bh-accordion-icon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  background: #f4f4f4;
+  display: grid;
+  place-items: center;
 }
 
 .bh-comp-row { display: flex; flex-wrap: wrap; gap: 12px; }

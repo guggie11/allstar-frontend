@@ -447,8 +447,8 @@ function clockLabel(t: string): string {
 
 function blockTitle(s: BerandaNextWeek['sessions'][number]): { title: string; sub: string } {
   if (s.kind === 'libur') return { title: s.label, sub: s.cancel_reason ?? '' }
-  if (s.kind === 'bersama') return { title: `${s.label} ${clockLabel(s.start)}`, sub: '' }
-  return { title: `${s.label} ${clockLabel(s.start)}–${clockLabel(s.end)}`, sub: '' }
+  if (s.kind === 'bersama') return { title: s.label, sub: clockLabel(s.start) }
+  return { title: s.label, sub: `${clockLabel(s.start)}–${clockLabel(s.end)}` }
 }
 
 export function buildNextWeek(nw: BerandaNextWeek | null): NextWeekVM | null {

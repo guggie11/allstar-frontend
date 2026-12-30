@@ -209,6 +209,30 @@ for (const w of WIDTHS) {
           const rightEdge = box!.x + box!.width
           expect(Math.abs(contentRightEdge - rightEdge)).toBeLessThanOrEqual(24)
         }
+
+        // B3: label + waktu blok kalender ("Reguler 16–18", "Bersama 18.30")
+        // tidak boleh terpotong (ellipsis) — scrollWidth harus pas dalam
+        // clientWidth untuk tiap blok yang terlihat di grid 1440.
+        const blockCount = await page.locator('.bh-nw-block').count()
+        expect(blockCount).toBeGreaterThan(0)
+        for (let i = 0; i < blockCount; i++) {
+          const block = page.locator('.bh-nw-block').nth(i)
+          if (!(await block.isVisible())) continue
+          const { scrollWidth, clientWidth } = await block.evaluate((el) => ({
+            scrollWidth: el.scrollWidth,
+            clientWidth: el.clientWidth,
+          }))
+          expect(scrollWidth, `blok #${i} tidak boleh overflow (scrollWidth<=clientWidth)`).toBeLessThanOrEqual(clientWidth)
+        }
+
+        // B2: accordion harus terkolaps (hanya Pembayaran terbuka), jadi
+        // kartu accordion & kartu kalender harus setinggi baris (align-items
+        // stretch, bukan start) — tanpa area abu-abu kosong di bawah salah
+        // satu kartu.
+        const accordionBox = await page.locator('.bh-accordion-card').boundingBox()
+        expect(accordionBox).not.toBeNull()
+        const bottomGap = Math.abs((accordionBox!.y + accordionBox!.height) - (nextWeekBox!.y + nextWeekBox!.height))
+        expect(bottomGap, 'tepi bawah kartu accordion vs kartu kalender di row 2').toBeLessThanOrEqual(24)
       }
       await page.screenshot({ path: test.info().outputPath(`bh-penuh-${w.name}.png`), fullPage: true })
     })
@@ -217,8 +241,12 @@ for (const w of WIDTHS) {
       await mockBackend(page, homeEmpty())
       await page.goto('/beranda')
       await expect(page.getByRole('heading', { name: 'Medina Qurani' })).toBeVisible()
-      await expect(page.getByText('Belum ada pengukuran')).toBeVisible()
+      // B2: Pembayaran terbuka secara default; Komposisi tubuh tertutup
+      // (hanya 1 panel terbuka sekaligus) — periksa isi Pembayaran dulu,
+      // lalu buka Komposisi tubuh sebelum memeriksa isinya.
       await expect(page.getByText('Tagihan pertama terbit setelah latihan pertama dimulai.')).toBeVisible()
+      await page.getByRole('button', { name: /Komposisi tubuh/ }).click()
+      await expect(page.getByText('Belum ada pengukuran')).toBeVisible()
       await expect(page.getByText('Belum ada laporan sesi. Laporan muncul setelah coach mengirim sesi.')).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Komposisi tubuh' })).toHaveCount(0)
       await noOverflow(page)

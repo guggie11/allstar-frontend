@@ -117,9 +117,14 @@ function BerandaContent({ list, athleteId }: { list: FamilyAthleteListItem[]; at
   const homeQuery = useBerandaHome(athleteId)
   const { isDrawer, drawerOpen, setDrawerOpen, drawerPanelRef, drawerToggleRef } = useAthleteDrawer()
   const [reportIdx, setReportIdx] = useState<number | null>(null)
+  // Accordion (Tahap B kontrak §Layout, desain v8 AtletHome.dc.html): satu
+  // panel terbuka sekaligus, Pembayaran ('bayar') terbuka secara default
+  // (match this.state.open = 'bayar' di desain).
+  const [openAccordion, setOpenAccordion] = useState<string | null>('bayar')
 
   useEffect(() => {
     setReportIdx(null)
+    setOpenAccordion('bayar')
   }, [athleteId])
 
   function selectAthlete(id: string) {
@@ -372,7 +377,12 @@ function BerandaContent({ list, athleteId }: { list: FamilyAthleteListItem[]; at
         <div className="bh-row2">
           <div className="bh-accordion-card">
             {accordion.map((a) => (
-              <AccordionRow key={a.key} row={a} />
+              <AccordionRow
+                key={a.key}
+                row={a}
+                open={openAccordion === a.key}
+                onToggle={() => setOpenAccordion((cur) => (cur === a.key ? null : a.key))}
+              />
             ))}
           </div>
 
@@ -533,23 +543,57 @@ function BerandaContent({ list, athleteId }: { list: FamilyAthleteListItem[]; at
   )
 }
 
-function AccordionRow({ row }: { row: ReturnType<typeof buildPaymentRow> }) {
+function AccordionRow({
+  row,
+  open,
+  onToggle,
+}: {
+  row: ReturnType<typeof buildPaymentRow>
+  open: boolean
+  onToggle: () => void
+}) {
+  const headerId = `bh-acc-header-${row.key}`
+  const panelId = `bh-acc-panel-${row.key}`
   return (
     <div className="bh-accordion-row">
-      <a href={row.href} className="bh-accordion-btn" aria-label={`${row.title}: ${row.line1}`}>
+      <button
+        type="button"
+        id={headerId}
+        className="bh-accordion-btn"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={onToggle}
+      >
         <span>{row.title}</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span className="pf-mono" style={{ fontSize: 10, padding: '4px 8px', borderRadius: 6, background: row.pillBg, color: row.pillFg }}>{row.pill}</span>
-          <Icon name={row.icon} size={14} stroke="#4a4c4e" width={2} />
+          <svg
+            aria-hidden="true"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#4a4c4e"
+            strokeWidth={2}
+            strokeLinecap="round"
+            style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s ease' }}
+          >
+            <path d="M6 9l6 6 6-6" />
+          </svg>
         </span>
-      </a>
-      <div className="bh-accordion-panel">
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13, lineHeight: '18px', fontWeight: 600 }}>{row.line1}</div>
-          {row.line2 && <div style={{ fontSize: 12, lineHeight: '16px', color: '#6c6e70' }}>{row.line2}</div>}
-        </div>
-        <span aria-hidden="true" style={{ color: '#6c6e70' }}>↗</span>
-      </div>
+      </button>
+      {open && (
+        <a href={row.href} id={panelId} aria-labelledby={headerId} className="bh-accordion-panel">
+          <span aria-hidden="true" className="bh-accordion-icon">
+            <Icon name={row.icon} size={18} stroke="#1b1c1e" width={1.6} />
+          </span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 13, lineHeight: '18px', fontWeight: 600 }}>{row.line1}</div>
+            {row.line2 && <div style={{ fontSize: 12, lineHeight: '16px', color: '#6c6e70' }}>{row.line2}</div>}
+          </div>
+          <span aria-hidden="true" style={{ color: '#6c6e70' }}>↗</span>
+        </a>
+      )}
     </div>
   )
 }
