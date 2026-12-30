@@ -33,6 +33,7 @@ import {
   sendReadinessText,
   sessionTitle,
   shiftWeek,
+  showRsvpChip,
   tallyFromAthletes,
   toStrip,
 } from './model'
@@ -631,7 +632,7 @@ function RosterRowView({
                 IZIN DARI ORANG TUA
               </span>
             )}
-            {!row.izin_reason && row.rsvp && (
+            {showRsvpChip(row) && (
               <span className="sl-mono sl-chip-family" data-testid={`rsvp-${row.athlete_id}`} style={{ marginLeft: 6, padding: '2px 6px', borderRadius: 4, background: '#e8f5ee', color: '#1f7d52' }}>
                 KONFIRMASI HADIR
               </span>

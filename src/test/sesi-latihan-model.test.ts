@@ -305,3 +305,21 @@ describe('errorDetails — M4: SESSION_NOT_READY details surfaced in the send ca
     expect(errorDetails(undefined, 'SESSION_NOT_READY')).toEqual([])
   })
 })
+
+describe('showRsvpChip (Jadwal latihan RSVP on the coach roster)', () => {
+  it('shows while the athlete is still belum', async () => {
+    const { showRsvpChip } = await import('@/pages/sesi-latihan/model')
+    expect(showRsvpChip({ status: 'belum', izin_reason: null, rsvp: true })).toBe(true)
+  })
+  it('hides once the coach recorded a status, so it never contradicts ALPA/HADIR', async () => {
+    const { showRsvpChip } = await import('@/pages/sesi-latihan/model')
+    for (const status of ['hadir', 'telat', 'alpa', 'izin'] as const) {
+      expect(showRsvpChip({ status, izin_reason: null, rsvp: true })).toBe(false)
+    }
+  })
+  it('hides without an RSVP or with an izin reason', async () => {
+    const { showRsvpChip } = await import('@/pages/sesi-latihan/model')
+    expect(showRsvpChip({ status: 'belum', izin_reason: null, rsvp: false })).toBe(false)
+    expect(showRsvpChip({ status: 'belum', izin_reason: 'Sakit', rsvp: true })).toBe(false)
+  })
+})
