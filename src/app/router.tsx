@@ -136,6 +136,21 @@ export const router = createBrowserRouter([
       }
     },
   },
+  // Jadwal latihan (orang tua/atlet), papan 3.2 (kontrak jadwal-latihan.md,
+  // desain v6). Sama kerangka (sidebar atlet) dengan /profil-anak dkk.
+  {
+    path: '/jadwal-latihan',
+    lazy: async () => {
+      const { JadwalLatihanPage } = await import('../pages/jadwal-latihan')
+      return {
+        Component: () => (
+          <ProtectedRoute>
+            <JadwalLatihanPage />
+          </ProtectedRoute>
+        ),
+      }
+    },
+  },
   {
     path: '/forgot-password',
     lazy: async () => {

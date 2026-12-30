@@ -624,7 +624,19 @@ function RosterRowView({
         <span className="sl-avatar">{initials(row.name)}</span>
         <div className="sl-row__nm">
           <div className="sl-row__name">{row.name}</div>
-          <div className="sl-mono sl-row__meta">{row.izin_reason ? row.izin_reason.toUpperCase() : row.checked_in_by_name ? `CHECK-IN ${row.checked_in_by_name.toUpperCase()}` : ''}</div>
+          <div className="sl-mono sl-row__meta">
+            {row.izin_reason ? row.izin_reason.toUpperCase() : row.checked_in_by_name ? `CHECK-IN ${row.checked_in_by_name.toUpperCase()}` : ''}
+            {row.izin_by_family && (
+              <span className="sl-mono sl-chip-family" data-testid={`izin-family-${row.athlete_id}`} style={{ marginLeft: 6, padding: '2px 6px', borderRadius: 4, background: '#e6eff6', color: '#2f5f85' }}>
+                IZIN DARI ORANG TUA
+              </span>
+            )}
+            {!row.izin_reason && row.rsvp && (
+              <span className="sl-mono sl-chip-family" data-testid={`rsvp-${row.athlete_id}`} style={{ marginLeft: 6, padding: '2px 6px', borderRadius: 4, background: '#e8f5ee', color: '#1f7d52' }}>
+                KONFIRMASI HADIR
+              </span>
+            )}
+          </div>
         </div>
       </div>
       {step === 'absen' ? (

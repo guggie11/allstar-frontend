@@ -187,7 +187,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry: () 
 export const NAV_ITEMS: Array<{ label: string; icon: string; href: string | null }> = [
   { label: 'Beranda', icon: 'home', href: null },
   { label: 'Pendaftaran', icon: 'folder', href: '/daftar' },
-  { label: 'Jadwal latihan', icon: 'cal', href: null },
+  { label: 'Jadwal latihan', icon: 'cal', href: '/jadwal-latihan' },
   { label: 'Progres', icon: 'chart', href: null },
   { label: 'Komposisi tubuh', icon: 'scale', href: '/komposisi-tubuh' },
   { label: 'Riwayat lomba', icon: 'trophy', href: '/riwayat-lomba' },

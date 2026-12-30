@@ -1,0 +1,233 @@
+/* Jadwal latihan (orang tua/atlet), kontrak jadwal-latihan.md, desain v6
+   (JadwalLatihan.dc.html). Kelas berawalan .jl- untuk bagian yang khusus
+   halaman ini; kerangka (.pf-*) dipakai bersama dari profil-anak.css. */
+
+.jl-kidchips {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 16px;
+  flex-wrap: wrap;
+}
+.jl-kidchip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 0;
+  background: transparent;
+  color: #1b1c1e;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.jl-kidchip[data-active] { background: #1b1c1e; color: #ffffff; }
+
+.jl-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  flex: none;
+}
+.jl-avatar--sm { width: 24px; height: 24px; font-size: 10px; }
+.jl-avatar--lg { width: 36px; height: 36px; font-size: 12px; }
+
+.jl-pill {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.jl-pill--sm { font-size: 8.5px; padding: 2px 5px; align-self: flex-start; }
+
+.jl-next-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 12px;
+}
+.jl-next-card {
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-left: 6px solid #d8452a;
+  border-radius: 18px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.jl-next-card:hover { border-color: #c9cacb; }
+
+.jl-calendar {
+  flex: 3 1 640px;
+  min-width: 0;
+  background: #f4f4f4;
+  border: 1px solid #e2e3e3;
+  border-radius: 22px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.jl-weekbtn {
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #dcdddd;
+  background: #ffffff;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+.jl-weekbtn--wide { font-size: 12px; }
+.jl-weekbtn:disabled { opacity: 0.4; cursor: default; }
+
+.jl-week-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.jl-day {
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 14px;
+  padding: 8px;
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.jl-day[data-today] { border-color: #d8452a; }
+
+.jl-item {
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+  border: 1px solid #e2e3e3;
+  background: #fbfbfb;
+  border-left: 4px solid #d8452a;
+  border-radius: 8px;
+  padding: 6px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 44px;
+}
+.jl-item[data-active] { background: #ffffff; box-shadow: 0 0 0 1px #d8452a; border-color: #d8452a; }
+
+.jl-legend-sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+.jl-detail {
+  flex: 2 1 340px;
+  min-width: 0;
+  background: #ffffff;
+  border: 1px solid #e2e3e3;
+  border-radius: 22px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.jl-detail-rows {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 14px;
+  font-size: 13px;
+}
+.jl-detail-rows dt { color: #6c6e70; margin: 0; }
+.jl-detail-rows dd { margin: 0; }
+
+.jl-notice {
+  font-size: 13px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f4f4f4;
+  color: #4a4c4e;
+  line-height: 1.5;
+}
+
+.jl-actionbtn {
+  flex: 1 1 140px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid #dcdddd;
+  background: #ffffff;
+  color: #1b1c1e;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+.jl-actionbtn[data-variant='dark'] { border: 0; background: #1b1c1e; color: #ffffff; }
+.jl-actionbtn[data-variant='done'] { border: 0; background: #e8f5ee; color: #1f7d52; }
+.jl-actionbtn[data-variant='ghost'] { background: #ffffff; }
+.jl-actionbtn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.jl-izin-form {
+  border: 1px solid #d8452a;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.jl-reason-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #dcdddd;
+  background: #ffffff;
+  color: #1b1c1e;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+.jl-reason-chip[data-active] { background: #1b1c1e; color: #ffffff; border-color: #1b1c1e; }
+
+.jl-att-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+.jl-att-card {
+  border: 1px solid #e2e3e3;
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .jl-week-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .jl-day { min-height: 110px; }
+}
+
+@media (max-width: 480px) {
+  .jl-next-grid { grid-template-columns: minmax(0, 1fr); }
+  .jl-att-grid { grid-template-columns: minmax(0, 1fr); }
+  .jl-calendar { flex-basis: 100%; }
+  .jl-detail { flex-basis: 100%; }
+}
+
+@media (pointer: coarse) {
+  .jl-kidchip, .jl-weekbtn, .jl-actionbtn, .jl-reason-chip, .jl-item { min-height: 44px; }
+}

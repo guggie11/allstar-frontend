@@ -61,6 +61,10 @@ export interface SessionAthlete {
   izin_reason: string | null
   scores: AthleteScore[]
   scores_complete: boolean
+  /** RSVP "konfirmasi hadir" keluarga (kontrak jadwal-latihan.md) — informasi saja, tidak pernah dipakai untuk menghitung absensi. */
+  rsvp: boolean
+  /** true bila status izin ini diset oleh orang tua/atlet (bukan coach) — dari jadwal-latihan. */
+  izin_by_family: boolean
 }
 
 export interface SessionDetail {
