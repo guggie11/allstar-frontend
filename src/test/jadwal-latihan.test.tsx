@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -16,6 +16,17 @@ const BASE = 'http://localhost:8000/api/v1/family'
 // Tanggal dihitung relatif ke "hari ini" (WIB) — tidak pernah di-hardcode,
 // supaya suite ini tidak kedaluwarsa (kontrak: "never hardcode a date that
 // can pass").
+//
+// "Hari ini" dipatok ke Rabu 10.00 WIB pada minggu berjalan (hanya `Date`
+// yang dipalsukan): tes memakai TODAY+1..+4 dan mengklik item di kalender
+// "Minggu ini" — pada Kamis–Minggu tanggal itu jatuh ke minggu depan dan
+// tidak terlihat, sehingga tes gagal tergantung hari CI berjalan.
+{
+  const realMonday = mondayOfISO(todayISOWIB())
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(`${shiftDaysISO(realMonday, 2)}T10:00:00+07:00`))
+}
+afterAll(() => { vi.useRealTimers() })
 const TODAY = todayISOWIB()
 const MONDAY = mondayOfISO(TODAY)
 
