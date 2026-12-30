@@ -103,7 +103,12 @@ export interface Category {
 
 export interface PaginatedResponse<T> {
   data: T[]
-  meta: {
+  /** What the backend actually sends (schemas/common.py PaginatedResponse). */
+  total?: number
+  page?: number
+  per_page?: number
+  /** Legacy shape; read both via `pageMeta()` in shared/api/pagination. */
+  meta?: {
     page: number
     per_page: number
     total: number

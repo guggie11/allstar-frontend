@@ -4,6 +4,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { useAuditLogs, type AuditLogFilters } from '@/features/audit-logs/queries'
 import type { AuditLog } from '@/shared/api/types'
 import { DataTable } from '@/shared/ui/DataTable'
+import { pageMeta } from '@/shared/api/pagination'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -65,7 +66,7 @@ export function AuditLogsPage() {
   const { data, isLoading } = useAuditLogs(filters)
 
   const rows = data?.data ?? []
-  const meta = data?.meta
+  const meta = pageMeta(data)
 
   function setFilter(key: keyof AuditLogFilters, value: string | number) {
     setFilters((prev) => ({ ...prev, [key]: value, page: 1 }))
