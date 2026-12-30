@@ -397,6 +397,30 @@ export const router = createBrowserRouter([
     },
   },
   {
+    // Honor & pengajuan (Tahap 3, kontrak honor-tahap3.md, design
+    // HonorSaya.dc.html). Gated on dashboard.read, not payroll.read — this
+    // is the person's OWN slip, not the admin console: staff and coach/
+    // head-coach accounts all hold dashboard.read (usePermission.ts
+    // postAuthDestination), while parent/athlete registrants never do, so
+    // this one permission cleanly matches "coaches and linked staff see
+    // it, parents/members don't" without needing a payroll-specific grant.
+    // The backend (hs-backend) additionally 404s PAYROLL_NOT_LINKED for
+    // anyone without a CoachProfile/StaffMember link.
+    path: '/honor-saya',
+    lazy: async () => {
+      const { HonorSayaPage } = await import('../pages/honor-saya')
+      return {
+        Component: () => (
+          <WithLayout>
+            <PermissionRoute permission="dashboard.read">
+              <HonorSayaPage />
+            </PermissionRoute>
+          </WithLayout>
+        ),
+      }
+    },
+  },
+  {
     // Pengaturan · data acuan (PRD v1.4 F-31). Management only.
     path: '/master-data',
     lazy: async () => {

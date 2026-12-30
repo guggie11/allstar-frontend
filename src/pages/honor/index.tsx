@@ -9,6 +9,7 @@ import {
   type PayCycle,
   type Payday,
   type PersonType,
+  useAcceptCorrection,
   useAddManualLine,
   useApprovePeriod,
   useDeleteManualLine,
@@ -17,6 +18,7 @@ import {
   usePayrollPeriodsList,
   usePayrollPersonDetail,
   usePayrollSettings,
+  useRejectCorrection,
   useReturnPeriod,
   useSubmitPeriod,
   useUpdateComponentRate,
@@ -24,6 +26,8 @@ import {
 } from '@/features/payroll/queries'
 import { apiMessage } from '@/pages/curriculum/model'
 import {
+  acceptFormToInput,
+  buildAdminCorrections,
   buildComponentRows,
   buildCycleCard,
   buildGroupTabs,
@@ -37,6 +41,7 @@ import {
   cycleLabel,
   defaultsForCycle,
   digits,
+  EMPTY_ACCEPT_FORM,
   EMPTY_MANUAL_FORM,
   filterPeople,
   komponenQtyUnitLabel,
@@ -47,7 +52,9 @@ import {
   paydayLabel,
   paydayOptions,
   rp,
+  validateAcceptForm,
   validateManualForm,
+  type AcceptLineFormState,
   type ManualFormState,
 } from './model'
 import '../tarif/tarif.css'
@@ -80,6 +87,11 @@ export function HonorPage() {
   const [manualError, setManualError] = useState<string | null>(null)
   const [returnOpen, setReturnOpen] = useState(false)
   const [returnNote, setReturnNote] = useState('')
+  const [acceptForId, setAcceptForId] = useState<string | null>(null)
+  const [acceptForm, setAcceptForm] = useState<AcceptLineFormState>(EMPTY_ACCEPT_FORM)
+  const [acceptError, setAcceptError] = useState<string | null>(null)
+  const [rejectForId, setRejectForId] = useState<string | null>(null)
+  const [rejectNote, setRejectNote] = useState('')
 
   useEffect(() => {
     if (!settings) return
@@ -105,6 +117,8 @@ export function HonorPage() {
 
   const addManual = useAddManualLine(effectivePeriod, selectedType ?? 'coach', selectedId ?? '')
   const deleteManual = useDeleteManualLine(effectivePeriod, selectedType ?? 'coach', selectedId ?? '')
+  const acceptCorrection = useAcceptCorrection(effectivePeriod, selectedType ?? 'coach', selectedId ?? '')
+  const rejectCorrection = useRejectCorrection(effectivePeriod, selectedType ?? 'coach', selectedId ?? '')
   const submitPeriod = useSubmitPeriod(effectivePeriod)
   const approvePeriod = useApprovePeriod(effectivePeriod)
   const returnPeriod = useReturnPeriod(effectivePeriod)
@@ -163,6 +177,11 @@ export function HonorPage() {
     setSelectedKey(key)
     setManualForm(EMPTY_MANUAL_FORM)
     setManualError(null)
+    setAcceptForId(null)
+    setAcceptForm(EMPTY_ACCEPT_FORM)
+    setAcceptError(null)
+    setRejectForId(null)
+    setRejectNote('')
   }
 
   const stage = periodView
@@ -208,6 +227,28 @@ export function HonorPage() {
     })
   }
 
+  const doAcceptCorrection = (correctionId: string) => {
+    const err = validateAcceptForm(acceptForm)
+    setAcceptError(err)
+    if (err) return
+    void run(async () => {
+      await acceptCorrection.mutateAsync({ correctionId, line: acceptFormToInput(acceptForm) })
+      setAcceptForId(null)
+      setAcceptForm(EMPTY_ACCEPT_FORM)
+      setAcceptError(null)
+      setFlash('Koreksi diterima.')
+    })
+  }
+  const doRejectCorrection = (correctionId: string) => {
+    if (!rejectNote.trim()) return
+    void run(async () => {
+      await rejectCorrection.mutateAsync({ correctionId, note: rejectNote.trim() })
+      setRejectForId(null)
+      setRejectNote('')
+      setFlash('Koreksi ditolak.')
+    })
+  }
+
   const kpis = periodView ? buildKpis(periodView.kpis, periodView.people.length, peopleRows.filter((p) => p.personType === 'coach').length, peopleRows.filter((p) => p.personType === 'staff').length) : []
   const groupTabs = periodView ? buildGroupTabs(periodView.people, group) : []
   const catalogByCode = Object.fromEntries(components.map((c) => [c.code, c.type]))
@@ -215,6 +256,7 @@ export function HonorPage() {
   const slipLines = detail ? buildSlipLines(detail.lines, catalogByCode) : []
   const manualLines = detail ? buildManualLines(detail.manual_lines, catalogNameByCode) : []
   const sessionNote = detail ? buildSessionNote(detail.sessions) : null
+  const adminCorrections = detail ? buildAdminCorrections(detail.corrections ?? []) : []
   const manualPlaceholder = MANUAL_KIND_OPTIONS.find((o) => o.value === manualForm.kind)?.placeholder ?? 'Rp'
   // Owner decision 3 + period_service.KOMPONEN_CODES: selectable "Komponen lain" codes.
   const componentCodes = ['pv', 'as', 'emas', 'perak', 'perunggu', 'pa', 'tr', 'ev']
@@ -460,6 +502,137 @@ export function HonorPage() {
 
                   {sessionNote && (
                     <div role="status" className="hn-amber-note">{sessionNote}</div>
+                  )}
+
+                  {adminCorrections.length > 0 && (
+                    <section aria-label="Koreksi" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {adminCorrections.map((c) => (
+                        <div key={c.id} style={{ background: '#fbf3dd', borderRadius: 12, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          <span className="hn-mono" style={{ fontSize: 10, letterSpacing: '0.06em', color: '#96731a' }}>
+                            KOREKSI DARI {c.requesterUp}
+                          </span>
+                          <div style={{ fontSize: 13, lineHeight: 1.45 }}>
+                            {c.sessionLabel && <strong>{c.sessionLabel} · </strong>}
+                            {c.kindLabel}: “{c.text}”
+                          </div>
+                          {!c.pending && (
+                            <span className="hn-mono" style={{ fontSize: 10, padding: '3px 7px', borderRadius: 6, background: c.stBg, color: c.stFg, alignSelf: 'flex-start' }}>
+                              {c.st}
+                            </span>
+                          )}
+                          {!c.pending && c.adminNote && <div style={{ fontSize: 12, color: '#6c6e70' }}>{c.adminNote}</div>}
+
+                          {c.pending && canUpdate && !locked && (
+                            <>
+                              <div style={{ display: 'flex', gap: 6 }}>
+                                <button
+                                  type="button"
+                                  className="tf-btn tf-btn--green"
+                                  style={{ minHeight: 32, fontSize: 12, flex: 1 }}
+                                  onClick={() => {
+                                    if (acceptForId === c.id) { setAcceptForId(null); return }
+                                    setAcceptForId(c.id)
+                                    setRejectForId(null)
+                                    setAcceptForm(EMPTY_ACCEPT_FORM)
+                                    setAcceptError(null)
+                                  }}
+                                >
+                                  Terima koreksi
+                                </button>
+                                <button
+                                  type="button"
+                                  className="tf-btn"
+                                  style={{ minHeight: 32, fontSize: 12, flex: 1 }}
+                                  onClick={() => {
+                                    if (rejectForId === c.id) { setRejectForId(null); return }
+                                    setRejectForId(c.id)
+                                    setAcceptForId(null)
+                                    setRejectNote('')
+                                  }}
+                                >
+                                  Tolak
+                                </button>
+                              </div>
+
+                              {acceptForId === c.id && (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: '#ffffff', borderRadius: 10, padding: 10 }}>
+                                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#4a4c4e' }}>
+                                    <input
+                                      type="checkbox"
+                                      checked={acceptForm.add}
+                                      onChange={(e) => setAcceptForm((f) => ({ ...f, add: e.target.checked }))}
+                                    />
+                                    Tambahkan baris manual ke slip
+                                  </label>
+                                  {acceptForm.add && (
+                                    <>
+                                      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 100px', gap: 6 }}>
+                                        <select
+                                          className="tf-fld"
+                                          aria-label="Jenis baris koreksi"
+                                          value={acceptForm.kind}
+                                          onChange={(e) => setAcceptForm((f) => ({ ...f, kind: e.target.value as ManualLineKind }))}
+                                        >
+                                          {MANUAL_KIND_OPTIONS.filter((o) => o.value !== 'komponen').map((o) => (
+                                            <option key={o.value} value={o.value}>{o.label}</option>
+                                          ))}
+                                        </select>
+                                        <input
+                                          className="tf-fld"
+                                          inputMode="numeric"
+                                          aria-label="Jumlah baris koreksi"
+                                          value={acceptForm.val}
+                                          onChange={(e) => setAcceptForm((f) => ({ ...f, val: digits(e.target.value) }))}
+                                          placeholder={MANUAL_KIND_OPTIONS.find((o) => o.value === acceptForm.kind)?.placeholder ?? 'Rp'}
+                                        />
+                                      </div>
+                                      <input
+                                        className="tf-fld"
+                                        aria-label="Keterangan baris koreksi"
+                                        value={acceptForm.note}
+                                        onChange={(e) => setAcceptForm((f) => ({ ...f, note: e.target.value }))}
+                                        placeholder="Keterangan (wajib)"
+                                      />
+                                    </>
+                                  )}
+                                  {acceptError && <span role="alert" style={{ fontSize: 12, color: '#c0402a' }}>{acceptError}</span>}
+                                  <button
+                                    type="button"
+                                    className="tf-btn tf-btn--green"
+                                    style={{ minHeight: 34, fontSize: 12 }}
+                                    onClick={() => doAcceptCorrection(c.id)}
+                                    disabled={acceptCorrection.isPending}
+                                  >
+                                    Konfirmasi terima
+                                  </button>
+                                </div>
+                              )}
+
+                              {rejectForId === c.id && (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: '#ffffff', borderRadius: 10, padding: 10 }}>
+                                  <input
+                                    className="tf-fld"
+                                    aria-label="Catatan penolakan"
+                                    value={rejectNote}
+                                    onChange={(e) => setRejectNote(e.target.value)}
+                                    placeholder="Alasan ditolak (wajib)"
+                                  />
+                                  <button
+                                    type="button"
+                                    className="tf-btn tf-btn--red"
+                                    style={{ minHeight: 34, fontSize: 12 }}
+                                    onClick={() => doRejectCorrection(c.id)}
+                                    disabled={!rejectNote.trim() || rejectCorrection.isPending}
+                                  >
+                                    Konfirmasi tolak
+                                  </button>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      ))}
+                    </section>
                   )}
 
                   {detail && (canReadBank || isSelf) && (

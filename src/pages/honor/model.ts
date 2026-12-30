@@ -17,6 +17,7 @@ import type {
   PayCycle,
   Payday,
   PayrollComponent,
+  PayrollCorrection,
   PayrollKPIs,
   PayrollManualLine,
   PayrollPersonDetail,
@@ -197,6 +198,9 @@ const PERSON_STATUS_LOOK: Record<PayrollPersonStatus, [string, string, string]> 
   disetujui: ['DISETUJUI', '#e8f4ed', '#1f7d52'],
   'BELUM DIATUR': ['BELUM DIATUR', '#fbf3dd', '#96731a'],
 }
+/** Amber "KOREKSI" chip overrides the draf status while a correction is
+ *  pending for that person (design HonorManagement.dc.html STP: koreksi). */
+const KOREKSI_STATUS_LOOK: [string, string, string] = ['KOREKSI', '#fbf3dd', '#96731a']
 
 export function initials(name: string): string {
   return name
@@ -235,13 +239,15 @@ export interface PersonRowVM {
   stBg: string
   stFg: string
   selected: boolean
+  pendingCorrections: number
 }
 
 export function buildPeopleRows(people: PayrollPersonRow[], selectedKey: string | null): PersonRowVM[] {
   return people.map((p) => {
     const key = `${p.person_type}:${p.id}`
     const sch = SCHEME_LOOK[p.scheme] ?? SCHEME_LOOK['BELUM DIATUR']
-    const st = PERSON_STATUS_LOOK[p.status]
+    const hasKoreksi = p.status === 'draf' && (p.pending_corrections ?? 0) > 0
+    const st = hasKoreksi ? KOREKSI_STATUS_LOOK : PERSON_STATUS_LOOK[p.status]
     return {
       key,
       personType: p.person_type,
@@ -260,6 +266,7 @@ export function buildPeopleRows(people: PayrollPersonRow[], selectedKey: string 
       stBg: st[1],
       stFg: st[2],
       selected: key === selectedKey,
+      pendingCorrections: p.pending_corrections ?? 0,
     }
   })
 }
@@ -455,3 +462,73 @@ export function buildStage(
 }
 
 export type { PayrollPersonDetail }
+
+// ── Tahap 3: koreksi (admin "Terima koreksi" / "Tolak") ───────────────────
+
+const CORRECTION_KIND_LABEL_ADMIN: Record<string, string> = {
+  tidak_tercatat: 'Sesi tidak tercatat',
+  durasi_salah: 'Durasi salah',
+  menggantikan: 'Menggantikan coach lain',
+  lainnya: 'Lainnya',
+}
+
+export interface AdminCorrectionVM {
+  id: string
+  requesterUp: string
+  sessionLabel: string | null
+  kindLabel: string
+  text: string
+  pending: boolean
+  st: string
+  stBg: string
+  stFg: string
+  adminNote: string | null
+}
+
+/** Only `menunggu` (pending) corrections show the Terima/Tolak actions —
+ *  resolved ones still render (requester history) but read-only. */
+export function buildAdminCorrections(corrections: PayrollCorrection[]): AdminCorrectionVM[] {
+  return corrections.map((c) => {
+    const pending = c.status === 'menunggu'
+    const [st, stBg, stFg] = pending
+      ? ['MENUNGGU', '#fbf3dd', '#96731a']
+      : c.status === 'diterima'
+        ? ['DITERIMA', '#e8f4ed', '#1f7d52']
+        : ['DITOLAK', '#fdece8', '#c0402a']
+    return {
+      id: c.id,
+      requesterUp: (c.person_name ?? '').toUpperCase(),
+      sessionLabel: c.session_label,
+      kindLabel: CORRECTION_KIND_LABEL_ADMIN[c.kind] ?? c.kind,
+      text: c.text,
+      pending,
+      st, stBg, stFg,
+      adminNote: c.admin_note,
+    }
+  })
+}
+
+export interface AcceptLineFormState {
+  add: boolean
+  kind: ManualLineKind
+  val: string
+  note: string
+}
+
+export const EMPTY_ACCEPT_FORM: AcceptLineFormState = { add: false, kind: 'lembur', val: '', note: '' }
+
+/** Terima koreksi never requires a note itself — the optional manual line
+ *  (when added) needs its own qty/amount + note, reusing the manual-line
+ *  validation shape (honor-tahap3.md §Corrections "optionally creates a
+ *  manual line"). Returns an Indonesian error, or null if ready to submit. */
+export function validateAcceptForm(form: AcceptLineFormState): string | null {
+  if (!form.add) return null
+  if (!form.note.trim()) return 'Isi keterangan baris manual.'
+  if (!parseAmount(form.val)) return 'Isi jumlah.'
+  return null
+}
+
+export function acceptFormToInput(form: AcceptLineFormState): ManualLineInput | undefined {
+  if (!form.add) return undefined
+  return { kind: form.kind, qty: parseAmount(form.val) ?? 0, note: form.note.trim() }
+}
