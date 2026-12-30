@@ -107,28 +107,28 @@ const DASHBOARD = {
     { name: 'Lucky Square Lt. 5', note: 'Weekday & weekend' },
     { name: 'Parkir P2 Trans Studio Mall', note: 'Rabu, semua kelas' },
   ],
+  roster: [
+    { athlete_id: 'at1', name: 'Kirana Dewi', class_level_name: 'Swift', monthly_pct: 88, status: 'belum', rsvp: true, izin_by_family: false },
+    { athlete_id: 'at2', name: 'Raka Pratama', class_level_name: 'Swift', monthly_pct: 70, status: 'belum', rsvp: false, izin_by_family: false },
+    { athlete_id: 'at3', name: 'Rayyan Hakim', class_level_name: 'Canopus', monthly_pct: null, status: 'izin', rsvp: false, izin_by_family: true },
+  ],
   today: {
     session_id: 'sab19',
-    program_name: 'Latihan bersama',
-    class_level_name: 'Semua level',
+    status: 'terjadwal',
     date: TODAY_ISO,
     start_time: '18:30:00',
     end_time: '20:30:00',
+    day_name: 'Rabu',
+    program_name: 'Latihan bersama',
+    class_label: 'Semua kelas · Swift, Canopus, Sirius',
     venue_name: 'Parkir P2 Trans Studio Mall',
-    status: 'terjadwal',
-    opens_at: '2000-01-01T00:00:00Z',
-    is_locked: false,
-    is_assigned: true,
     roster_count: 3,
-    rsvp_confirmed_count: 2,
+    confirmed_count: 1,
     izin_count: 1,
-    present_count: 0,
-    remind_last_sent_at: null,
-    athletes: [
-      { athlete_id: 'at1', name: 'Kirana Dewi', class_level_name: 'Swift', level: 2, attendance_pct_month: 88, status: 'belum', rsvp: true, izin_by_family: false },
-      { athlete_id: 'at2', name: 'Raka Pratama', class_level_name: 'Swift', level: 4, attendance_pct_month: 70, status: 'belum', rsvp: false, izin_by_family: false },
-      { athlete_id: 'at3', name: 'Rayyan Hakim', class_level_name: 'Canopus', level: 3, attendance_pct_month: null, status: 'izin', rsvp: false, izin_by_family: true },
-    ],
+    remind_eligible_count: 1,
+    started: false,
+    checkin_open: true,
+    lock_reason: null,
   },
 }
 
@@ -150,7 +150,7 @@ async function mockBackend(page: Page, detailOverrides: Record<string, unknown> 
   await page.route('**/api/v1/sessions/sab19', (route) => route.fulfill({ json: { data: detail(detailOverrides), message: 'OK' } }))
   await page.route('**/api/v1/sessions/sab19/athletes/*/checkin', (route) => {
     const athleteId = route.request().url().match(/athletes\/([^/]+)\/checkin/)?.[1]
-    const row = dashboardData.today.athletes.find((a) => a.athlete_id === athleteId)
+    const row = dashboardData.roster.find((a) => a.athlete_id === athleteId)
     if (row) row.status = 'hadir'
     return route.fulfill({ json: { data: detail(detailOverrides), message: 'OK' } })
   })
@@ -326,7 +326,7 @@ for (const w of WIDTHS) {
     })
 
     test(`sabotage: pengingat nonaktif ketika sesi sudah berlangsung (${w.name})`, async ({ page }) => {
-      await mockBackend(page, {}, { status: 'berlangsung' })
+      await mockBackend(page, {}, { started: true })
       await page.goto('/coach')
       await expect(page.getByRole('button', { name: 'Kirim pengingat' })).toBeDisabled()
     })

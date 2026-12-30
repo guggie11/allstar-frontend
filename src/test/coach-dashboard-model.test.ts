@@ -5,14 +5,13 @@ import {
   canSendReminder,
   dateNum,
   dayName,
-  formatDelta,
+  formatActiveDelta,
+  formatAttendanceDelta,
   fullDateMono,
-  heroConfirmedCount,
   hm,
   isSameDate,
   mondayOf,
   nextCycleAction,
-  pendingReminderCount,
   visibleRosterRows,
   weekGrid,
 } from '@/pages/coach-dashboard/model'
@@ -75,23 +74,17 @@ describe('weekGrid', () => {
   })
 })
 
-describe('Tahap 2 — attentionWithoutHealthLetter (item 5)', () => {
-  it('drops health_letter but keeps alpa_3x — surat sehat no longer exists in design v8', () => {
+describe('Tahap 2 — attentionWithoutHealthLetter (item 5, defensive filter)', () => {
+  it('drops a stray health_letter (now impossible server-side, but a cache regression guard)', () => {
     const items = [
       { athlete_id: 'a1', name: 'A', reason: 'alpa_3x', detail: 'x' },
       { athlete_id: 'a2', name: 'B', reason: 'health_letter', detail: 'y' },
     ]
     expect(attentionWithoutHealthLetter(items)).toEqual([items[0]])
   })
-})
-
-describe('Tahap 2 — heroConfirmedCount (item 1)', () => {
-  it('uses the RSVP plan before the session starts', () => {
-    expect(heroConfirmedCount({ status: 'terjadwal', rsvp_confirmed_count: 39, present_count: 0 })).toBe(39)
-  })
-  it('switches to the real check-in count once the session is no longer terjadwal', () => {
-    expect(heroConfirmedCount({ status: 'berlangsung', rsvp_confirmed_count: 39, present_count: 12 })).toBe(12)
-    expect(heroConfirmedCount({ status: 'terkirim', rsvp_confirmed_count: 39, present_count: 44 })).toBe(44)
+  it('passes alpa_3x through untouched', () => {
+    const items = [{ athlete_id: 'a1', name: 'A', reason: 'alpa_3x', detail: 'x' }]
+    expect(attentionWithoutHealthLetter(items)).toEqual(items)
   })
 })
 
@@ -123,34 +116,34 @@ describe('Tahap 2 — visibleRosterRows (item 2: at most 8 rows)', () => {
   })
 })
 
-describe('Tahap 2 — pendingReminderCount / canSendReminder (item 3)', () => {
-  const athlete = (over: Partial<{ rsvp: boolean; izin_by_family: boolean; status: 'belum' | 'hadir' }> = {}) =>
-    ({ rsvp: false, izin_by_family: false, status: 'belum' as const, ...over })
-
-  it('counts only athletes with no RSVP, no izin, and status belum', () => {
-    const athletes = [athlete(), athlete({ rsvp: true }), athlete({ izin_by_family: true }), athlete({ status: 'hadir' })]
-    expect(pendingReminderCount(athletes)).toBe(1)
+describe('Tahap 2 — canSendReminder (item 3: trust the backend fields, do not re-derive)', () => {
+  it('disabled once the session has started, even with eligible athletes', () => {
+    expect(canSendReminder({ started: true, remind_eligible_count: 4 })).toBe(false)
   })
-  it('disabled once the session has started, even with pending athletes', () => {
-    expect(canSendReminder({ status: 'berlangsung', athletes: [athlete()] })).toBe(false)
+  it('disabled when nothing to send (remind_eligible_count 0)', () => {
+    expect(canSendReminder({ started: false, remind_eligible_count: 0 })).toBe(false)
   })
-  it('disabled when nothing to send', () => {
-    expect(canSendReminder({ status: 'terjadwal', athletes: [athlete({ rsvp: true })] })).toBe(false)
-  })
-  it('enabled: not started, and at least one pending family', () => {
-    expect(canSendReminder({ status: 'terjadwal', athletes: [athlete()] })).toBe(true)
+  it('enabled: not started, and at least one eligible athlete', () => {
+    expect(canSendReminder({ started: false, remind_eligible_count: 4 })).toBe(true)
   })
 })
 
-describe('Tahap 2 — formatDelta (item 4: hide when no comparable data)', () => {
-  it('null is hidden (not a 0)', () => {
-    expect(formatDelta(null)).toBeNull()
+describe('Tahap 2 — formatActiveDelta (item 4: "+n" only when > 0)', () => {
+  it('0 is hidden (not "+0")', () => {
+    expect(formatActiveDelta(0)).toBeNull()
   })
-  it('positive gets a +, negative a − (en-dash, matching the design)', () => {
-    expect(formatDelta(3)).toBe('+3')
-    expect(formatDelta(-2, '%')).toBe('−2%')
+  it('positive shows "+n"', () => {
+    expect(formatActiveDelta(3)).toBe('+3')
   })
-  it('zero is still shown explicitly (± matches "no change" without implying hidden/missing)', () => {
-    expect(formatDelta(0)).toBe('±0')
+})
+
+describe('Tahap 2 — formatAttendanceDelta (item 4: float|null, rounded pp, hidden when null)', () => {
+  it('null is hidden', () => {
+    expect(formatAttendanceDelta(null)).toBeNull()
+  })
+  it('rounds to the nearest integer percentage point, with a sign', () => {
+    expect(formatAttendanceDelta(-2)).toBe('−2%')
+    expect(formatAttendanceDelta(3.4)).toBe('+3%')
+    expect(formatAttendanceDelta(-0.5)).toBe('±0%')
   })
 })

@@ -1,7 +1,7 @@
 /**
  * Dashboard coach (4.1): pure helpers, tested directly.
  */
-import type { AttendanceStatus, DashboardScheduleItem, DashboardTodayAthlete, DashboardTodaySession } from '@/features/sessions/queries'
+import type { AttendanceStatus, DashboardScheduleItem, DashboardToday } from '@/features/sessions/queries'
 import { mondayOf } from '@/pages/sesi-latihan/model'
 
 const DAY_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
@@ -54,20 +54,15 @@ export function weekGrid(schedule: DashboardScheduleItem[], now: Date): WeekDay[
 
 // ── Tahap 2 (kontrak dashboard-coach.md) ────────────────────────────────────
 
-/** Item 5: surat sehat (health_letter) no longer exists in design v8 — this dashboard only shows alpa_3x. */
+/**
+ * Item 5: the backend's `attention[].reason` is now `Literal["alpa_3x"]`
+ * only (health_letter/surat sehat removed server-side too), so this is a
+ * harmless defensive no-op against a stale cached response rather than the
+ * actual guard — kept so a regression on either side (FE cache or BE type)
+ * still has a test catching it.
+ */
 export function attentionWithoutHealthLetter<T extends { reason: string }>(items: T[]): T[] {
   return items.filter((a) => a.reason !== 'health_letter')
-}
-
-/**
- * Item 1: "Konfirmasi hadir" on the hero card. Before the session starts it's
- * the family's RSVP plan (rsvp_confirmed); once attendance has actually been
- * recorded (status no longer 'terjadwal') the real check-in count is the more
- * truthful number, so the hero switches to `present_count` instead of
- * leaving a stale pre-session plan on screen during/after the session.
- */
-export function heroConfirmedCount(session: Pick<DashboardTodaySession, 'status' | 'rsvp_confirmed_count' | 'present_count'>): number {
-  return session.status === 'terjadwal' ? session.rsvp_confirmed_count : session.present_count
 }
 
 /** Item 2: the status chip cycles Belum → Hadir → Izin → Belum (design). 'telat' and 'alpa' fold into the nearest step. */
@@ -78,27 +73,30 @@ export function nextCycleAction(status: AttendanceStatus): CycleAction {
   return 'checkin_hadir' // 'belum' or 'alpa'
 }
 
-/** Item 2: "Lihat {n} atlet ↗" — at most 8 rows shown inline. */
+/** Item 2: "Lihat {n} atlet ↗" — at most 8 rows shown inline (the backend already caps `roster` at 8; this is a defensive client-side cap too). */
 export function visibleRosterRows<T>(athletes: T[], max = 8): T[] {
   return athletes.slice(0, max)
 }
 
 /**
- * Item 3: "Kirim pengingat" is disabled once nothing to send — every roster
- * athlete already has an RSVP, an izin, or a recorded status — or once the
- * session has started (status no longer 'terjadwal').
+ * Item 3: "Kirim pengingat" is disabled once the session has started, or
+ * once there's nothing to send — both come straight from the backend
+ * (`today.started` / `today.remind_eligible_count`), never re-derived here.
  */
-export function pendingReminderCount(athletes: Pick<DashboardTodayAthlete, 'rsvp' | 'izin_by_family' | 'status'>[]): number {
-  return athletes.filter((a) => !a.rsvp && !a.izin_by_family && a.status === 'belum').length
-}
-export function canSendReminder(session: Pick<DashboardTodaySession, 'status' | 'athletes'>): boolean {
-  if (session.status !== 'terjadwal') return false
-  return pendingReminderCount(session.athletes) > 0
+export function canSendReminder(today: Pick<DashboardToday, 'started' | 'remind_eligible_count'>): boolean {
+  return !today.started && today.remind_eligible_count > 0
 }
 
-/** Item 4: KPI delta formatting — hidden (undefined) when there's no comparable data. */
-export function formatDelta(n: number | null, suffix = ''): string | null {
+/** Item 4: "Atlet aktif" delta — always present; shown only when there's actually something new (> 0), never a "+0". */
+export function formatActiveDelta(n: number): string | null {
+  return n > 0 ? `+${n}` : null
+}
+
+/** Item 4: "Kehadiran minggu ini" delta (percentage points) — null means no comparable previous week (hide it); rounded to the nearest whole pp. */
+export function formatAttendanceDelta(n: number | null): string | null {
   if (n == null) return null
-  const sign = n > 0 ? '+' : n < 0 ? '−' : '±'
-  return `${sign}${Math.abs(n)}${suffix}`
+  const rounded = Math.round(n)
+  if (rounded === 0) return '±0%'
+  const sign = rounded > 0 ? '+' : '−'
+  return `${sign}${Math.abs(rounded)}%`
 }

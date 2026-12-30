@@ -115,9 +115,9 @@ export interface DashboardKpi {
   attendance_pct_week: number | null
   sessions_sent: number
   sessions_total: number
-  /** Tahap 2 item 4: vs last week/last 7 days — null when there's no comparable data (hide the delta). */
-  active_athletes_delta: number | null
-  /** Percentage-point delta vs the previous Mon–Sun week. */
+  /** New active athletes in the coach's levels, last 7 days — always present; 0 just means "nothing new" (not "no data"). */
+  active_athletes_delta: number
+  /** Percentage points vs the previous Mon–Sun week; null when that week has no sent session to compare against (hide the delta). */
   attendance_pct_week_delta: number | null
 }
 export interface DashboardClass {
@@ -140,48 +140,55 @@ export interface DashboardScheduleItem {
 export interface DashboardAttentionItem {
   athlete_id: string
   name: string
-  // Tahap 2 (kontrak dashboard-coach.md item 5): 'health_letter' no longer
-  // exists in design v8 — the FIELD type stays wide (so an older cached
-  // backend response doesn't fail parsing) but the UI only ever renders
-  // 'alpa_3x'; see `attentionWithoutHealthLetter` in coach-dashboard/model.ts.
-  reason: 'alpa_3x' | 'health_letter'
+  reason: 'alpa_3x'
   detail: string
 }
 
-/** One roster row in "Absensi malam ini" (Tahap 2, item 2). */
-export interface DashboardTodayAthlete {
-  athlete_id: string
-  name: string
-  class_level_name: string
-  level: number | null
-  /** Same rule as members/service.py::attendance_pct_map — null when no countable session this month. */
-  attendance_pct_month: number | null
-  status: AttendanceStatus
-  /** Family "Konfirmasi hadir" (Jadwal latihan) — plan only, never computed attendance. */
-  rsvp: boolean
-  izin_by_family: boolean
-}
-
-/** Today's (or the next upcoming/running) session, enriched for the dashboard hero + roster table. */
-export interface DashboardTodaySession {
+/**
+ * Tahap 2 §1 "Sesi hari ini" card: the next upcoming (or currently running)
+ * non-diliburkan session today, if any. Mirrors backend `DashboardTodayOut`
+ * exactly (src/app/schemas/session.py) — session.py::coach_dashboard is the
+ * source of truth for confirmed_count/remind_eligible_count/checkin_open,
+ * the FE must not re-derive them.
+ */
+export interface DashboardToday {
   session_id: string
-  program_name: string
-  class_level_name: string
+  status: SessionStatus
   date: string
   start_time: string
   end_time: string
+  /** Indonesian weekday name, e.g. "Rabu" — uppercase in the UI to match the design. */
+  day_name: string
+  program_name: string
+  /** "Semua kelas · Swift, Canopus, Sirius" for an all-level session, else the single level's name. */
+  class_label: string
   venue_name: string | null
-  status: SessionStatus
-  opens_at: string
-  is_locked: boolean
-  is_assigned: boolean
+  /** Terdaftar: roster size. */
   roster_count: number
-  rsvp_confirmed_count: number
+  /** Konfirmasi hadir: hadir/telat already checked in, PLUS belum-status athletes with a family RSVP — already the combined rule, do not recompute. */
+  confirmed_count: number
+  /** Izin: current status == izin (coach- or family-marked). */
   izin_count: number
-  present_count: number
-  /** For the 30-min "Kirim pengingat" rate limit (409 carries the same instant if sooner). */
-  remind_last_sent_at: string | null
-  athletes: DashboardTodayAthlete[]
+  /** How many roster athletes `POST .../remind` would notify right now. */
+  remind_eligible_count: number
+  /** True once now >= start_time (club time). */
+  started: boolean
+  /** Same check-in window as Sesi latihan: false before the window opens or after the post-send lock — the roster chips are not clickable either way. */
+  checkin_open: boolean
+  /** Why the chips below are not clickable right now, or null when they are. */
+  lock_reason: string | null
+}
+
+/** "Absensi malam ini" row (Tahap 2 §2) — at most 8, `today.roster_count` is the real total for "Lihat {n} atlet". */
+export interface DashboardRosterItem {
+  athlete_id: string
+  name: string
+  class_level_name: string | null
+  /** Kehadiran bulan ini (current calendar month, WIB) — null when no countable session this month. */
+  monthly_pct: number | null
+  status: AttendanceStatus
+  rsvp: boolean
+  izin_by_family: boolean
 }
 
 export interface DashboardVenue {
@@ -197,8 +204,9 @@ export interface DashboardSummary {
   today_session_id: string | null
   uji_level: { available: boolean; message: string }
   /** null when no session is scheduled for today (or no upcoming/running one — item 1). */
-  today: DashboardTodaySession | null
-  /** Tahap 2 item 6: "LOKASI LATIHAN" card — moved into the dashboard body since the sidebar is the shared app layout. */
+  today: DashboardToday | null
+  roster: DashboardRosterItem[]
+  /** "LOKASI LATIHAN" card — moved into the dashboard body since the sidebar is the shared app layout (item 6 deviation). */
   venues: DashboardVenue[]
 }
 
