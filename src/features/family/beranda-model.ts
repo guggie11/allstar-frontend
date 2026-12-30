@@ -226,6 +226,9 @@ export interface AccordionRowVM {
   pillBg: string
   pillFg: string
   href: string
+  /** Nama ikon shell (features/family/shell.tsx ICONS) — per baris, desain v8:
+   *  Pembayaran=card, Komposisi tubuh=scale, Data kesehatan=shield. */
+  icon: string
 }
 
 export function rp(v: number): string {
@@ -243,6 +246,7 @@ export function buildPaymentRow(payment: BerandaPayment): AccordionRowVM {
       pillBg: '#f4f4f4',
       pillFg: '#6c6e70',
       href: '/pembayaran',
+      icon: 'card',
     }
   }
   const pill = PAYMENT_PILL[payment.status] ?? PAYMENT_PILL.belum
@@ -253,7 +257,7 @@ export function buildPaymentRow(payment: BerandaPayment): AccordionRowVM {
     : payment.next_due
       ? `Iuran berikutnya jatuh tempo ${raceDateLong(payment.next_due)}`
       : ''
-  return { key: 'bayar', title: 'Pembayaran', line1, line2, pill: pill.label, pillBg: pill.bg, pillFg: pill.fg, href: '/pembayaran' }
+  return { key: 'bayar', title: 'Pembayaran', line1, line2, pill: pill.label, pillBg: pill.bg, pillFg: pill.fg, href: '/pembayaran', icon: 'card' }
 }
 
 export function buildKomposisiRow(m: BerandaMeasurement, first: string): AccordionRowVM {
@@ -267,6 +271,7 @@ export function buildKomposisiRow(m: BerandaMeasurement, first: string): Accordi
       pillBg: '#f4f4f4',
       pillFg: '#6c6e70',
       href: '/komposisi-tubuh',
+      icon: 'scale',
     }
   }
   const latest = m.latest
@@ -281,6 +286,7 @@ export function buildKomposisiRow(m: BerandaMeasurement, first: string): Accordi
     pillBg: heightMissing ? '#fbf3dd' : '#e8f5ee',
     pillFg: heightMissing ? '#96731a' : '#1f7d52',
     href: '/komposisi-tubuh',
+    icon: 'scale',
   }
 }
 
@@ -297,5 +303,6 @@ export function buildHealthRow(health: BerandaHealth): AccordionRowVM {
     pillBg: health.complete ? '#e8f5ee' : '#fff3df',
     pillFg: health.complete ? '#1f7d52' : '#8a5a00',
     href: '/profil-anak',
+    icon: 'shield',
   }
 }

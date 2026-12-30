@@ -345,10 +345,6 @@ function BerandaContent({ list, athleteId }: { list: FamilyAthleteListItem[]; at
                 )}
               </div>
               <div className="bh-comp-tiles">
-                <div className="bh-comp-tile">
-                  <span style={{ fontSize: 12, color: '#6c6e70' }}>Berat badan</span>
-                  <span><span style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.02em' }}>{komposisi.totalKg}</span> <span style={{ fontSize: 12, color: '#6c6e70' }}>kg</span></span>
-                </div>
                 <div className="bh-comp-tile" style={komposisi.heightCm == null ? { background: '#fffaf8', border: '1px solid #f0c4b8' } : undefined}>
                   <span style={{ fontSize: 12, color: '#6c6e70' }}>Tinggi badan</span>
                   <span>
@@ -378,7 +374,7 @@ function AccordionRow({ row }: { row: ReturnType<typeof buildPaymentRow> }) {
         <span>{row.title}</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span className="pf-mono" style={{ fontSize: 10, padding: '4px 8px', borderRadius: 6, background: row.pillBg, color: row.pillFg }}>{row.pill}</span>
-          <Icon name="chart" size={14} stroke="#4a4c4e" width={2} />
+          <Icon name={row.icon} size={14} stroke="#4a4c4e" width={2} />
         </span>
       </a>
       <div className="bh-accordion-panel">

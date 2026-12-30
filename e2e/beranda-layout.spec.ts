@@ -148,6 +148,23 @@ for (const w of WIDTHS) {
       await expect(page.getByRole('heading', { name: 'Komposisi tubuh' })).toBeVisible()
       await expect(page.getByText('LUNAS', { exact: true })).toBeVisible()
       await noOverflow(page)
+      if (w.name === '1440') {
+        // Baris atas (foto | jam latihan | accordion) harus mengisi penuh
+        // lebar konten — tanpa kolom kosong seperti kolom ke-4 desain yang
+        // sengaja tidak dirender (lihat bh-grid, beranda.css). Pakai
+        // .bh-kpis (baris KPI, flex biasa, margin-left:auto) sebagai acuan
+        // tepi kanan area konten yang sudah benar secara independen dari bug
+        // grid yang diperbaiki di sini.
+        const kpisBox = await page.locator('.bh-kpis').boundingBox()
+        const lastCardBox = await page.locator('.bh-accordion-card').boundingBox()
+        expect(kpisBox).not.toBeNull()
+        expect(lastCardBox).not.toBeNull()
+        if (kpisBox && lastCardBox) {
+          const contentRightEdge = kpisBox.x + kpisBox.width
+          const lastCardRightEdge = lastCardBox.x + lastCardBox.width
+          expect(Math.abs(contentRightEdge - lastCardRightEdge)).toBeLessThanOrEqual(24)
+        }
+      }
       await page.screenshot({ path: test.info().outputPath(`bh-penuh-${w.name}.png`), fullPage: true })
     })
 

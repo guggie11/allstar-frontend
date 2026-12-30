@@ -30,8 +30,14 @@
 @container (min-width: 720px) {
   .bh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (min-width: 1180px) {
-  .bh-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Tahap A hanya merender 3 kartu di baris atas (foto | jam latihan |
+   accordion) — bukan 4 seperti grid penuh desain v8 (kolom ke-4 desain
+   dipakai bagian yang sengaja TIDAK dirender, lihat §Owner decision di
+   index.tsx). Rasio 1fr/1fr/1.3fr supaya ketiganya mengisi penuh lebar
+   konten tanpa kolom kosong di 1024/1280/1440; 820 & <720 tetap 2/1 kolom
+   seperti sebelumnya (tidak diubah). */
+@media (min-width: 900px) {
+  .bh-grid { grid-template-columns: 1fr 1fr 1.3fr; }
 }
 
 .bh-photo {
@@ -120,8 +126,12 @@
 
 .bh-comp-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .bh-comp-left { flex: 2 1 320px; min-width: 0; background: #ffffff; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
-.bh-comp-tiles { flex: 3 1 360px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; align-content: start; }
-.bh-comp-tile { background: #ffffff; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+/* flex (bukan grid auto-fit): dengan 1 tile saja (kondisi Tahap A saat ini,
+   lihat komentar "Berat badan" di index.tsx), auto-fit masih membuat
+   beberapa track kosong sesuai lebar container — flex:1 pada tile membuat
+   tile yang ada mengisi penuh baris, baru wrap kalau tile bertambah. */
+.bh-comp-tiles { flex: 3 1 360px; min-width: 0; display: flex; flex-wrap: wrap; gap: 10px; align-content: start; }
+.bh-comp-tile { flex: 1 1 130px; background: #ffffff; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
 .bh-trend-row { display: grid; align-items: end; gap: 6px; height: 100px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .bh-trend-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; }
 .bh-trend-bar { width: 100%; max-width: 26px; border-radius: 6px 6px 3px 3px; }
