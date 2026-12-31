@@ -1,3 +1,4 @@
+import { nowHMWIB, walkInSlotTimes } from '@/features/registration-review/model'
 import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -491,6 +492,22 @@ describe('"+ Tambah slot" — slot sesi coba khusus', () => {
     if (venueId !== undefined) fireEvent.change(screen.getByLabelText('Tempat'), { target: { value: venueId } })
     if (capacity !== undefined) fireEvent.change(screen.getByLabelText('Kapasitas'), { target: { value: String(capacity) } })
   }
+
+  it('"Sekarang (walk-in)" mengisi hari ini & jam sekarang (WIB) lalu bisa langsung disimpan', async () => {
+    const user = userEvent.setup()
+    await openForm(user)
+    await user.click(screen.getByRole('button', { name: 'Sekarang (walk-in)' }))
+    const expected = walkInSlotTimes()
+    expect(screen.getByLabelText('Tanggal')).toHaveValue(expected.date)
+    expect(screen.getByLabelText('Jam mulai')).toHaveValue(expected.start)
+    expect(screen.getByLabelText('Jam selesai')).toHaveValue(expected.end)
+    fillSlot({ venueId: 'v2' })
+    await user.click(screen.getByRole('button', { name: 'Simpan slot' }))
+    // Before 23:45 WIB the walk-in slot is still running → no client error, request sent.
+    if (expected.end > nowHMWIB()) {
+      await waitFor(() => expect(createSlotCalls).toEqual([{ ...expected, venue_id: 'v2', capacity: 6 }]))
+    }
+  })
 
   it('kirim payload sesuai kontrak, pilih slot baru otomatis, tutup form, tampilkan flash', async () => {
     const user = userEvent.setup()

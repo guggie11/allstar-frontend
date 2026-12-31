@@ -5,6 +5,7 @@ import {
   nowHMWIB,
   todayISOWIB,
   validateSlotForm,
+  walkInSlotTimes,
   type SlotFormValues,
 } from '@/features/registration-review/model'
 
@@ -47,12 +48,21 @@ describe('validateSlotForm — mencerminkan aturan server POST /trial-sessions',
     expect(validateSlotForm(values({ start: '12:00', end: '10:00' }), NOW).end).toMatch(/setelah jam mulai/)
   })
 
-  it('hari ini: jam mulai harus setelah jam sekarang WIB', () => {
+  it('hari ini (walk-in): boleh sudah mulai, asal jam selesai masih setelah jam sekarang WIB', () => {
     const today = todayISOWIB(NOW)
     expect(today).toBe('2026-12-19')
     expect(nowHMWIB(NOW)).toBe('14:30')
-    expect(validateSlotForm(values({ date: today, start: '14:00', end: '16:00' }), NOW).start).toMatch(/jam sekarang/)
-    expect(validateSlotForm(values({ date: today, start: '15:00', end: '16:00' }), NOW).start).toBeUndefined()
+    // Mulai 14:00 (sudah lewat) tapi selesai 16:00 → sah untuk walk-in.
+    expect(validateSlotForm(values({ date: today, start: '14:00', end: '16:00' }), NOW)).toEqual({})
+    // Sudah selesai sebelum sekarang → ditolak di jam selesai.
+    expect(validateSlotForm(values({ date: today, start: '12:00', end: '14:30' }), NOW).end).toMatch(/jam sekarang/)
+  })
+
+  it('walkInSlotTimes: hari ini, mulai dibulatkan ke bawah per 15 menit, selesai +1 jam', () => {
+    expect(walkInSlotTimes(new Date('2026-12-19T07:37:00Z'))).toEqual({ date: '2026-12-19', start: '14:30', end: '15:30' })
+    expect(walkInSlotTimes(new Date('2026-12-19T16:20:00Z'))).toEqual({ date: '2026-12-19', start: '23:15', end: '23:45' })
+    const t = walkInSlotTimes(NOW)
+    expect(validateSlotForm(values({ ...t }), NOW)).toEqual({})
   })
 
   it('besok: jam berapa pun di pagi hari tetap valid (aturan "jam sekarang" hanya untuk hari ini)', () => {
