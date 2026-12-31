@@ -291,8 +291,9 @@ export function validateSlotForm(values: SlotFormValues, now = new Date()): Slot
   if (!errors.start && !errors.end && values.end <= values.start) {
     errors.end = 'Jam selesai harus setelah jam mulai.'
   }
-  if (!errors.date && !errors.start && values.date === today && values.start <= nowHMWIB(now)) {
-    errors.start = 'Untuk hari ini, jam mulai harus setelah jam sekarang.'
+  // Walk-in: hari ini boleh dimulai sekarang/barusan, asal jam selesai masih di depan.
+  if (!errors.date && !errors.end && values.date === today && values.end <= nowHMWIB(now)) {
+    errors.end = 'Untuk hari ini, jam selesai harus setelah jam sekarang.'
   }
 
   if (!values.venueId) errors.venueId = 'Pilih tempat.'
@@ -302,6 +303,19 @@ export function validateSlotForm(values: SlotFormValues, now = new Date()): Slot
   }
 
   return errors
+}
+
+/**
+ * "Sekarang (walk-in)": hari ini, mulai = jam sekarang WIB dibulatkan ke
+ * bawah per 15 menit (sesuai step input jam), selesai = 1 jam kemudian
+ * (paling lambat 23:45).
+ */
+export function walkInSlotTimes(now = new Date()): { date: string; start: string; end: string } {
+  const [h, m] = nowHMWIB(now).split(':').map(Number)
+  const startMin = h * 60 + Math.floor(m / 15) * 15
+  const endMin = Math.min(startMin + 60, 23 * 60 + 45)
+  const hm = (t: number) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
+  return { date: todayISOWIB(now), start: hm(startMin), end: hm(endMin) }
 }
 
 export const SLOT_FORM_FIELD_ORDER: Array<keyof SlotFormErrors> = ['date', 'start', 'end', 'venueId', 'capacity']

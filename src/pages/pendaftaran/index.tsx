@@ -54,6 +54,7 @@ import {
   todayISOWIB,
   todayLabelWIB,
   validateSlotForm,
+  walkInSlotTimes,
   waitLabel,
 } from '@/features/registration-review/model'
 import type { ScoredTrick, SlotFormValues } from '@/features/registration-review/model'
@@ -749,6 +750,18 @@ function AddSlotForm({
 
   return (
     <div className="pa-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-label="Tambah slot sesi coba khusus">
+      <button
+        type="button"
+        className="pa-btn2"
+        style={{ alignSelf: 'flex-start', minHeight: 44 }}
+        onClick={() => {
+          const t = walkInSlotTimes()
+          setValues((v) => ({ ...v, ...t }))
+          setErrors((e) => ({ ...e, date: undefined, start: undefined, end: undefined }))
+        }}
+      >
+        Sekarang (walk-in)
+      </button>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <label className="pa-lbl" htmlFor="pa-slot-date" style={{ flex: '1 1 140px' }}>Tanggal
           <input
