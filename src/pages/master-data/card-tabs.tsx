@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { MapPin } from 'lucide-react'
+import { MapPin, Star } from 'lucide-react'
 import { usePermission } from '@/features/auth/usePermission'
 import {
   type ClassLevel,
@@ -20,6 +20,7 @@ import { inputStyle, labelStyle } from '@/pages/categories/components/ModalShell
 import { apiMessage } from '@/pages/curriculum/model'
 import { ActiveSwitch, CardSection, Chip, DeleteIconBtn, EditIconBtn, FormActions, InlineConfirm } from './card-ui'
 import { KIND_LABELS } from './model'
+import { levelMarks } from '@/pages/training/model'
 
 /** Tier/program badge colours, design v3 board 09/5.3. */
 const TIER_LOOK: Record<string, [string, string]> = {
@@ -324,6 +325,7 @@ export function LevelCardTab() {
   const discName = new Map(discList.map((d) => [d.id, d.name]))
   const inCat = (l: ClassLevel, c: string) => c === 'all' || l.discipline_ids.includes(c)
   const shown = levelList.filter((l) => inCat(l, cat))
+  const marks = levelMarks(levelList, tierList)
   const chips = [{ id: 'all', name: 'Semua' }, ...discList.filter((d) => d.is_active)].map((d) => ({
     ...d,
     n: levelList.filter((l) => inCat(l, d.id)).length,
@@ -577,11 +579,19 @@ export function LevelCardTab() {
         }
         const tier = tierList.find((t) => t.id === l.tier_id)
         const [soft, text] = tierLook(tier?.color)
-        const i0 = levelList.findIndex((x) => x.id === l.id)
+        const mark = marks.get(l.id)
         return (
           <div key={l.id} className={`mdc-card${l.is_active ? '' : ' mdc-card--off'}`}>
             <div className="mdc-row" style={{ alignItems: 'flex-start' }}>
-              <span className="mdc-no" style={{ background: soft, color: text }}>L{i0 + 1}</span>
+              <span className="mdc-no" style={{ background: soft, color: text }}>
+                {mark === 'top' ? (
+                  <span role="img" aria-label="Level tertinggi" style={{ display: 'inline-flex' }}>
+                    <Star size={20} fill="currentColor" aria-hidden="true" />
+                  </span>
+                ) : (
+                  mark
+                )}
+              </span>
               <div className="mdc-row__main">
                 <div className="mdc-row__title">
                   <span className="mdc-row__name">{l.name}</span>

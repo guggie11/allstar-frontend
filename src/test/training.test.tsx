@@ -117,15 +117,18 @@ describe('training model', () => {
   })
 })
 
+/** A ladder step button: its name starts with the level mark (number or top-tier icon). */
+const STEP = /^(\d|Level tertinggi)/
+
 describe('TrainingPage', () => {
-  it('shows the ladder in order with tier badges and opens on L1', async () => {
+  it('shows the ladder in order with tier badges, per-discipline numbers, an icon for the top tier, and opens on Swift', async () => {
     login(MANAGER)
     renderPage()
-    const steps = await screen.findAllByRole('button', { pressed: undefined, name: /^L\d/ })
+    const steps = await screen.findAllByRole('button', { pressed: undefined, name: STEP })
     expect(steps.map((s) => s.textContent)).toEqual([
-      expect.stringContaining('L1PEMULASwift'),
-      expect.stringContaining('L2MENENGAHCanopus 1'),
-      expect.stringContaining('L3MAHIRSirius'),
+      expect.stringContaining('1PEMULASwift'),
+      expect.stringContaining('1MENENGAHCanopus 1'),
+      expect.stringContaining('MAHIRSirius'),
     ])
     expect(steps[0]).toHaveAttribute('aria-pressed', 'true')
     expect(steps[2]).toHaveTextContent('Level puncak')
@@ -137,7 +140,7 @@ describe('TrainingPage', () => {
   it('ladder bar fill is wired to member_count/capacity, not hardcoded 0% (FE review L1)', async () => {
     login(MANAGER)
     renderPage()
-    const steps = await screen.findAllByRole('button', { pressed: undefined, name: /^L\d/ })
+    const steps = await screen.findAllByRole('button', { pressed: undefined, name: STEP })
     // Swift: 18/20 = 90%, not over capacity -> tier colour, not red.
     const swiftFill = steps[0].querySelector('.tp-bar > span') as HTMLElement
     expect(swiftFill.style.width).toBe('90%')
@@ -154,7 +157,7 @@ describe('TrainingPage', () => {
     )
     login(MANAGER)
     renderPage()
-    const steps = await screen.findAllByRole('button', { pressed: undefined, name: /^L\d/ })
+    const steps = await screen.findAllByRole('button', { pressed: undefined, name: STEP })
     const c1Fill = steps[1].querySelector('.tp-bar > span') as HTMLElement
     expect(c1Fill.style.width).toBe('100%')
     expect(c1Fill.style.background).toBe('rgb(192, 64, 42)')
@@ -167,7 +170,7 @@ describe('TrainingPage', () => {
     )
     login(MANAGER)
     renderPage()
-    const steps = await screen.findAllByRole('button', { pressed: undefined, name: /^L\d/ })
+    const steps = await screen.findAllByRole('button', { pressed: undefined, name: STEP })
     const c1Fill = steps[1].querySelector('.tp-bar > span') as HTMLElement
     expect(c1Fill.style.width).toBe('0%')
   })
@@ -185,13 +188,17 @@ describe('TrainingPage', () => {
     expect(within(card).queryByText('Fun Holiday')).toBeNull()
   })
 
-  it('filters the ladder by discipline and keeps L numbers from the full ladder', async () => {
+  it('filters the ladder by discipline and keeps per-discipline numbers', async () => {
     login(MANAGER)
     renderPage()
     const seg = await screen.findByRole('group', { name: 'Saring menurut disiplin' })
     await userEvent.click(await within(seg).findByRole('button', { name: /Classic Slalom/ }))
-    const steps = screen.getAllByRole('button', { name: /^L\d/ })
-    expect(steps.map((s) => s.textContent?.slice(0, 2))).toEqual(['L2', 'L3'])
+    const steps = screen.getAllByRole('button', { name: STEP })
+    expect(steps.map((s) => s.textContent)).toEqual([
+      expect.stringContaining('1MENENGAHCanopus 1'),
+      expect.stringContaining('MAHIRSirius'),
+    ])
+    expect(within(steps[1]).getByRole('img', { name: 'Level tertinggi' })).toBeInTheDocument()
     // The open class is not in the filter, so the first one that is opens.
     expect(screen.getByText('Syarat naik dari Canopus 1 ke Sirius')).toBeInTheDocument()
     // Switched-off disciplines are not offered.
@@ -201,7 +208,7 @@ describe('TrainingPage', () => {
   it('lists the active programs a class joins with its own times', async () => {
     login(MANAGER)
     renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: /^L2/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /^1\s*MENENGAH/ }))
     const card = screen.getByText('Coach: Coach Dina').closest('.tp-level') as HTMLElement
     const rows = within(card).getAllByText(/^(Reguler|Privat|Fun)/)
     expect(rows.map((r) => r.textContent)).toEqual(['Reguler Weekday', 'Reguler Weekend', 'Privat'])
@@ -211,7 +218,7 @@ describe('TrainingPage', () => {
   it('the top class has no move-up requirements', async () => {
     login(MANAGER)
     renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: /^L3/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Level tertinggi/ }))
     expect(screen.getByText('Sirius adalah level puncak, tanpa syarat naik.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Ubah syarat' })).toBeNull()
   })
@@ -258,7 +265,7 @@ describe('TrainingPage', () => {
     renderPage()
     const seg = await screen.findByRole('group', { name: 'Saring menurut disiplin' })
     await userEvent.click(await within(seg).findByRole('button', { name: /Beginner/ }))
-    expect(screen.getAllByRole('button', { name: /^L\d/ })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: STEP })).toHaveLength(1)
     // Swift loses Beginner on the server; the ladder refetches without it.
     levels[2] = { ...levels[2], discipline_ids: [] }
     try {
