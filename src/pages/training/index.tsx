@@ -187,11 +187,11 @@ function LadderSection({ ladder, marks, tiersById, discs, pickedLevel, onPickLev
       ) : (
         <ol className="tp-ladder">
           {shown.map((l, j) => {
-            const index = ladder.indexOf(l)
             const tier = tiersById.get(l.tier_id)
             const look = tierLook(tier?.color)
             const on = l.id === selected?.id
-            const top = index === ladder.length - 1
+            // Same rule as the star mark: every level of the highest tier is a top level.
+            const top = marks.get(l.id) === 'top'
             return (
               <li key={l.id} className="tp-step">
                 <button

@@ -18,9 +18,10 @@ export function ladderOrder(levels: ClassLevel[], tiers: Tier[]): ClassLevel[] {
  * ladder order — "Canopus Classic 1–3" → 1–3, "Swift" → 1.
  */
 export function levelMarks(levels: ClassLevel[], tiers: Tier[]): Map<string, number | 'top'> {
-  // Highest order_index; on a tie the later one in the (already ordered) list.
-  const topTierId =
-    tiers.length > 1 ? tiers.reduce((best, t) => (t.order_index >= best.order_index ? t : best)).id : null
+  // Highest order_index among ACTIVE tiers; a tie goes to the later tier id
+  // order deterministically (sort, not API order).
+  const active = [...tiers].filter((t) => t.is_active).sort((a, b) => a.order_index - b.order_index || a.id.localeCompare(b.id))
+  const topTierId = active.length > 1 ? active[active.length - 1].id : null
   const counters = new Map<string, number>()
   const marks = new Map<string, number | 'top'>()
   for (const l of ladderOrder(levels, tiers)) {

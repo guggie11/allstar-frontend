@@ -37,4 +37,11 @@ describe('levelMarks — nomor per disiplin, tingkat tertinggi = ikon (owner 31 
     const marks = levelMarks([lvl('a', 't', 'd', 0), lvl('b', 't', 'd', 1)], [tier('t', 0)])
     expect([...marks.values()]).toEqual([1, 2])
   })
+
+  it('tingkat tertinggi yang nonaktif tidak dipakai; tingkat aktif tertinggi yang dapat ikon', () => {
+    const tiers = [tier('pemula', 0), tier('menengah', 1), { ...tier('arsip', 5), is_active: false }]
+    const marks = levelMarks([lvl('a', 'pemula', 'd', 0), lvl('b', 'menengah', 'd', 1), lvl('c', 'arsip', 'd', 2)], tiers)
+    expect(marks.get('b')).toBe('top')
+    expect(marks.get('c')).toBe(2)
+  })
 })
