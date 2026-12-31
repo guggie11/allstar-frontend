@@ -6,7 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 import { useLogin } from '@/features/auth/queries'
 import { oauthErrorMessage } from '@/features/auth/oauth-errors'
-import { postAuthDestination } from '@/features/auth/usePermission'
+import { resolvePostAuthDestination } from '@/features/auth/usePermission'
 import { useGoogleSignupDetails } from '@/features/registration/queries'
 import { initials } from '@/features/registration/validation'
 import type { ApiErrorBody } from '@/shared/api/types'
@@ -118,8 +118,8 @@ export function LoginPage() {
       const data = await login.mutateAsync(values)
       // Parents/athletes have no dashboard access: the staff console would
       // just bounce them to /forbidden, so send them straight to their own
-      // registration instead.
-      const next = postAuthDestination(data.user)
+      // registration instead — or to their Beranda once a child is active.
+      const next = await resolvePostAuthDestination(data.user)
       void navigate(next)
     } catch (err) {
       if (axios.isAxiosError(err)) {

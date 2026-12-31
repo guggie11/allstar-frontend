@@ -1,4 +1,5 @@
 import { useAuthStore } from '@/features/auth/store'
+import { apiClient } from '@/shared/api/client'
 
 interface PermissionCarrier {
   permissions?: string[]
@@ -52,6 +53,26 @@ export function postAuthDestination(user: unknown): string {
   const isCoachType = !isSuperAdmin && !!carrier?.roles?.some((r) => r.slug === 'coach' || r.slug === 'head-coach')
   if (isCoachType) return '/coach'
   return evaluatePermission(user, 'dashboard.read') ? '/dashboard' : '/daftar'
+}
+
+/**
+ * postAuthDestination, plus one rule that needs the server: a family account
+ * whose registration already went through (at least one child `active`) lands
+ * on its Beranda instead of the Pendaftaran page it no longer needs. Pending/
+ * trial/draft-only families and accounts without children keep going to
+ * /daftar. If the child list cannot be read, fall back to /daftar — the
+ * Pendaftaran page works for every family account.
+ */
+export async function resolvePostAuthDestination(user: unknown): Promise<string> {
+  const base = postAuthDestination(user)
+  if (base !== '/daftar') return base
+  try {
+    const res = await apiClient.get<{ data: Array<{ status?: string }> }>('/family/athletes')
+    return res.data.data.some((a) => a.status === 'active') ? '/beranda' : base
+  } catch (err) {
+    console.warn('Daftar anak gagal dimuat setelah login; arahkan ke /daftar.', err)
+    return base
+  }
 }
 
 /**

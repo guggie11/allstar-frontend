@@ -603,7 +603,10 @@ export function BerandaPage() {
   const list = athletesQuery.data ?? []
   const [params] = useSearchParams()
   const requestedId = params.get('anak')
-  const activeId = (requestedId && list.some((a) => a.id === requestedId) ? requestedId : list[0]?.id) ?? null
+  // Tanpa ?anak=, buka anak yang sudah aktif lebih dulu (login keluarga
+  // dengan anak aktif diarahkan ke sini), baru anak pertama.
+  const defaultId = (list.find((a) => a.status === 'active') ?? list[0])?.id
+  const activeId = (requestedId && list.some((a) => a.id === requestedId) ? requestedId : defaultId) ?? null
 
   if (athletesQuery.isLoading) {
     return (

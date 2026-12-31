@@ -24,14 +24,20 @@ function renderLogin() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/dashboard" element={<Where />} />
           <Route path="/daftar" element={<Where />} />
+          <Route path="/beranda" element={<Where />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   )
 }
 
-async function loginAs(permissions: string[]) {
+async function loginAs(permissions: string[], athleteStatuses: string[] | 'error' = []) {
   server.use(
+    http.get(`${BASE}/family/athletes`, () =>
+      athleteStatuses === 'error'
+        ? HttpResponse.json({ error: { message: 'x' } }, { status: 500 })
+        : HttpResponse.json({ data: athleteStatuses.map((status, i) => ({ id: `a${i}`, status })), message: 'OK' }),
+    ),
     http.post(`${BASE}/auth/login`, () =>
       HttpResponse.json({
         data: { access_token: 'tok', token_type: 'bearer', user: { id: '1', name: 'Test', email: 'a@b.com', status: 'active' } },
@@ -62,6 +68,24 @@ describe('post-login redirect by permission', () => {
   it('sends a parent/athlete account (no dashboard.read) to /daftar', async () => {
     renderLogin()
     await loginAs(['registration.read'])
+    expect(await screen.findByTestId('where')).toHaveTextContent('/daftar')
+  })
+
+  it('sends a family account with an active child to /beranda', async () => {
+    renderLogin()
+    await loginAs(['registration.read'], ['pending', 'active'])
+    expect(await screen.findByTestId('where')).toHaveTextContent('/beranda')
+  })
+
+  it('keeps a family account whose children are only pending/trial on /daftar', async () => {
+    renderLogin()
+    await loginAs(['registration.read'], ['pending', 'trial'])
+    expect(await screen.findByTestId('where')).toHaveTextContent('/daftar')
+  })
+
+  it('falls back to /daftar when the child list cannot be loaded', async () => {
+    renderLogin()
+    await loginAs(['registration.read'], 'error')
     expect(await screen.findByTestId('where')).toHaveTextContent('/daftar')
   })
 })
