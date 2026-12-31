@@ -118,7 +118,7 @@ for (const w of WIDTHS) {
       await mockBackend(page)
       await page.goto('/training')
       await page.locator('.tp-week').getByRole('button', { name: /Reguler Weekend · Swift/ }).click()
-      await expect(page.getByRole('button', { name: /^L1/ })).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.locator('.tp-step__card', { hasText: 'Swift' })).toHaveAttribute('aria-pressed', 'true')
     })
 
     test(`sabotage: filter tempat menyembunyikan chip tempat lain (${w.name})`, async ({ page }) => {

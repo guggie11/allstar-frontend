@@ -12,6 +12,32 @@ export function ladderOrder(levels: ClassLevel[], tiers: Tier[]): ClassLevel[] {
 }
 
 /**
+ * The mark in a level's square (owner, 31 Des): levels of the HIGHEST tier
+ * (Mahir, e.g. "Sirius Classic") get an icon ('top'); every other level is
+ * numbered 1, 2, 3 … within its own discipline (first discipline_id), in
+ * ladder order — "Canopus Classic 1–3" → 1–3, "Swift" → 1.
+ */
+export function levelMarks(levels: ClassLevel[], tiers: Tier[]): Map<string, number | 'top'> {
+  // Highest order_index among ACTIVE tiers; a tie goes to the later tier id
+  // order deterministically (sort, not API order).
+  const active = [...tiers].filter((t) => t.is_active).sort((a, b) => a.order_index - b.order_index || a.id.localeCompare(b.id))
+  const topTierId = active.length > 1 ? active[active.length - 1].id : null
+  const counters = new Map<string, number>()
+  const marks = new Map<string, number | 'top'>()
+  for (const l of ladderOrder(levels, tiers)) {
+    if (l.tier_id === topTierId) {
+      marks.set(l.id, 'top')
+      continue
+    }
+    const key = l.discipline_ids[0] ?? ''
+    const n = (counters.get(key) ?? 0) + 1
+    counters.set(key, n)
+    marks.set(l.id, n)
+  }
+  return marks
+}
+
+/**
  * Badge and bar colours for a tier, from its own colour. The three colours of
  * design v3 keep the exact soft background and text the design uses; any
  * other colour gets the same treatment mixed in CSS.

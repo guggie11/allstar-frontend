@@ -206,7 +206,7 @@ for (const w of WIDTHS) {
       await mockBackend(page)
       await page.goto('/training')
       await expect(page.getByRole('heading', { name: 'Kelola pelatihan' })).toBeVisible()
-      await page.getByRole('button', { name: /^L2/ }).click()
+      await page.locator('.tp-step__card', { hasText: 'Canopus 1' }).click()
       const card = page.locator('.tp-level')
       await expect(card.getByText('(Elite 1)')).toBeVisible()
       await expect(card.getByText('12 SESI/BULAN')).toBeVisible()

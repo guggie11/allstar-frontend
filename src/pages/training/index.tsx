@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Star } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { usePermission } from '@/features/auth/usePermission'
 import {
@@ -16,7 +17,7 @@ import { apiMessage } from '@/pages/curriculum/model'
 import { isOverCapacity } from '@/features/members/model'
 import { MasterDataTabs } from '@/pages/master-data'
 import '@/pages/master-data/master-data.css'
-import { KIND_STRIPE, ladderOrder, tierLook, weeklySlots, type WeekChip } from './model'
+import { KIND_STRIPE, ladderOrder, levelMarks, tierLook, weeklySlots, type WeekChip } from './model'
 import './training.css'
 
 const NO_ATHLETES = 'BELUM ADA DATA ATLET'
@@ -84,6 +85,7 @@ export function TrainingPage() {
 
       <LadderSection
         ladder={ladder}
+        marks={levelMarks(levelList, tierList)}
         tiersById={new Map(tierList.map((t) => [t.id, t]))}
         discs={activeDiscs}
         pickedLevel={pickedLevel}
@@ -128,6 +130,7 @@ function Kpi(props: { label: string; value: string; note: string; children?: Rea
 
 interface LadderProps {
   ladder: ClassLevel[]
+  marks: Map<string, number | 'top'>
   tiersById: Map<string, { name: string; color: string | null }>
   discs: Discipline[]
   pickedLevel: string | null
@@ -135,7 +138,7 @@ interface LadderProps {
   programsFor: (levelId: string) => { id: string; name: string; when: string; stripe: string }[]
 }
 
-function LadderSection({ ladder, tiersById, discs, pickedLevel, onPickLevel, programsFor }: LadderProps) {
+function LadderSection({ ladder, marks, tiersById, discs, pickedLevel, onPickLevel, programsFor }: LadderProps) {
   const [filter, setFilter] = useState('all')
 
   const inFilter = (l: ClassLevel, f: string) => f === 'all' || l.discipline_ids.includes(f)
@@ -184,11 +187,11 @@ function LadderSection({ ladder, tiersById, discs, pickedLevel, onPickLevel, pro
       ) : (
         <ol className="tp-ladder">
           {shown.map((l, j) => {
-            const index = ladder.indexOf(l)
             const tier = tiersById.get(l.tier_id)
             const look = tierLook(tier?.color)
             const on = l.id === selected?.id
-            const top = index === ladder.length - 1
+            // Same rule as the star mark: every level of the highest tier is a top level.
+            const top = marks.get(l.id) === 'top'
             return (
               <li key={l.id} className="tp-step">
                 <button
@@ -198,7 +201,15 @@ function LadderSection({ ladder, tiersById, discs, pickedLevel, onPickLevel, pro
                   onClick={() => onPickLevel(l.id)}
                 >
                   <span className="tp-step__row">
-                    <span className="tp-step__no">L{index + 1}</span>
+                    <span className="tp-step__no">
+                      {marks.get(l.id) === 'top' ? (
+                        <span role="img" aria-label="Level tertinggi" style={{ display: 'inline-flex' }}>
+                          <Star size={11} fill="currentColor" aria-hidden="true" />
+                        </span>
+                      ) : (
+                        marks.get(l.id)
+                      )}
+                    </span>
                     <span className="tp-badge" style={{ background: look.soft, color: look.text }}>
                       {(tier?.name ?? '').toUpperCase()}
                     </span>

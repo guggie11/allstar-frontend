@@ -206,14 +206,15 @@ describe('MasterDataPage — Kategori (design card list, inline edit)', () => {
 })
 
 describe('MasterDataPage — Level (design card list, inline edit)', () => {
-  it('numbers class levels in ladder order, matching the design (no coach text on the collapsed row)', async () => {
+  it('numbers class levels within their discipline (no coach text on the collapsed row)', async () => {
     login(ALL)
     renderPage('level')
     const swiftCard = (await screen.findByText('Swift')).closest('.mdc-card') as HTMLElement
-    expect(within(swiftCard).getByText('L1')).toBeInTheDocument()
+    // Owner 31 Des: numbered within the level's own discipline, highest tier = icon.
+    expect(swiftCard.querySelector('.mdc-no')).toHaveTextContent(/^1$/)
     expect(within(swiftCard).getByText('PEMULA')).toBeInTheDocument()
     const c2Card = screen.getByText('Canopus 2').closest('.mdc-card') as HTMLElement
-    expect(within(c2Card).getByText('L3')).toBeInTheDocument()
+    expect(c2Card.querySelector('.mdc-no')).toHaveTextContent(/^2$/)
     // The design's collapsed row (line ~193-196) has no coach text at all —
     // only edit mode offers the Coach chips (kontrak §2, "Reuse the same
     // components" + the design markup itself, not a regression).

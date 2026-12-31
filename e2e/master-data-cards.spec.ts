@@ -188,7 +188,7 @@ for (const w of WIDTHS) {
     test(`/training: kartu level pakai jadwal program levelnya sendiri (program_schedules) (${w.name})`, async ({ page }) => {
       await mockBackend(page)
       await page.goto('/training')
-      await expect(page.getByRole('button', { name: /^L1/ })).toBeVisible()
+      await expect(page.locator('.tp-step__card', { hasText: 'Swift' })).toBeVisible()
       // Swift's own time per program_schedules (16:00–18:00), not Canopus 1's override (10:00–12:00).
       await expect(page.locator('.tp-sched__when', { hasText: 'Sen & Kam · 16:00–18:00 · Lucky Square Lt. 5' })).toBeVisible()
       await noOverflow(page)
