@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { http, HttpResponse } from 'msw'
+import { server } from './mocks/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LoginPage } from '@/pages/login'
 import { OAuthCallbackPage } from '@/pages/oauth-callback'
@@ -24,6 +26,7 @@ function renderAt(url: string) {
           <Route path="/oauth/error" element={<OAuthErrorPage />} />
           <Route path="/dashboard" element={<Where />} />
           <Route path="/daftar" element={<Where />} />
+          <Route path="/beranda" element={<Where />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -83,12 +86,22 @@ describe('Google sign-in callback', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/dashboard')
   })
 
-  it('a parent/athlete (no dashboard.read) with no ?next= lands on /daftar, not /forbidden', () => {
+  it('a parent/athlete (no dashboard.read) with no ?next= lands on /daftar, not /forbidden', async () => {
+    server.use(http.get('http://localhost:8000/api/v1/family/athletes', () => HttpResponse.json({ data: [{ id: 'a', status: 'pending' }], message: 'OK' })))
     renderAt('/oauth/callback')
     act(() => {
       useAuthStore.setState({ user: { id: 'u', permissions: [] } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
     })
-    expect(screen.getByTestId('where')).toHaveTextContent('/daftar')
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/daftar'))
+  })
+
+  it('a family account with an active child and no ?next= lands on /beranda', async () => {
+    server.use(http.get('http://localhost:8000/api/v1/family/athletes', () => HttpResponse.json({ data: [{ id: 'a', status: 'active' }], message: 'OK' })))
+    renderAt('/oauth/callback')
+    act(() => {
+      useAuthStore.setState({ user: { id: 'u', permissions: [] } as never, accessToken: 't', isAuthenticated: true, isLoading: false })
+    })
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/beranda'))
   })
 
   it('without a session it goes back to login with an error', () => {

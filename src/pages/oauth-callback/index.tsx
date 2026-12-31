@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { useAuthStore } from '@/features/auth/store'
-import { postAuthDestination } from '@/features/auth/usePermission'
+import { postAuthDestination, resolvePostAuthDestination } from '@/features/auth/usePermission'
 import '@/shared/styles/brand.css'
 import '../login/login.css'
 
@@ -44,7 +44,28 @@ export function OAuthCallbackPage() {
     // No ?next= (plain "sign in with Google", not a registration hand-off):
     // same rule as the password form — dashboard.read decides, or this
     // parent/athlete account ends up at /forbidden instead of /daftar.
-    void navigate(isAuthenticated ? next ?? postAuthDestination(user) : '/login?oauth_error=failed', { replace: true })
+    // A family account with an active child goes to /beranda instead.
+    if (!isAuthenticated) {
+      void navigate('/login?oauth_error=failed', { replace: true })
+      return
+    }
+    if (next) {
+      void navigate(next, { replace: true })
+      return
+    }
+    // Staff/coach destinations need no server round-trip.
+    const base = postAuthDestination(user)
+    if (base !== '/daftar') {
+      void navigate(base, { replace: true })
+      return
+    }
+    let cancelled = false
+    void resolvePostAuthDestination(user).then((dest) => {
+      if (!cancelled) void navigate(dest, { replace: true })
+    })
+    return () => {
+      cancelled = true
+    }
   }, [isLoading, isAuthenticated, next, user, navigate])
 
   return (

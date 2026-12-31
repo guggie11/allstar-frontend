@@ -352,6 +352,17 @@ describe('Beranda — gerbang status pending/trial', () => {
     expect(screen.getByRole('link', { name: 'Lihat status pendaftaran' })).toHaveAttribute('href', '/daftar')
   })
 
+  it('tanpa ?anak=, anak yang aktif dibuka lebih dulu walau bukan anak pertama', async () => {
+    const rafa = listItem({ id: 'rafa', name: 'Rafa Qurani', status: 'pending' })
+    const medina = listItem({ id: 'medina', name: 'Medina Qurani', status: 'active' })
+    athletesList = [rafa, medina]
+    detailsById = { rafa: detailOf(rafa), medina: detailOf(medina) }
+    homesById = { rafa: homeOf({ status: 'pending', gated: true }), medina: homeOf({}) }
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Medina Qurani' })).toBeInTheDocument()
+    expect(screen.queryByText('Menunggu konfirmasi')).not.toBeInTheDocument()
+  })
+
   it('status trial: tampil kartu "Sesi coba dijadwalkan"', async () => {
     athletesList = [listItem({ id: 'medina', name: 'Medina Qurani', status: 'trial' })]
     homesById.medina = homeOf({ status: 'trial', gated: true })
